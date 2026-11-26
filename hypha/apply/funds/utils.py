@@ -8,9 +8,7 @@ from typing import Iterable
 from django.core.files.storage import default_storage
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.encoding import force_bytes
 from django.utils.html import strip_tags
-from django.utils.http import urlsafe_base64_encode
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -232,13 +230,10 @@ def get_export_polling_time(submission_count: int) -> int:
 
 
 def generate_invite_path(invite):
-    token = CoApplicantInviteTokenGenerator().make_token(invite)
-    uid = urlsafe_base64_encode(force_bytes(invite.pk))
-    login_path = reverse(
+    return reverse(
         "apply:submissions:accept_coapplicant_invite",
-        kwargs={"uidb64": uid, "token": token},
+        kwargs=CoApplicantInviteTokenGenerator().make_url_kwargs(invite),
     )
-    return login_path
 
 
 def delete_directory(directory_path):

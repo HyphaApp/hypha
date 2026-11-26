@@ -11,8 +11,6 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.decorators.http import require_POST
@@ -107,14 +105,10 @@ class CoApplicantInviteView(View):
 
 class CoApplicantInviteAcceptView(View):
     def dispatch(self, request, *args, **kwargs):
-        try:
-            self.invite = CoApplicantInvite.objects.get(
-                pk=force_str(urlsafe_base64_decode(kwargs.get("uidb64")))
-            )
-        except (TypeError, ValueError, OverflowError, CoApplicantInvite.DoesNotExist):
-            return self.render_invalid()
-
-        if not self.check_token(self.invite, kwargs.get("token")):
+        self.invite = CoApplicantInviteTokenGenerator().resolve(
+            kwargs.get("uidb64"), kwargs.get("token")
+        )
+        if not self.invite:
             return self.render_invalid()
 
         if self.invite.status != CoApplicantInviteStatus.PENDING:
@@ -133,10 +127,6 @@ class CoApplicantInviteAcceptView(View):
             context={"is_valid": False, **context},
             status=200,
         )
-
-    def check_token(self, invite, token):
-        token_generator = CoApplicantInviteTokenGenerator()
-        return token_generator.check_token(invite, token)
 
     def get(self, *args, **kwargs):
         user = self.invited_user
