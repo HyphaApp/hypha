@@ -171,7 +171,7 @@ def test_resolve_coapplicant_invite_link(time_machine, settings):
     settings.COAPPLICANT_INVITE_TIMEOUT = 60
 
     time_machine.move_to("2021-01-01 00:00:00", tick=False)
-    token_generator = CoApplicantInviteTokenGenerator()
+    token_generator = CoApplicantInviteTokenGenerator("invited@example.com")
     invite = CoApplicantInvite.objects.create(
         submission=ApplicationSubmissionFactory(),
         invited_user_email="invited@example.com",
@@ -196,7 +196,7 @@ def _make_invite():
 
 def test_coapplicant_invite_link_invalid_after_reinvite(time_machine):
     time_machine.move_to("2021-01-01 00:00:00", tick=False)
-    token_generator = CoApplicantInviteTokenGenerator()
+    token_generator = CoApplicantInviteTokenGenerator("invited@example.com")
     invite = _make_invite()
     old_kwargs = token_generator.make_url_kwargs(invite)
 
@@ -212,7 +212,7 @@ def test_coapplicant_invite_link_invalid_after_reinvite(time_machine):
 
 
 def test_coapplicant_invite_link_invalid_after_response():
-    token_generator = CoApplicantInviteTokenGenerator()
+    token_generator = CoApplicantInviteTokenGenerator("invited@example.com")
     invite = _make_invite()
     kwargs = token_generator.make_url_kwargs(invite)
 
