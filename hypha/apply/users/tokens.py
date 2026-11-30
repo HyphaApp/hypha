@@ -22,10 +22,6 @@ from django.utils.http import (
     urlsafe_base64_encode,
 )
 
-# Django's own salt. Used by the generators whose links must stay compatible
-# with tokens made by Django's default_token_generator.
-DJANGO_PASSWORD_RESET_SALT = "django.contrib.auth.tokens.PasswordResetTokenGenerator"
-
 
 class TimeoutMixin:
     """Expose the setting named by `timeout_setting` as `TIMEOUT` (seconds)."""
@@ -124,7 +120,8 @@ class PasswordResetTokenGenerator(LinkTokenGenerator):
     default_token_generator.
     """
 
-    key_salt = DJANGO_PASSWORD_RESET_SALT
+    # Django's own salt, so tokens from default_token_generator stay valid.
+    key_salt = "django.contrib.auth.tokens.PasswordResetTokenGenerator"
     timeout_setting = "PASSWORD_RESET_TIMEOUT"
 
 
@@ -132,11 +129,11 @@ class ActivationTokenGenerator(LinkTokenGenerator):
     """
     Token for account activation and set password links.
 
-    Uses Django's default password reset salt and hash value, so links sent
-    before this generator was introduced stay valid.
+    Has its own salt, so a password reset token can not be used as an
+    activation link (or the other way around) and outlive its own timeout.
     """
 
-    key_salt = DJANGO_PASSWORD_RESET_SALT
+    key_salt = "hypha.apply.users.tokens.ActivationTokenGenerator"
     timeout_setting = "PASSWORD_ACTIVATION_TIMEOUT"
 
 

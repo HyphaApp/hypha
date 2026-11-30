@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import mail
 from django.shortcuts import resolve_url
 from django.test import TestCase, override_settings
@@ -10,7 +9,11 @@ from django.utils.http import urlsafe_base64_encode
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 
 from ..models import PendingSignup
-from ..tokens import PasswordlessLoginTokenGenerator, PasswordlessSignupTokenGenerator
+from ..tokens import (
+    ActivationTokenGenerator,
+    PasswordlessLoginTokenGenerator,
+    PasswordlessSignupTokenGenerator,
+)
 from ..views import login_redirect_view
 from .factories import (
     ApplicantFactory,
@@ -149,7 +152,7 @@ class TestBecome(TestCase):
 class TestActivationView(TestCase):
     def setUp(self):
         self.user = UserFactory()
-        self.token_generator = PasswordResetTokenGenerator()
+        self.token_generator = ActivationTokenGenerator()
         self.uid = make_uid(self.user)
         self.token = self.token_generator.make_token(self.user)
         self.url = reverse(
