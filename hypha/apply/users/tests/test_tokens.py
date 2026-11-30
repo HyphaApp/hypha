@@ -196,14 +196,14 @@ class TestEmailChangeToken:
         token_generator = EmailChangeTokenGenerator()
         token = token_generator.make_token(user, "new@example.com")
 
-        assert token_generator.check_token(user, token) == "new@example.com"
+        assert token_generator.get_updated_email(user, token) == "new@example.com"
 
     def test_token_for_other_user_is_invalid(self):
         user = UserFactory()
         token_generator = EmailChangeTokenGenerator()
         token = token_generator.make_token(user, "new@example.com")
 
-        assert token_generator.check_token(UserFactory(), token) is None
+        assert token_generator.get_updated_email(UserFactory(), token) is None
 
     def test_token_is_invalid_once_current_email_changed(self):
         user = UserFactory()
@@ -211,7 +211,7 @@ class TestEmailChangeToken:
         token = token_generator.make_token(user, "new@example.com")
         user.email = "new@example.com"
 
-        assert token_generator.check_token(user, token) is None
+        assert token_generator.get_updated_email(user, token) is None
 
     def test_expired_token_is_invalid(self, time_machine, settings):
         settings.EMAIL_CHANGE_TIMEOUT = 60
@@ -221,12 +221,12 @@ class TestEmailChangeToken:
         token = token_generator.make_token(user, "new@example.com")
 
         time_machine.shift(delta=62)
-        assert token_generator.check_token(user, token) is None
+        assert token_generator.get_updated_email(user, token) is None
 
     def test_tampered_token_is_invalid(self):
         user = UserFactory()
         token_generator = EmailChangeTokenGenerator()
         token = token_generator.make_token(user, "new@example.com")
 
-        assert token_generator.check_token(user, token + "x") is None
-        assert token_generator.check_token(user, "") is None
+        assert token_generator.get_updated_email(user, token + "x") is None
+        assert token_generator.get_updated_email(user, "") is None

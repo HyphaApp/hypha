@@ -391,12 +391,14 @@ class EmailChangeConfirmationView(TemplateView):
     def get_updated_email(self, request, token):
         """Return the new email address if the token is valid for the current user.
 
-        The token must pass EmailChangeTokenGenerator.check_token() and be for
+        The token must pass EmailChangeTokenGenerator.get_updated_email() and be for
         an address no other account has. The generator's current email check
         stops it being used again once the change is applied, for as long as
         the user does not switch back to the address it was issued against.
         """
-        updated_email = EmailChangeTokenGenerator().check_token(request.user, token)
+        updated_email = EmailChangeTokenGenerator().get_updated_email(
+            request.user, token
+        )
         if not updated_email:
             return None
 
