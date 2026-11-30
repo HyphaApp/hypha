@@ -20,19 +20,19 @@
     "not dead"
   ],
   "devDependencies": {
-    "@alpinejs/focus": "^3.15.12",
-    "@babel/cli": "^8.0.4",
-    "@babel/core": "^8.0.1",
-    "@babel/preset-env": "^8.0.2",
-    "@biomejs/biome": "^2.5.15",
-    "@tailwindcss/cli": "^4.3.3",
+    "@alpinejs/focus": "^3.17.5",
+    "@babel/cli": "^8.1.4",
+    "@babel/core": "^8.1.4",
+    "@babel/preset-env": "^8.1.4",
+    "@biomejs/biome": "^2.6.8",
+    "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
-    "alpinejs": "^3.15.12",
-    "daisyui": "^5.6.22",
+    "alpinejs": "^3.17.5",
+    "daisyui": "^5.8.3",
     "htmx-ext-multi-swap": "^2.0.2",
-    "htmx.org": "^2.0.10",
+    "htmx.org": "^2.0.11",
     "nodemon": "^3.1.14",
-    "npm-run-all2": "^9.0.2"
+    "npm-run-all2": "^9.1.0"
   },
   "scripts": {
     "heroku-postbuild": "npm run build",
