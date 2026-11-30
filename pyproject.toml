@@ -2,7 +2,7 @@
 name = "hypha"
 description = "A open source submission management platform to receive and manage applications for funding."
 readme = "README.md"
-version = "6.10.0"
+version = "6.11.0"
 requires-python = ">=3.12"
 license = "BSD-3-Clause"
 
@@ -110,6 +110,11 @@ DJANGO_SETTINGS_MODULE = 'hypha.settings.test'
 addopts = ['-n=auto', '--failed-first']
 python_files = ['tests.py', 'test_*.py', '*_tests.py']
 testpaths = ["hypha"]
+filterwarnings = [
+    # python3-openid (via social-auth-core) is unmaintained and imports the
+    # deprecated defusedxml.cElementTree; harmless, nothing we can fix.
+    "ignore:defusedxml.cElementTree is deprecated:DeprecationWarning",
+]
 
 [tool.coverage.run]
 parallel = true
