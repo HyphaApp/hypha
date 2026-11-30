@@ -1,79 +1,65 @@
-from typing import List
-from unittest import skipUnless
 from unittest.mock import Mock, patch
 
-from django.conf import settings
+import pytest
 from django.test import SimpleTestCase
 
-if settings.APPLICATION_TRANSLATIONS_ENABLED:
-    from hypha.apply.translate.translate import translate
+pytest.importorskip("argostranslate", reason="Optional translate dependencies")
 
-
-@skipUnless(
-    settings.APPLICATION_TRANSLATIONS_ENABLED,
-    "Attempts to import translate dependencies",
+from hypha.apply.translate.translate import (  # noqa: E402
+    get_lang_name,
+    get_language_pairs,
+    get_translation,
 )
-class TestTranslate(SimpleTestCase):
-    @staticmethod
-    def mocked_translate(string: str, from_code, to_code):
-        """Use pig latin for all test translations - ie. 'hypha is cool' -> 'yphahay isway oolcay'
-        https://en.wikipedia.org/wiki/Pig_Latin
-        """
-        vowels = {"a", "e", "i", "o", "u"}
-        string = string.lower()
-        pl = [
-            f"{word}way" if word[0] in vowels else f"{word[1:]}{word[0]}ay"
-            for word in string.split()
+
+
+def mock_language(code, translations_to=()):
+    language = Mock(code=code)
+    language.name = code.upper()
+    language.get_translation = lambda to: (
+        f"{code}->{to.code}" if to.code in translations_to else None
+    )
+    return language
+
+
+LANGUAGES = {
+    "ar": mock_language("ar", ["en"]),
+    "fr": mock_language("fr", ["en"]),
+    "en": mock_language("en", ["fr"]),
+}
+
+
+@patch(
+    "argostranslate.translate.get_language_from_code",
+    side_effect=LANGUAGES.get,
+)
+class TestGetTranslation(SimpleTestCase):
+    def test_installed_translation(self, _mock):
+        self.assertEqual(get_translation("ar", "en"), "ar->en")
+
+    def test_missing_translation(self, _mock):
+        for from_code, to_code in [("en", "ar"), ("de", "en"), ("en", "de")]:
+            with self.assertRaises(ValueError):
+                get_translation(from_code, to_code)
+
+    def test_same_language(self, _mock):
+        with self.assertRaises(ValueError):
+            get_translation("en", "en")
+
+    def test_get_lang_name(self, _mock):
+        self.assertEqual(get_lang_name("ar"), "AR")
+        self.assertIsNone(get_lang_name("de"))
+
+
+class TestGetLanguagePairs(SimpleTestCase):
+    def test_pairs_sorted_by_label(self):
+        packages = [
+            Mock(from_code="fr", to_code="en", from_name="French", to_name="English"),
+            Mock(from_code="ar", to_code="en", from_name="Arabic", to_name="English"),
         ]
-        return " ".join(pl)
-
-    @staticmethod
-    def mocked_get_available_translations(codes: List[str]):
-        mocked_packages = [
-            Mock(from_code="ar", to_code="en"),
-            Mock(from_code="fr", to_code="en"),
-            Mock(from_code="en", to_code="ar"),
-            Mock(from_code="zh", to_code="en"),
-            Mock(from_code="en", to_code="fr"),
-        ]
-
-        return list(filter(lambda x: x.from_code in codes, mocked_packages))
-
-    @classmethod
-    def setUpClass(cls):
-        """Used to patch & mock all the methods called from argostranslate & hypha.apply.translate.utils"""
-
-        cls.patcher = [
-            patch(
-                "hypha.apply.translate.utils.get_available_translations",
-                side_effect=cls.mocked_get_available_translations,
-            ),
-            patch(
-                "argostranslate.translate.translate", side_effect=cls.mocked_translate
-            ),
-        ]
-
-        for patched in cls.patcher:
-            patched.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        for patched in cls.patcher:
-            patched.stop()
-
-    def test_valid_translate(self):
-        self.assertEqual(translate("hey there", "fr", "en"), "eyhay heretay")
-
-    def test_duplicate_code_translate(self):
-        with self.assertRaises(ValueError) as context:
-            translate("hey there", "fr", "fr")
-
-        self.assertEqual(
-            "Translation from_code cannot match to_code", str(context.exception)
-        )
-
-    def test_invalid_code_translate(self):
-        with self.assertRaises(ValueError) as context:
-            translate("hey there", "test", "test2")
-
-        self.assertIn("is not installed", str(context.exception))
+        with patch(
+            "argostranslate.package.get_installed_packages", return_value=packages
+        ):
+            self.assertEqual(
+                get_language_pairs(),
+                [("ar_en", "Arabic → English"), ("fr_en", "French → English")],
+            )

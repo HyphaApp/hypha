@@ -85,13 +85,24 @@ dependencies = [
     "zensical>=0.0.57",
 ]
 
-# Requirements for machine translations
-"translate" = ["torch~=2.14.1", "argostranslate~=1.11.0"]
+# Requirements for machine translations.
+# argostranslate runs its models with CTranslate2, torch is only pulled in via stanza.
+# The CPU build of torch is all that is needed, see [tool.uv.sources] below.
+"translate" = ["argostranslate~=1.11.0", "torch~=2.14.1"]
 
 [tool.uv]
 default-groups = ["dev", "docs"]
 required-version = ">=0.5.0"
 exclude-newer = "3 days"
+
+# Use the much smaller CPU only build of torch on Linux (no CUDA/nvidia packages).
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [tool.mypy]
 plugins = ["mypy_django_plugin.main"]

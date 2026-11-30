@@ -31,6 +31,7 @@ repos:
             "--frozen",
             "--only-group",
             "translate",
+            "--emit-index-url",
             "-o",
             "requirements/translate.txt",
           ]

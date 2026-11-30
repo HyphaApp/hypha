@@ -124,20 +124,14 @@
                     </header>
 
                     {% if request.user|can_translate_submission %}
-                        <div
-                            class="mt-4 w-full"
-                            hx-get="{% url 'funds:submissions:partial-translate-answers' object.id %}"
-                            hx-trigger="translateSubmission from:body"
-                            hx-indicator="#translate-card-loading"
-                            hx-vals='js:{fl: event.detail.from_lang, tl: event.detail.to_lang}'
-                        >
-                            {% include "funds/includes/rendered_answers.html" %}
-                        </div>
-                    {% else %}
-                        <div class="w-full">
-                            {% include "funds/includes/rendered_answers.html" %}
+                        <div id="translate-card-loading" class="hidden mt-4 text-center [&.htmx-request]:block" role="status">
+                            <span class="loading loading-dots"></span>
+                            <span class="sr-only">{% trans "Translating…" %}</span>
                         </div>
                     {% endif %}
+                    <div id="rendered-answers" class="mt-4 w-full">
+                        {% include "funds/includes/rendered_answers.html" %}
+                    </div>
 
                 </article>
             {% endif %}

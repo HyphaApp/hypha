@@ -41,13 +41,7 @@ from ..permissions import (
     is_submission_applicant,
 )
 from ..workflows import DRAFT_STATE
-
-if settings.APPLICATION_TRANSLATIONS_ENABLED:
-    from hypha.apply.translate.utils import (
-        get_lang_name,
-        get_translation_params,
-        translate_application_form_data,
-    )
+from .translate import get_translation_params
 
 
 class SubmissionDetailQuerysetMixin:
@@ -86,32 +80,24 @@ class AdminSubmissionDetailView(
         redirect = SubmissionSealedView.should_redirect(request, submission)
         return redirect or super().dispatch(request, *args, **kwargs)
 
-    if settings.APPLICATION_TRANSLATIONS_ENABLED:
+    def get(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+        self.object = self.get_object()
+        extra_context = {}
 
-        def get(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
-            self.object = self.get_object()
+        # Show a machine translation of the answers if requested, e.g. "?fl=ar&tl=en".
+        if settings.APPLICATION_TRANSLATIONS_ENABLED and (
+            params := get_translation_params(request.GET)
+        ):
+            from hypha.apply.translate.utils import translate_submission
 
-            extra_context = {}
+            try:
+                extra_context = translate_submission(self.object, *params)
+            except ValueError:
+                # Language package isn't valid or installed, show the original.
+                return redirect(self.object.get_absolute_url())
 
-            # Check for language params - if they exist and are valid then update the context
-            if lang_params := get_translation_params(request=request):
-                from_lang, to_lang = lang_params
-                try:
-                    self.object.form_data = translate_application_form_data(
-                        self.object, from_lang, to_lang
-                    )
-                    extra_context.update(
-                        {
-                            "from_lang_name": get_lang_name(from_lang),
-                            "to_lang_name": get_lang_name(to_lang),
-                        }
-                    )
-                except ValueError:
-                    # Language package isn't valid or installed, redirect to the submission w/o params
-                    return redirect(self.object.get_absolute_url())
-
-            context = self.get_context_data(object=self.object, **extra_context)
-            return self.render_to_response(context)
+        context = self.get_context_data(object=self.object, **extra_context)
+        return self.render_to_response(context)
 
     def get_context_data(self, **kwargs):
         other_submissions = (
