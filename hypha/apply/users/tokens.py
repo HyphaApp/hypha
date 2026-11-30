@@ -206,6 +206,9 @@ class EmailChangeTokenGenerator(TimeoutMixin):
     current email. Binding the pk stops a token issued for one account being
     replayed against another, and binding the current email stops it being
     used again: once the change is applied it no longer matches.
+
+    Not a LinkTokenGenerator: the token carries a payload, so checking it
+    returns the new address (`get_updated_email()`) rather than True/False.
     """
 
     key_salt = "hypha.users.email_change.confirm"
@@ -223,7 +226,7 @@ class EmailChangeTokenGenerator(TimeoutMixin):
             }
         )
 
-    def check_token(self, user, token):
+    def get_updated_email(self, user, token):
         """
         Return the new email address if the token is valid for `user`,
         otherwise `None`.
