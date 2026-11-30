@@ -96,7 +96,6 @@ jobs:
       DATABASE_URL: postgres://hypha:hypha@localhost/hypha?sslmode=disable
       DJANGO_SETTINGS_MODULE: hypha.settings.test
       SEND_MESSAGES: false
-      APPLICATION_TRANSLATIONS_ENABLED: 1 # Run tests for machine translation logic
 
     services:
       postgres:
@@ -126,7 +125,7 @@ jobs:
       - name: Install python dependencies
         run: |
           uv venv
-          uv sync --frozen --group translate
+          uv sync --frozen
 
       - name: Create static_compiled dir
         run: mkdir hypha/static_compiled
@@ -134,3 +133,43 @@ jobs:
       - name: Run pytest
         run: |
           uv run pytest --splits 3 --group ${{ matrix.group }} --splitting-algorithm least_duration --durations-path=.test_durations
+
+  test-plugin-translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: postgres://hypha:hypha@localhost/hypha?sslmode=disable
+      DJANGO_SETTINGS_MODULE: hypha.settings.test
+      SEND_MESSAGES: false
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: hypha
+          POSTGRES_PASSWORD: hypha
+          POSTGRES_DB: hypha
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Install python dependencies
+        run: |
+          uv venv
+          uv sync --frozen --group translate
+
+      - name: Create static_compiled dir
+        run: mkdir hypha/static_compiled
+
+      - name: Run pytest
+        run: uv run pytest plugins/hypha_translate

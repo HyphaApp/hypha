@@ -1745,7 +1745,7 @@ docs = [
     { name = "zensical" },
 ]
 translate = [
-    { name = "argostranslate" },
+    { name = "hypha-translate" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
 ]
@@ -1828,10 +1828,21 @@ dev = [
 ]
 docs = [{ name = "zensical", specifier = ">=0.0.57" }]
 translate = [
-    { name = "argostranslate", specifier = "~=1.11.0" },
+    { name = "hypha-translate", editable = "plugins/hypha_translate" },
     { name = "torch", marker = "sys_platform != 'linux'", specifier = "~=2.14.1" },
     { name = "torch", marker = "sys_platform == 'linux'", specifier = "~=2.14.1", index = "https://download.pytorch.org/whl/cpu" },
 ]
+
+[[package]]
+name = "hypha-translate"
+version = "1.0.0"
+source = { editable = "plugins/hypha_translate" }
+dependencies = [
+    { name = "argostranslate" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "argostranslate", specifier = "~=1.11.0" }]
 
 [[package]]
 name = "identify"

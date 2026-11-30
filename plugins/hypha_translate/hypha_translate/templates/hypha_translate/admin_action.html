@@ -1,0 +1,9 @@
+{% load i18n heroicons %}
+<button
+    class="w-full btn btn-outline"
+    hx-get="{% url 'hypha_translate:modal' object.pk %}"
+    hx-target="#htmx-modal"
+>
+    {% heroicon_outline "language" aria_hidden="true" size=16 stroke_width=2 class="size-4" %}
+    {% trans "Translate" %}
+</button>

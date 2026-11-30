@@ -1,17 +1,5 @@
 {% load i18n wagtailusers_tags workflow_tags heroicons %}
 
-{% if from_lang_name and to_lang_name %}
-    <div role="alert" class="mb-2 alert alert-info">
-        {% heroicon_mini "language" aria_hidden="true" stroke_width=2 class="opacity-80 size-5" %}
-        {% blocktrans trimmed %}
-            This application is translated from {{from_lang_name}} to {{to_lang_name}}.
-        {% endblocktrans %}
-        <a href="{% url 'funds:submissions:detail' object.id %}" class="btn btn-sm btn-outline">
-            {% trans "See original" %}
-        </a>
-    </div>
-{% endif %}
-
 <section class="@container">
     <h3 class="pb-2 mb-2 font-medium border-b text-h3">
         {% trans "Proposal Information" %}

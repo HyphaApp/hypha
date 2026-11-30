@@ -1,6 +1,5 @@
 from unittest.mock import Mock, patch
 
-import pytest
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 
@@ -11,10 +10,7 @@ from hypha.apply.stream_forms.blocks import (
     TextFieldBlock,
 )
 from hypha.apply.utils.blocks import RichTextFieldBlock
-
-pytest.importorskip("argostranslate", reason="Optional translate dependencies")
-
-from hypha.apply.translate.utils import (  # noqa: E402
+from hypha_translate.utils import (
     get_translated_form_data,
     translate_html,
     translate_submission,
@@ -78,7 +74,7 @@ class TestGetTranslatedFormData(TestCase):
         self.submission = ApplicationSubmissionFactory()
         self.translation = fake_translation()
         patcher = patch(
-            "hypha.apply.translate.utils.get_translation",
+            "hypha_translate.utils.get_translation",
             return_value=self.translation,
         )
         self.get_translation = patcher.start()
@@ -131,7 +127,7 @@ class TestGetTranslatedFormData(TestCase):
 
     def test_translate_submission_updates_instance(self):
         self.submission.form_data["title"] = "My great project"
-        with patch("hypha.apply.translate.utils.get_lang_name", side_effect=str.upper):
+        with patch("hypha_translate.utils.get_lang_name", side_effect=str.upper):
             context = translate_submission(self.submission, "en", "fr")
 
         self.assertEqual(context, {"from_lang_name": "EN", "to_lang_name": "FR"})

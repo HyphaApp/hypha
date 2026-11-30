@@ -85,10 +85,10 @@ dependencies = [
     "zensical>=0.0.57",
 ]
 
-# Requirements for machine translations.
-# argostranslate runs its models with CTranslate2, torch is only pulled in via stanza.
-# The CPU build of torch is all that is needed, see [tool.uv.sources] below.
-"translate" = ["argostranslate~=1.11.0", "torch~=2.14.1"]
+# Machine translation plugin, see plugins/hypha_translate/README.md.
+# torch is listed here so [tool.uv.sources] below applies to it. It is only pulled
+# in via stanza, the CPU build is all that is needed.
+"translate" = ["hypha-translate", "torch~=2.14.1"]
 
 [tool.uv]
 default-groups = ["dev", "docs"]
@@ -103,6 +103,7 @@ explicit = true
 
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+hypha-translate = { path = "plugins/hypha_translate", editable = true }
 
 [tool.mypy]
 plugins = ["mypy_django_plugin.main"]

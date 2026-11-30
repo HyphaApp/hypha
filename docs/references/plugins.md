@@ -8,6 +8,18 @@ You can set the `DJP_PLUGINS_DIR` environment variable to point to a directory w
 
 Since DJP allow a plugin to override any setting you can tell Hypha to look for templates in a directory inside your plugin. This allows the plugin to override any template in Hypha.
 
+## Template hook points
+
+Plugins can add content to these places in Hypha's templates by registering a callback with `hypha.core.templatehook.hook`, see [TemplateHook](template-hooks.md). The callback gets the template context, e.g. `context["request"]` and `context["object"]`.
+
+| Hook | Where | Context |
+|------|-------|---------|
+| `user_account_profile` | The profile column of the account page | `request` |
+| `submission_admin_actions` | The staff actions in the submission sidebar | `request`, `object` (the submission) |
+| `submission_answers_before` | Before the submission answers, which are in the `#rendered-answers` element | `request`, `object` (the submission) |
+
+See `plugins/hypha_translate` for a plugin using these hooks, djp entry points and its own urls, templates and management commands.
+
 ## URL ordering
 
 URLs contributed through the DJP `urlpatterns()` hook are added to the root urlconf **after** Hypha's own routes but **before** Wagtail's page-serving catch-all (`path("", include(wagtail_urls))`). This means:

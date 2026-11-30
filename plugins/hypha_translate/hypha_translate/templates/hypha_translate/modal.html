@@ -4,7 +4,7 @@
 
 <form
     class="p-4 form"
-    hx-get="{% url 'funds:submissions:partial-translate-answers' object.id %}"
+    hx-get="{% url 'hypha_translate:answers' object.pk %}"
     hx-target="#rendered-answers"
     hx-indicator="#translate-card-loading"
     @htmx:after-request="if ($event.detail.successful) show = false"

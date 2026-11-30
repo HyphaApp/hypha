@@ -1,11 +1,8 @@
 from unittest.mock import Mock, patch
 
-import pytest
 from django.test import SimpleTestCase
 
-pytest.importorskip("argostranslate", reason="Optional translate dependencies")
-
-from hypha.apply.translate.translate import (  # noqa: E402
+from hypha_translate.translate import (
     get_lang_name,
     get_language_pairs,
     get_translation,

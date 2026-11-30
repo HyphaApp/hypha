@@ -68,7 +68,6 @@ from .views.submission_edit import (
     UpdateReviewersView,
     htmx_archive_unarchive_submission,
 )
-from .views.translate import partial_translate_answers, translate_submission_modal
 
 revision_urls = (
     [
@@ -255,11 +254,6 @@ submission_urls = (
                         name="partial-meta-terms-card",
                     ),
                     path(
-                        "partial/translate/answers",
-                        partial_translate_answers,
-                        name="partial-translate-answers",
-                    ),
-                    path(
                         "project/create/",
                         CreateProjectView.as_view(),
                         name="create_project",
@@ -283,11 +277,6 @@ submission_urls = (
                         "author/change/",
                         UpdateAuthorView.as_view(),
                         name="change_author",
-                    ),
-                    path(
-                        "translate/",
-                        translate_submission_modal,
-                        name="translate",
                     ),
                     path(
                         "progress/", ProgressSubmissionView.as_view(), name="progress"

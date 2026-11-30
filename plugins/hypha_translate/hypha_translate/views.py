@@ -1,15 +1,21 @@
 import json
 from urllib.parse import urlparse
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpRequest, HttpResponse, QueryDict
+from django.http import HttpRequest, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET
 
-from ..models import ApplicationSubmission
+from hypha.apply.funds.models import ApplicationSubmission
+
+from .translate import get_language_pairs
+from .utils import translate_submission
+
+
+def can_translate(user) -> bool:
+    return user.is_authenticated and user.is_org_faculty
 
 
 def get_translation_params(query: QueryDict) -> tuple[str, str] | None:
@@ -20,9 +26,7 @@ def get_translation_params(query: QueryDict) -> tuple[str, str] | None:
 
 
 def get_translatable_submission(request: HttpRequest, pk: int) -> ApplicationSubmission:
-    if not settings.APPLICATION_TRANSLATIONS_ENABLED:
-        raise Http404
-    if not request.user.is_org_faculty:
+    if not can_translate(request.user):
         raise PermissionDenied
     return get_object_or_404(ApplicationSubmission, pk=pk)
 
@@ -38,12 +42,10 @@ def current_url_query(request: HttpRequest) -> QueryDict:
 @require_GET
 def translate_submission_modal(request: HttpRequest, pk: int) -> HttpResponse:
     """Modal with the form to select a translation."""
-    from hypha.apply.translate.translate import get_language_pairs
-
     submission = get_translatable_submission(request, pk)
     return render(
         request,
-        "funds/includes/translate_application_form.html",
+        "hypha_translate/modal.html",
         {
             "object": submission,
             "language_pairs": get_language_pairs(),
@@ -57,9 +59,7 @@ def translate_submission_modal(request: HttpRequest, pk: int) -> HttpResponse:
 @login_required
 @require_GET
 def partial_translate_answers(request: HttpRequest, pk: int) -> HttpResponse:
-    """Partial with the submission's answers, translated if a `lang` ("<from>_<to>") is given."""
-    from hypha.apply.translate.utils import translate_submission
-
+    """The submission's answers, translated if a `lang` ("<from>_<to>") is given."""
     submission = get_translatable_submission(request, pk)
     url_params = current_url_query(request)
     url_params.pop("fl", None)
@@ -86,15 +86,16 @@ def partial_translate_answers(request: HttpRequest, pk: int) -> HttpResponse:
     if url_params:
         url = f"{url}?{url_params.urlencode()}"
 
-    response = render(request, "funds/includes/rendered_answers.html", context)
+    response = render(request, "hypha_translate/answers.html", context)
     response["HX-Replace-Url"] = url
-    response["HX-Trigger"] = json.dumps(
-        {
-            "showMessage": message,
-            "translatedSubmission": {
-                "appTitle": submission.title,
-                "docTitle": submission.title_text_display,
-            },
-        }
-    )
+    triggers = {
+        "translatedSubmission": {
+            "appTitle": submission.title,
+            "docTitle": submission.title_text_display,
+        },
+    }
+    # No message when a "?fl=..&tl=.." page loads its translation.
+    if not request.GET.get("initial"):
+        triggers["showMessage"] = message
+    response["HX-Trigger"] = json.dumps(triggers)
     return response

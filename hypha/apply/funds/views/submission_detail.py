@@ -1,12 +1,8 @@
-from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.http import (
     Http404,
-    HttpRequest,
-    HttpResponse,
     HttpResponseRedirect,
 )
-from django.shortcuts import redirect
 from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -41,7 +37,6 @@ from ..permissions import (
     is_submission_applicant,
 )
 from ..workflows import DRAFT_STATE
-from .translate import get_translation_params
 
 
 class SubmissionDetailQuerysetMixin:
@@ -79,25 +74,6 @@ class AdminSubmissionDetailView(
         )
         redirect = SubmissionSealedView.should_redirect(request, submission)
         return redirect or super().dispatch(request, *args, **kwargs)
-
-    def get(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
-        self.object = self.get_object()
-        extra_context = {}
-
-        # Show a machine translation of the answers if requested, e.g. "?fl=ar&tl=en".
-        if settings.APPLICATION_TRANSLATIONS_ENABLED and (
-            params := get_translation_params(request.GET)
-        ):
-            from hypha.apply.translate.utils import translate_submission
-
-            try:
-                extra_context = translate_submission(self.object, *params)
-            except ValueError:
-                # Language package isn't valid or installed, show the original.
-                return redirect(self.object.get_absolute_url())
-
-        context = self.get_context_data(object=self.object, **extra_context)
-        return self.render_to_response(context)
 
     def get_context_data(self, **kwargs):
         other_submissions = (

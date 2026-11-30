@@ -1,0 +1,15 @@
+[project]
+name = "hypha-translate"
+version = "1.0.0"
+description = "Machine translation of submissions in Hypha, using Argos Translate."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "BSD-3-Clause"
+dependencies = ["argostranslate~=1.11.0"]
+
+[project.entry-points.djp]
+hypha_translate = "hypha_translate.djp"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

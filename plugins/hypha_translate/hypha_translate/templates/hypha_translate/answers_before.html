@@ -1,0 +1,33 @@
+{% load i18n %}
+<style>
+    #translate-card-loading { display: none; }
+    #translate-card-loading.htmx-request { display: block; }
+</style>
+<div id="translate-card-loading" class="mt-4 text-center" role="status">
+    <span class="loading loading-spinner"></span>
+    <span class="sr-only">{% trans "Translating…" %}</span>
+</div>
+
+{% if lang %}
+    {# Load the translation requested in the URL, e.g. "?fl=ar&tl=en". #}
+    <div
+        hidden
+        hx-get="{% url 'hypha_translate:answers' object.pk %}?lang={{ lang|urlencode }}&amp;initial=1"
+        hx-trigger="load"
+        hx-target="#rendered-answers"
+        hx-indicator="#translate-card-loading"
+    ></div>
+{% endif %}
+
+<script>
+    // Show the translated title, sent by the answers partial in a HX-Trigger header.
+    document.addEventListener("translatedSubmission", (event) => {
+        const appTitle = document.getElementById("app-title");
+        if (appTitle && event.detail?.appTitle) {
+            appTitle.textContent = event.detail.appTitle;
+        }
+        if (event.detail?.docTitle) {
+            document.title = event.detail.docTitle;
+        }
+    });
+</script>

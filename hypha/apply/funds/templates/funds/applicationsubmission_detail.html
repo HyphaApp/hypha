@@ -1,5 +1,5 @@
 {% extends "base-apply.html" %}
-{% load i18n static workflow_tags wagtailcore_tags statusbar_tags archive_tags submission_tags translate_tags primaryactions_tags project_tags %}
+{% load i18n static workflow_tags wagtailcore_tags statusbar_tags archive_tags submission_tags primaryactions_tags hooks_tags project_tags %}
 {% load heroicons %}
 {% load can from permission_tags %}
 
@@ -123,12 +123,8 @@
                         </div>
                     </header>
 
-                    {% if request.user|can_translate_submission %}
-                        <div id="translate-card-loading" class="hidden mt-4 text-center [&.htmx-request]:block" role="status">
-                            <span class="loading loading-dots"></span>
-                            <span class="sr-only">{% trans "Translating…" %}</span>
-                        </div>
-                    {% endif %}
+                    {# Extension point for plugins to add content before the answers, which are in #rendered-answers. #}
+                    {% hook "submission_answers_before" %}
                     <div id="rendered-answers" class="mt-4 w-full">
                         {% include "funds/includes/rendered_answers.html" %}
                     </div>

@@ -1,8 +1,4 @@
-"""Thin wrapper around argostranslate.
-
-This is the only module that imports argostranslate, so the rest of Hypha can
-import it lazily and run without the optional "translate" dependencies.
-"""
+"""Thin wrapper around argostranslate, the only module that uses it directly."""
 
 import argostranslate.package
 import argostranslate.translate
