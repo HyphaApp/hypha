@@ -45,19 +45,22 @@ class CoApplicantInviteView(View):
             return HttpResponseRedirect(self.submission.get_absolute_url())
         return super().dispatch(request, *args, **kwargs)
 
-    def get(self, *args, **kwargs):
-        invite_form = InviteCoApplicantForm(
-            submission=self.submission, user=self.request.user
-        )
+    def render_form(self, form, status=200):
         return render(
             self.request,
             "funds/modals/invite_co_applicant_form.html",
             context={
-                "form": invite_form,
+                "form": form,
                 "value": _("Invite"),
                 "object": self.submission,
                 "timeout": humanize_timeout(CoApplicantInviteTokenGenerator().TIMEOUT),
             },
+            status=status,
+        )
+
+    def get(self, *args, **kwargs):
+        return self.render_form(
+            InviteCoApplicantForm(submission=self.submission, user=self.request.user)
         )
 
     def post(self, *args, **kwargs):
@@ -95,12 +98,7 @@ class CoApplicantInviteView(View):
                     ),
                 },
             )
-        return render(
-            self.request,
-            "funds/modals/invite_co_applicant_form.html",
-            context={"form": form, "value": _("Invite"), "object": self.submission},
-            status=400,
-        )
+        return self.render_form(form, status=400)
 
 
 class CoApplicantInviteAcceptView(View):
