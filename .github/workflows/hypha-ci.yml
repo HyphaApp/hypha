@@ -48,7 +48,6 @@ jobs:
       DATABASE_URL: postgres://hypha:hypha@localhost/hypha?sslmode=disable
       DJANGO_SETTINGS_MODULE: hypha.settings.test
       SEND_MESSAGES: false
-      PYTHONDONTWRITEBYTECODE: 1
 
     services:
       postgres:
@@ -97,7 +96,6 @@ jobs:
       DATABASE_URL: postgres://hypha:hypha@localhost/hypha?sslmode=disable
       DJANGO_SETTINGS_MODULE: hypha.settings.test
       SEND_MESSAGES: false
-      PYTHONDONTWRITEBYTECODE: 1
       APPLICATION_TRANSLATIONS_ENABLED: 1 # Run tests for machine translation logic
 
     services:
@@ -117,7 +115,7 @@ jobs:
 
     strategy:
       matrix:
-        group: [1, 2, 3, 4]
+        group: [1, 2, 3]
 
     steps:
       - uses: actions/checkout@v7
@@ -135,4 +133,4 @@ jobs:
 
       - name: Run pytest
         run: |
-          uv run pytest --splits 4 --group ${{ matrix.group }} --durations-path=.test_durations
+          uv run pytest --splits 3 --group ${{ matrix.group }} --splitting-algorithm least_duration --durations-path=.test_durations
