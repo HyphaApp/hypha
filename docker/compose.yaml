@@ -9,7 +9,6 @@ services:
     environment:
       - "DATABASE_URL=postgres://hypha:hypha@db:5432/hypha"
       - "DJANGO_SETTINGS_MODULE=hypha.settings.dev"
-      - "PYTHONDONTWRITEBYTECODE=1"
       - "PYTHONUNBUFFERED=1"
       - "VIRTUAL_ENV=/opt/app/.venv"
     ports:
