@@ -10,9 +10,7 @@ text always matches what the generator enforces.
 
 from django.apps import apps
 from django.conf import settings
-from django.contrib.auth.tokens import (
-    PasswordResetTokenGenerator as DjangoPasswordResetTokenGenerator,
-)
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.signing import TimestampSigner
 from django.utils.crypto import constant_time_compare
 from django.utils.encoding import force_bytes, force_str
@@ -34,7 +32,7 @@ class TimeoutMixin:
         return getattr(settings, self.timeout_setting)
 
 
-class LinkTokenGenerator(TimeoutMixin, DjangoPasswordResetTokenGenerator):
+class LinkTokenGenerator(TimeoutMixin, PasswordResetTokenGenerator):
     """
     Base for links of the form `<uidb64>/<token>/`, where `uidb64` is the
     primary key of an instance of `model`.
@@ -112,7 +110,7 @@ class LinkTokenGenerator(TimeoutMixin, DjangoPasswordResetTokenGenerator):
         return None
 
 
-class PasswordResetTokenGenerator(LinkTokenGenerator):
+class PasswordResetLinkTokenGenerator(LinkTokenGenerator):
     """
     Token for password reset links.
 
