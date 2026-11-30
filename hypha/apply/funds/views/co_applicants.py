@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -319,14 +320,15 @@ def list_coapplicant_invites(request, pk):
         .order_by("status_priority", "-responded_on", "-created_at")
     )
 
-    # check if pending invites have expired, update status
-    for invite in co_applicant_invites.filter(status=CoApplicantInviteStatus.PENDING):
-        if invite.invited_at and (
-            int((timezone.now() - invite.invited_at).total_seconds())
-            > CoApplicantInviteTokenGenerator().TIMEOUT
-        ):
-            invite.status = CoApplicantInviteStatus.EXPIRED
-            invite.save(update_fields=["status"])
+    # Mark pending invites whose link has expired.
+    expired_before = timezone.now() - timedelta(
+        seconds=CoApplicantInviteTokenGenerator().TIMEOUT
+    )
+    CoApplicantInvite.objects.filter(
+        submission=submission,
+        status=CoApplicantInviteStatus.PENDING,
+        invited_at__lt=expired_before,
+    ).update(status=CoApplicantInviteStatus.EXPIRED)
 
     return render(
         request,
