@@ -272,13 +272,13 @@ def account_email_change(request):
     ):
         raise Ratelimited()
 
-    _send_email_change_mails(request, current_email, updated_email)
+    _send_email_change_mails(request, updated_email)
     # Marked only once sent, so a request that failed can be retried.
     request.session[EMAIL_CHANGE_SENT_SESSION_KEY] = signed_value
     return redirect("users:confirm_link_sent")
 
 
-def _send_email_change_mails(request, current_email, updated_email):
+def _send_email_change_mails(request, updated_email):
     # The old address is alerted before anything is sent to the new one, so it
     # is always notified even if the confirmation mail bounces.
     # alert email
