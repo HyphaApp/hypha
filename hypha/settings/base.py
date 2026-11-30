@@ -286,8 +286,8 @@ PASSWORDLESS_LOGIN_TIMEOUT = env.int("PASSWORDLESS_LOGIN_TIMEOUT", 900)
 # Timeout for passwordless signup links (default 900, 15 minutes).
 PASSWORDLESS_SIGNUP_TIMEOUT = env.int("PASSWORDLESS_SIGNUP_TIMEOUT", 900)
 
-# Number of seconds that co-applicant invite links are valid (default 900, 15 minutes).
-COAPPLICANT_INVITE_TIMEOUT = env.int("COAPPLICANT_INVITE_TIMEOUT", 900)
+# Number of seconds that co-applicant invite links are valid (default 259200, 3 days).
+COAPPLICANT_INVITE_TIMEOUT = env.int("COAPPLICANT_INVITE_TIMEOUT", 60 * 60 * 24 * 3)
 
 # Number of seconds that email change confirmation links are valid (default 900, 15 minutes).
 EMAIL_CHANGE_TIMEOUT = env.int("EMAIL_CHANGE_TIMEOUT", 900)
