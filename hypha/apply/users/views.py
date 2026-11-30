@@ -72,7 +72,7 @@ from .tokens import (
     EmailChangeTokenGenerator,
     PasswordlessLoginTokenGenerator,
     PasswordlessSignupTokenGenerator,
-    PasswordResetTokenGenerator,
+    PasswordResetLinkTokenGenerator,
 )
 from .utils import (
     generate_numeric_token,
@@ -506,7 +506,7 @@ def create_password(request):
 class PasswordResetView(DjPasswordResetView):
     redirect_field_name = "next"
     email_template_name = "users/password_reset/email.txt"
-    token_generator = PasswordResetTokenGenerator()
+    token_generator = PasswordResetLinkTokenGenerator()
     template_name = "users/password_reset/form.html"
     success_url = reverse_lazy("users:password_reset_done")
 
@@ -640,7 +640,7 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
     post_reset_login = True
     post_reset_login_backend = settings.CUSTOM_AUTH_BACKEND
     success_url = reverse_lazy("users:account")
-    token_generator = PasswordResetTokenGenerator()
+    token_generator = PasswordResetLinkTokenGenerator()
 
     def get_success_url(self) -> str:
         if next_path := get_redirect_url(self.request, self.redirect_field_name):

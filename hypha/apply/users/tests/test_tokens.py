@@ -13,9 +13,7 @@ from ..tokens import (
     EmailChangeTokenGenerator,
     PasswordlessLoginTokenGenerator,
     PasswordlessSignupTokenGenerator,
-)
-from ..tokens import (
-    PasswordResetTokenGenerator as HyphaPasswordResetTokenGenerator,
+    PasswordResetLinkTokenGenerator,
 )
 
 # mark all test to use database
@@ -93,14 +91,14 @@ def test_activation_token_uses_activation_timeout(time_machine, settings):
 def test_activation_token_rejects_password_reset_tokens():
     """A reset token must not work as an activation link, or vice versa."""
     user = UserFactory()
-    reset_token = HyphaPasswordResetTokenGenerator().make_token(user)
+    reset_token = PasswordResetLinkTokenGenerator().make_token(user)
     django_token = PasswordResetTokenGenerator().make_token(user)
     activation_token = ActivationTokenGenerator().make_token(user)
 
     assert ActivationTokenGenerator().check_token(user, reset_token) is False
     assert ActivationTokenGenerator().check_token(user, django_token) is False
     assert (
-        HyphaPasswordResetTokenGenerator().check_token(user, activation_token) is False
+        PasswordResetLinkTokenGenerator().check_token(user, activation_token) is False
     )
 
 
@@ -111,7 +109,7 @@ def test_password_reset_token_accepts_django_tokens(time_machine, settings):
     time_machine.move_to("2021-01-01 00:00:00", tick=False)
     user = UserFactory()
     token = PasswordResetTokenGenerator().make_token(user)
-    token_generator = HyphaPasswordResetTokenGenerator()
+    token_generator = PasswordResetLinkTokenGenerator()
 
     assert token_generator.check_token(user, token)
 
@@ -127,7 +125,7 @@ def test_timeout_follows_setting(settings):
     settings.COAPPLICANT_INVITE_TIMEOUT = 55
     settings.EMAIL_CHANGE_TIMEOUT = 66
 
-    assert HyphaPasswordResetTokenGenerator().TIMEOUT == 11
+    assert PasswordResetLinkTokenGenerator().TIMEOUT == 11
     assert ActivationTokenGenerator().TIMEOUT == 22
     assert PasswordlessLoginTokenGenerator().TIMEOUT == 33
     assert PasswordlessSignupTokenGenerator().TIMEOUT == 44
@@ -187,7 +185,7 @@ def test_link_tokens_are_not_interchangeable():
     token = PasswordlessLoginTokenGenerator().make_token(user)
 
     assert ActivationTokenGenerator().check_token(user, token) is False
-    assert HyphaPasswordResetTokenGenerator().check_token(user, token) is False
+    assert PasswordResetLinkTokenGenerator().check_token(user, token) is False
 
 
 class TestEmailChangeToken:
