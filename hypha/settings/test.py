@@ -21,6 +21,10 @@ STORAGES["staticfiles"] = {
     "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
 }
 
+# Tests never run collectstatic, so STATIC_ROOT doesn't exist. Autorefresh
+# skips WhiteNoise's startup scan (and its "No directory at" warning).
+WHITENOISE_AUTOREFRESH = True
+
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
 ]
