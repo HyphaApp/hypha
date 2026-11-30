@@ -24,9 +24,10 @@ def humanize_timeout(seconds):
     """
     Return a timeout in seconds as a translated duration, e.g. "15 minutes"
     or "1 day", for telling users how long a one time link or code is valid.
+    Replace none breaking space chars for plain text e-mails.
     """
     now = timezone.now()
-    return timesince(now - timedelta(seconds=seconds), now)
+    return timesince(now - timedelta(seconds=seconds), now).replace("\xa0", " ")
 
 
 def get_user_by_email(email):

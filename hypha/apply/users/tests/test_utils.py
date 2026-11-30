@@ -16,13 +16,13 @@ from .factories import StaffFactory, UserFactory
 
 class TestHumanizeTimeout(TestCase):
     def test_minutes(self):
-        assert humanize_timeout(900) == "15\xa0minutes"
+        assert humanize_timeout(900) == "15 minutes"
 
     def test_day(self):
-        assert humanize_timeout(86400) == "1\xa0day"
+        assert humanize_timeout(86400) == "1 day"
 
     def test_day_and_hour(self):
-        assert humanize_timeout(90000) == "1\xa0day, 1\xa0hour"
+        assert humanize_timeout(90000) == "1 day, 1 hour"
 
 
 class TestActivationEmail(TestCase):
@@ -30,7 +30,7 @@ class TestActivationEmail(TestCase):
     def test_activation_email_shows_humanized_timeout(self):
         send_activation_email(UserFactory())
         email_body = mail.outbox[0].body
-        assert "remain active for 1\xa0day," in email_body
+        assert "remain active for 1 day," in email_body
 
     def test_activation_email_includes_link(self):
         send_activation_email(UserFactory())
