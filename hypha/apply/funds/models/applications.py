@@ -4,6 +4,7 @@ from typing import Optional
 import nh3
 from django import forms
 from django.conf import settings
+from django.contrib.auth.views import redirect_to_login
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.core.handlers.wsgi import WSGIRequest
@@ -23,7 +24,7 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce, Left, Length
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -199,9 +200,7 @@ class ApplicationBase(EmailForm, WorkflowStreamForm, AsJsonMixin):  # type: igno
     def serve(self, request):
         # Manually do what the login_required decorator does so that we can check settings
         if not request.user.is_authenticated and settings.FORCE_LOGIN_FOR_APPLICATION:
-            return redirect(
-                "{}?next={}".format(settings.WAGTAIL_FRONTEND_LOGIN_URL, request.path)
-            )
+            return redirect_to_login(request.get_full_path())
 
         if hasattr(request, "is_preview") or not self.open_round:
             return super().serve(request)
@@ -738,9 +737,7 @@ class LabBase(EmailForm, WorkflowStreamForm, SubmittableStreamForm, AsJsonMixin)
     def serve(self, request, *args, **kwargs):
         # Manually do what the login_required decorator does so that we can check settings
         if not request.user.is_authenticated and settings.FORCE_LOGIN_FOR_APPLICATION:
-            return redirect(
-                "{}?next={}".format(settings.WAGTAIL_FRONTEND_LOGIN_URL, request.path)
-            )
+            return redirect_to_login(request.get_full_path())
 
         if request.method == "POST":
             preview = "preview" in request.POST

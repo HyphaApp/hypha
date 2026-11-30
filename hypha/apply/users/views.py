@@ -12,7 +12,7 @@ from django.contrib.auth import (
 )
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.forms import SetPasswordForm
-from django.contrib.auth.views import INTERNAL_RESET_SESSION_TOKEN
+from django.contrib.auth.views import INTERNAL_RESET_SESSION_TOKEN, redirect_to_login
 from django.contrib.auth.views import (
     PasswordResetConfirmView as DjPasswordResetConfirmView,
 )
@@ -129,6 +129,21 @@ class LoginView(TwoFactorLoginView):
         if bool(self.request.POST.get("auth-remember_me", None) == "on"):
             self.request.session.set_expiry(settings.SESSION_COOKIE_AGE_LONG)
         return super().post(*args, **kwargs)
+
+
+@never_cache
+def login_redirect_view(request: HttpRequest) -> HttpResponseRedirect:
+    """Replace third party login views, they lack 2FA or rate limiting.
+
+    Anonymous users are sent to the Hypha login view. Authenticated users lack
+    access to whatever sent them here, send them to the dashboard instead of
+    bouncing back and forth. Only a safe "next" parameter is passed on.
+    """
+    if request.user.is_authenticated:
+        return redirect(settings.LOGIN_REDIRECT_URL)
+    if next_url := get_redirect_url(request, "next"):
+        return redirect_to_login(next_url)
+    return redirect(settings.LOGIN_URL)
 
 
 @method_decorator(login_required, name="dispatch")
