@@ -24,18 +24,6 @@ repos:
         args:
           ["--frozen", "--only-group", "docs", "-o", "requirements/docs.txt"]
 
-      - id: uv-export
-        name: uv-export requirements/translate.txt
-        args:
-          [
-            "--frozen",
-            "--only-group",
-            "translate",
-            "--emit-index-url",
-            "-o",
-            "requirements/translate.txt",
-          ]
-
   - repo: https://github.com/asottile/pyupgrade
     rev: v3.22.0
     hooks:
