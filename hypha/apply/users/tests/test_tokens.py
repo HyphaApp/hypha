@@ -90,15 +90,18 @@ def test_activation_token_uses_activation_timeout(time_machine, settings):
     assert token_generator.check_token(user, token) is False
 
 
-def test_activation_token_accepts_tokens_made_before_upgrade(time_machine, settings):
-    """Activation links sent with Django's generator must keep working."""
-    settings.PASSWORD_ACTIVATION_TIMEOUT = 60
-
-    time_machine.move_to("2021-01-01 00:00:00", tick=False)
+def test_activation_token_rejects_password_reset_tokens():
+    """A reset token must not work as an activation link, or vice versa."""
     user = UserFactory()
-    token = PasswordResetTokenGenerator().make_token(user)
+    reset_token = HyphaPasswordResetTokenGenerator().make_token(user)
+    django_token = PasswordResetTokenGenerator().make_token(user)
+    activation_token = ActivationTokenGenerator().make_token(user)
 
-    assert ActivationTokenGenerator().check_token(user, token)
+    assert ActivationTokenGenerator().check_token(user, reset_token) is False
+    assert ActivationTokenGenerator().check_token(user, django_token) is False
+    assert (
+        HyphaPasswordResetTokenGenerator().check_token(user, activation_token) is False
+    )
 
 
 def test_password_reset_token_accepts_django_tokens(time_machine, settings):
