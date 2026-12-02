@@ -114,7 +114,14 @@ def get_author_display(context: dict, type: Literal["submitted", "updated"]) -> 
     author = None
     # Edgecase handling of not having an existing revision happens for both submitted & updated
     if type == "submitted":
-        first_revision = submission.revisions.order_by("timestamp").first()
+        # Only the author is needed. Loading form_data would also load the
+        # submission again to deserialise it.
+        first_revision = (
+            submission.revisions.select_related("author")
+            .defer("form_data")
+            .order_by("timestamp")
+            .first()
+        )
         if first_revision and (first_author := first_revision.author):
             author = first_author
     elif type == "updated":

@@ -20,7 +20,15 @@ SEARCHABLE_SELECT_THRESHOLD = 32
 
 class ModelChooserBlock(ChoiceBlock):
     # Implement this block as it's referenced in the old migrations.
-    pass
+
+    def to_python(self, value):
+        # ChoiceBlock.to_python() normalises the value against the choices,
+        # which queries all categories for every category field each time a
+        # StreamField is loaded. Category ids are stored as int or digit
+        # string, so convert directly.
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
+        return value
 
 
 def get_categories_as_choices():
