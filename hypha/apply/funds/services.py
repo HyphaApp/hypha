@@ -7,7 +7,6 @@ from django.db.models import (
     Count,
     IntegerField,
     OuterRef,
-    Prefetch,
     QuerySet,
     Subquery,
     Sum,
@@ -342,27 +341,6 @@ def annotate_review_recommendation_and_count(submissions: QuerySet) -> QuerySet:
                 .values("calc_recommendation"),
                 output_field=IntegerField(),
             ),
-        ),
-    ).prefetch_related(
-        Prefetch(
-            "assigned",
-            queryset=AssignedReviewers.objects.reviewed()
-            .review_order()
-            .select_related(
-                "reviewer",
-            )
-            .prefetch_related(
-                Prefetch(
-                    "review__opinions",
-                    queryset=ReviewOpinion.objects.select_related("author"),
-                ),
-            ),
-            to_attr="has_reviewed",
-        ),
-        Prefetch(
-            "assigned",
-            queryset=AssignedReviewers.objects.not_reviewed().staff(),
-            to_attr="hasnt_reviewed",
         ),
     )
     return submissions
