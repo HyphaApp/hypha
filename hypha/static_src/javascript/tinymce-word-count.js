@@ -16,7 +16,8 @@
       element.classList.remove("word-count-warning", "word-count-warning-2");
     }
 
-    const currentCount = parseInt(element.innerText.match(/\d+/)?.[0], 10) || 0;
+    const currentCount =
+      parseInt(element.textContent.match(/\d+/)?.[0], 10) || 0;
     const fieldset = element.closest("[data-word-limit]");
     const limit = parseInt(fieldset?.dataset.wordLimit, 10);
 
