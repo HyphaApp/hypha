@@ -11,14 +11,14 @@ def open_calls_json(request):
 
     List open calls in JSON format, useful when you want to list open calls on an external site.
     """
-    rounds = ApplicationBase.objects.order_by_end_date().specific()
-    labs = LabBase.objects.public().live().specific()
-    all_funds = list(rounds) + list(labs)
+    funds = (
+        ApplicationBase.objects.order_by_end_date()
+        .filter(list_on_front_page=True)
+        .specific()
+        .with_open_round()
+    )
+    labs = LabBase.objects.public().live().filter(list_on_front_page=True).specific()
 
     # Only pass rounds/labs that are open & visible for the front page
-    data = [
-        fund.as_json
-        for fund in all_funds
-        if fund.open_round and fund.list_on_front_page
-    ]
+    data = [fund.as_json for fund in funds + list(labs)]
     return JsonResponse(data, safe=False)

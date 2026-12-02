@@ -75,6 +75,44 @@ class ApplicationBaseManager(PageQuerySet):
         )
         return qs.order_by("end_date")
 
+    def with_open_round(self):
+        """Return the funds in this queryset that have an open round.
+
+        Sets open_round on each fund from a single query for all funds,
+        instead of one query per fund via ApplicationBase.open_round.
+
+        Wagtail pages store their tree position as a materialised path made
+        of fixed-width steps, one per level (steplen = 4), e.g.
+          000100020005      a fund
+          0001000200050003  a round under that fund
+        Removing the last step from a round's path gives its parent fund's path.
+
+        A fund should only have one open round, but if it has several,
+        setdefault() keeps the first one. Ordering by path makes that the same
+        round ApplicationBase.open_round (child_of(fund).open().first()) gives.
+
+        The rounds are loaded with only path and end_date, which is all
+        next_deadline() needs.
+        """
+        funds = list(self)
+        rounds = (
+            RoundBase.objects.open(specific=False)
+            .annotate(parent_path=Left("path", Length("path") - RoundBase.steplen))
+            .filter(parent_path__in=[fund.path for fund in funds])
+            .order_by("path")
+            .only("path", "end_date")
+        )
+        open_rounds = {}
+        for open_round in rounds:
+            open_rounds.setdefault(open_round.parent_path, open_round)
+
+        funds_with_open_round = []
+        for fund in funds:
+            fund.open_round = open_rounds.get(fund.path)
+            if fund.open_round:
+                funds_with_open_round.append(fund)
+        return funds_with_open_round
+
 
 class AsJsonMixin:
     @cached_property
@@ -236,8 +274,10 @@ class RoundBaseManager(PageQuerySet):
         rounds = rounds.filter(start_date__gt=date.today())
         return rounds
 
-    def open(self):
-        rounds = self.live().public().specific()
+    def open(self, specific=True):
+        rounds = self.live().public()
+        if specific:
+            rounds = rounds.specific()
         rounds = rounds.filter(
             Q(start_date__lte=date.today())
             & Q(Q(end_date__isnull=True) | Q(end_date__gte=date.today()))
