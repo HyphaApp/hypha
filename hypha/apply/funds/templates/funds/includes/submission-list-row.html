@@ -157,7 +157,11 @@
             {% comment %} Reviews {% endcomment %}
             <span class="inline-block w-16">
                 <div
-                    class="relative gap-1 items-center w-full text-sm group"
+                    class="w-full text-sm"
+                    style="anchor-name: --review-{{ s.id }}"
+                    x-data="{ t: null, show() { clearTimeout(this.t); this.$refs.card.togglePopover(true) }, hide() { this.t = setTimeout(() => this.$refs.card.togglePopover(false), 150) } }"
+                    @mouseenter="show()"
+                    @mouseleave="hide()"
                     hx-trigger="mouseover once"
                     hx-get="{% url "funds:submissions:partial-reviews-card" s.id %}"
                     hx-target="find .review-hovercard"
@@ -170,7 +174,10 @@
                     </span>
 
                     <div
-                        class="hidden absolute bottom-6 z-10 p-2 w-64 rounded-sm border shadow-lg group-hover:block bg-base-100 review-hovercard -end-1/2 md:-end-4"
+                        popover="auto"
+                        x-ref="card"
+                        style="position-anchor: --review-{{ s.id }}"
+                        class="inset-auto p-2 my-1 mx-0 w-64 rounded-sm border shadow-lg bg-base-100 review-hovercard [position-area:block-start_span-inline-start] [position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline]"
                     >
                         {% comment %} pre-loading animation {% endcomment %}
                         <div class="animate-pulse min-h-30">

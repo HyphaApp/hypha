@@ -10,7 +10,7 @@
     {% endif %}
 >
     {% if variant == "table" %}
-        <div class="overflow-x-auto bg-base-100 border {% if rounded_top %} rounded-t-box{% endif %}{% if rounded_bottom %} rounded-b-box{% endif %}{% if show_more_link and not show_more %} rounded-b-box{% endif %}">
+        <div class="overflow-x-auto bg-base-100 border{% if rounded_top %} rounded-t-box{% endif %}{% if rounded_bottom or show_more_link and not show_more %} rounded-b-box{% endif %}">
             <table class="table [&_th]:p-2">
                 <thead class="bg-base-200">
                     <tr class="font-semibold text-center">
