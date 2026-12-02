@@ -401,7 +401,9 @@ MEDIA_URL = env.str("MEDIA_URL", "/media/")
 
 # Wagtail settings
 
-WAGTAIL_FRONTEND_LOGIN_URL = "/auth/"
+# Send Wagtail logins (private pages, admin and admin logout) to the Hypha login view.
+WAGTAIL_FRONTEND_LOGIN_URL = LOGIN_URL  # noqa: F405
+WAGTAILADMIN_LOGIN_URL = LOGIN_URL  # noqa: F405
 WAGTAIL_SITE_NAME = "hypha"
 WAGTAILIMAGES_IMAGE_MODEL = "images.CustomImage"
 WAGTAILIMAGES_FEATURE_DETECTION_ENABLED = False

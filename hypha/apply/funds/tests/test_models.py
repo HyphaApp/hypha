@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core import mail
 from django.core.exceptions import ValidationError
+from django.shortcuts import resolve_url
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -843,6 +844,23 @@ class TestRequestForPartners(TestCase):
         response = rfp.serve(request)
         self.assertNotContains(response, "not currently accepting")
         self.assertContains(response, "Submit")
+
+
+@override_settings(FORCE_LOGIN_FOR_APPLICATION=True)
+class TestForceLoginForApplication(TestCase):
+    def test_anonymous_redirected_to_login_url(self):
+        fund = FundTypeFactory()
+        RoundFactory(parent=fund, now=True)
+        lab = LabFactory()
+        login_url = resolve_url(settings.LOGIN_URL)
+        for page in [fund, lab]:
+            with self.subTest(page=page):
+                response = self.client.get(page.url)
+                self.assertRedirects(
+                    response,
+                    f"{login_url}?next={page.url}",
+                    fetch_redirect_response=False,
+                )
 
 
 class TestForTableQueryset(TestCase):

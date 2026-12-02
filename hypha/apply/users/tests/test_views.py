@@ -1,8 +1,9 @@
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import mail
+from django.shortcuts import resolve_url
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
@@ -10,7 +11,14 @@ from hypha.apply.utils.testing.tests import BaseViewTestCase
 
 from ..models import PendingSignup
 from ..tokens import PasswordlessLoginTokenGenerator, PasswordlessSignupTokenGenerator
-from .factories import OAuthUserFactory, StaffFactory, SuperUserFactory, UserFactory
+from ..views import login_redirect_view
+from .factories import (
+    ApplicantFactory,
+    OAuthUserFactory,
+    StaffFactory,
+    SuperUserFactory,
+    UserFactory,
+)
 
 
 def make_uid(obj):
@@ -400,3 +408,105 @@ class TestWagtailUserIndexView(TestCase):
         response = self.client.get(self.url, {"export": "csv"}, secure=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn(self.staff.email, response.getvalue().decode())
+
+
+class TestThirdPartyLoginViewsRedirect(TestCase):
+    """Third party login views lack 2FA or rate limiting, they must redirect to ours."""
+
+    def setUp(self):
+        self.login_url = resolve_url(settings.LOGIN_URL)
+
+    def test_login_views_redirect_to_login_url(self):
+        for url in [
+            "/_util/login/?next=/foo/",
+            "/admin/login/?next=/admin/",
+            "/account/login/?next=/foo/",
+            "/django-admin/login/?next=/django-admin/",
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                next_url = url.split("?next=")[1]
+                self.assertRedirects(
+                    response,
+                    f"{self.login_url}?next={next_url}",
+                    fetch_redirect_response=False,
+                )
+
+    def test_login_redirect_drops_unsafe_next_and_other_params(self):
+        for url in [
+            "/_util/login/?next=https://evil.example/",
+            "/_util/login/?next=//evil.example/",
+            "/_util/login/?foo=bar",
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertRedirects(
+                    response, self.login_url, fetch_redirect_response=False
+                )
+
+    def test_third_party_login_routes_resolve_to_redirect_view(self):
+        # Catches upstream packages moving their login routes away from our redirects.
+        for name in [
+            "wagtailadmin_login",
+            "wagtailcore_login",
+            "admin:login",
+            "two_factor:login",
+        ]:
+            with self.subTest(name=name):
+                self.assertIs(resolve(reverse(name)).func, login_redirect_view)
+
+    def test_login_redirect_is_not_cached(self):
+        response = self.client.get("/admin/login/")
+        self.assertIn("no-cache", response["Cache-Control"])
+
+    def test_login_views_do_not_authenticate(self):
+        # Staff with a usable password, the replaced login views would accept them.
+        user = UserFactory(is_staff=True, is_superuser=True)
+        credentials = {
+            # Wagtail and Django admin login forms.
+            "username": user.email,
+            "password": "defaultpassword",
+            # two_factor login wizard.
+            "login_view-current_step": "auth",
+            "auth-username": user.email,
+            "auth-password": "defaultpassword",
+        }
+        for url in [
+            "/_util/login/",
+            "/admin/login/",
+            "/account/login/",
+            "/django-admin/login/",
+        ]:
+            with self.subTest(url=url):
+                response = self.client.post(url, credentials)
+                self.assertRedirects(
+                    response, self.login_url, fetch_redirect_response=False
+                )
+                self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_admins_redirect_anonymous_to_login_url(self):
+        for url in ["/admin/", "/django-admin/"]:
+            with self.subTest(url=url):
+                response = self.client.get(url, follow=True)
+                self.assertEqual(
+                    response.redirect_chain[-1][0],
+                    f"{self.login_url}?next={url}",
+                )
+                self.assertEqual(response.status_code, 200)
+
+    def test_wagtail_admin_redirects_anonymous_directly_to_login_url(self):
+        response = self.client.get("/admin/")
+        self.assertRedirects(
+            response,
+            f"{self.login_url}?next=/admin/",
+            fetch_redirect_response=False,
+        )
+
+    def test_admins_redirect_authenticated_without_access_to_dashboard(self):
+        self.client.force_login(ApplicantFactory())
+        dashboard_url = reverse("dashboard:dashboard")
+        for url in ["/admin/", "/django-admin/"]:
+            with self.subTest(url=url):
+                response = self.client.get(url, follow=True)
+                self.assertEqual(response.redirect_chain[-1][0], dashboard_url)
+                self.assertEqual(response.status_code, 200)
