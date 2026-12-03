@@ -6,7 +6,7 @@ import os
 
 import dj_database_url
 import djp
-from environs import env
+from environs import EnvValidationError, env
 
 from .django import *  # noqa
 
@@ -210,8 +210,12 @@ SUBMISSIONS_COAPPLICANT_INVITES_LIMIT = env.int(
 TRANSITION_AFTER_ASSIGNED = env.bool("TRANSITION_AFTER_ASSIGNED", False)
 
 # Should submission automatically transition after n number of reviews.
-# Possible values are: False, 1,2,3,…
-TRANSITION_AFTER_REVIEWS = env.bool("TRANSITION_AFTER_REVIEWS", False)
+# Possible values are: 0 (off), 1, 2, 3, …
+try:
+    TRANSITION_AFTER_REVIEWS = env.int("TRANSITION_AFTER_REVIEWS", 0)
+except EnvValidationError:
+    # Backwards compatibility: "true" was the same as 1 and "false" as 0.
+    TRANSITION_AFTER_REVIEWS = int(env.bool("TRANSITION_AFTER_REVIEWS"))
 
 # Default visibility for reviews.
 REVIEW_VISIBILITY_DEFAULT = env.str("REVIEW_VISIBILITY_DEFAULT", "private")
