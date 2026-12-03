@@ -54,10 +54,12 @@
                 </a>
             {% endif %}
             <form class="form application-form" action="/test500/" method="post" enctype="multipart/form-data"
-                  data-copy-btn-label="{% trans 'Copy questions to clipboard' %}"
-                  data-copy-btn-title="{% trans 'Copies all the questions and user input to the clipboard in plain text.' %}"
-                  data-copy-word-limit="{% trans 'Limit this field to %s words.' %}"
-                  data-copy-selected="{% trans '(selected)' %}"
+                  {% if page.get_parent.specific.allow_copying_to_clipboard %}
+                      data-copy-btn-label="{% trans 'Copy questions to clipboard' %}"
+                      data-copy-btn-title="{% trans 'Copies all the questions and user input to the clipboard in plain text.' %}"
+                      data-copy-word-limit="{% trans 'Limit this field to %s words.' %}"
+                      data-copy-selected="{% trans '(selected)' %}"
+                  {% endif %}
             >
                 {% csrf_token %}
                 {% for field in form %}
@@ -145,7 +147,9 @@
 
 {% block extra_js %}
     <script src="{% static 'js/application-form.js' %}"></script>
-    <script src="{% static 'js/submission-form-copy.js' %}"></script>
+    {% if page.get_parent.specific.allow_copying_to_clipboard %}
+        <script src="{% static 'js/submission-form-copy.js' %}"></script>
+    {% endif %}
     {% if not show_all_group_fields %}
         <script src="{% static 'js/form-group-toggle.js' %}"></script>
     {% endif %}
