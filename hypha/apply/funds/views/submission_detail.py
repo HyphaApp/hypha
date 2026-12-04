@@ -1,12 +1,8 @@
-from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.http import (
     Http404,
-    HttpRequest,
-    HttpResponse,
     HttpResponseRedirect,
 )
-from django.shortcuts import redirect
 from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -41,13 +37,6 @@ from ..permissions import (
     is_submission_applicant,
 )
 from ..workflows import DRAFT_STATE
-
-if settings.APPLICATION_TRANSLATIONS_ENABLED:
-    from hypha.apply.translate.utils import (
-        get_lang_name,
-        get_translation_params,
-        translate_application_form_data,
-    )
 
 
 class SubmissionDetailQuerysetMixin:
@@ -85,33 +74,6 @@ class AdminSubmissionDetailView(
         )
         redirect = SubmissionSealedView.should_redirect(request, submission)
         return redirect or super().dispatch(request, *args, **kwargs)
-
-    if settings.APPLICATION_TRANSLATIONS_ENABLED:
-
-        def get(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
-            self.object = self.get_object()
-
-            extra_context = {}
-
-            # Check for language params - if they exist and are valid then update the context
-            if lang_params := get_translation_params(request=request):
-                from_lang, to_lang = lang_params
-                try:
-                    self.object.form_data = translate_application_form_data(
-                        self.object, from_lang, to_lang
-                    )
-                    extra_context.update(
-                        {
-                            "from_lang_name": get_lang_name(from_lang),
-                            "to_lang_name": get_lang_name(to_lang),
-                        }
-                    )
-                except ValueError:
-                    # Language package isn't valid or installed, redirect to the submission w/o params
-                    return redirect(self.object.get_absolute_url())
-
-            context = self.get_context_data(object=self.object, **extra_context)
-            return self.render_to_response(context)
 
     def get_context_data(self, **kwargs):
         other_submissions = (

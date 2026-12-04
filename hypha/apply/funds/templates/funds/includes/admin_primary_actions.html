@@ -1,5 +1,5 @@
 {% load i18n %}
-{% load heroicons primaryactions_tags translate_tags %}
+{% load heroicons hooks_tags primaryactions_tags %}
 {% load can from permission_tags %}
 
 <h2 class="mb-2 card-title">{% trans "Actions to take" %}</h2>
@@ -106,16 +106,8 @@
                 {% trans "Revisions" %}
             </a>
 
-            {% if request.user|can_translate_submission %}
-                <button
-                    class="w-full btn btn-outline"
-                    hx-get="{% url 'funds:submissions:translate' pk=object.pk %}"
-                    hx-target="#htmx-modal"
-                >
-                    {% heroicon_outline "language" aria_hidden="true" size=16 stroke_width=2 class="size-4" %}
-                    {% trans "Translate" %}
-                </button>
-            {% endif %}
+            {# Extension point for plugins to add buttons to the staff submission actions. #}
+            {% hook "submission_admin_actions" %}
 
             <button
                 class="w-full btn btn-outline"

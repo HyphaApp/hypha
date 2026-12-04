@@ -85,9 +85,6 @@ dependencies = [
     "zensical>=0.0.57",
 ]
 
-# Requirements for machine translations
-"translate" = ["torch~=2.14.1", "argostranslate~=1.11.0"]
-
 [tool.uv]
 default-groups = ["dev", "docs"]
 required-version = ">=0.5.0"

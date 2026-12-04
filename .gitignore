@@ -161,3 +161,6 @@ GitHub.sublime-settings
 # Keys and certs
 *.key
 *.crt
+
+# Plugin checkouts, e.g. https://github.com/HyphaApp/hypha-plugins
+/plugins/

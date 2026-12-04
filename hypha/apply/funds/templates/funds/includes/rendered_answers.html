@@ -1,28 +1,4 @@
-{% load i18n wagtailusers_tags workflow_tags translate_tags heroicons %}
-
-{% if request.user|can_translate_submission %}
-    {% if from_lang_name and to_lang_name %}
-        {# For active translations #}
-        <div role="alert" class="mb-2 alert alert-info">
-            {% heroicon_mini "language" aria_hidden="true" stroke_width=2 class="opacity-80 size-5" %}
-            {% blocktrans trimmed %}
-                This application is translated from {{from_lang_name}} to {{to_lang_name}}.
-            {% endblocktrans %}
-            <a href="{% url 'funds:submissions:detail' object.id %}" class="btn btn-sm btn-outline">
-                {% trans "See original" %}
-            </a>
-        </div>
-    {% else %}
-        {# For a translation loading indicator #}
-        <div
-            role="alert"
-            id="translate-card-loading"
-            class="overflow-hidden content-center p-0 m-0 w-full h-0 text-center rounded-lg shadow-md"
-        >
-            <span class="loading loading-dots"></span>
-        </div>
-    {% endif %}
-{% endif %}
+{% load i18n wagtailusers_tags workflow_tags heroicons %}
 
 <section class="@container">
     <h3 class="pb-2 mb-2 font-medium border-b text-h3">
@@ -81,18 +57,3 @@
     </div>
 
 </section>
-
-<style type="text/css">
-    #translate-card-loading.htmx-request.htmx-indicator{
-        height: 3rem;
-        transition: height 0.25s ease-in;
-        margin-top: 0.5rem;
-        margin-bottom: 0.5rem;
-        border-width: 1px;
-    }
-
-    #translate-card-loading.htmx-request.htmx-indicator span {
-        display: inline-block;
-        height: 1rem;
-    }
-</style>

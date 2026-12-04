@@ -41,6 +41,7 @@ from hypha.apply.users.tests.factories import (
 )
 from hypha.apply.utils.testing import make_request
 from hypha.apply.utils.testing.tests import BaseViewTestCase
+from hypha.core.templatehook import hook
 from hypha.home.factories import ApplySiteFactory
 
 from ..models import (
@@ -127,6 +128,29 @@ class TestStaffSubmissionView(BaseSubmissionViewTestCase):
         submission = LabSubmissionFactory()
         response = self.get_page(submission)
         self.assertContains(response, submission.title)
+
+    def test_plugin_template_hooks(self):
+        """Template hook points used by plugins, e.g. hypha_translate in hypha-plugins."""
+        callbacks = {
+            "submission_admin_actions": lambda context: (
+                f"admin-actions-hook-{context['object'].pk}"
+            ),
+            "submission_answers_before": lambda context: (
+                f"answers-before-hook-{context['object'].pk}"
+            ),
+        }
+        for name, callback in callbacks.items():
+            hook.register(name, callback)
+            self.addCleanup(hook.unregister, name, callback)
+
+        content = self.get_page(self.submission).content.decode()
+
+        self.assertIn(f"admin-actions-hook-{self.submission.pk}", content)
+        # Plugins replace the answers in #rendered-answers, e.g. with a translation.
+        self.assertLess(
+            content.index(f"answers-before-hook-{self.submission.pk}"),
+            content.index('id="rendered-answers"'),
+        )
 
     def test_can_progress_phase(self):
         next_status = "internal_review"
@@ -711,40 +735,6 @@ class TestStaffSubmissionView(BaseSubmissionViewTestCase):
 
         response = SubmissionDetailView.as_view()(request, pk=submission.pk)
         self.assertEqual(response.status_code, 200)
-
-    @override_settings(APPLICATION_TRANSLATIONS_ENABLED=True)
-    def test_staff_can_see_translate_primary_action(self):
-        def assert_view_translate_displayed(submission):
-            response = self.get_page(submission)
-            buttons = (
-                BeautifulSoup(response.content, "html5lib")
-                .find("section", attrs={"data-testid": "sidebar-primary-actions"})
-                .find_all("button")
-            )
-
-            self.assertEqual(
-                len([button.text for button in buttons if "Translate" in button.text]),
-                1,
-            )
-
-        assert_view_translate_displayed(self.submission)
-
-    @override_settings(APPLICATION_TRANSLATIONS_ENABLED=False)
-    def test_staff_cant_see_translate_primary_action(self):
-        def assert_view_translate_displayed(submission):
-            response = self.get_page(submission)
-            buttons = (
-                BeautifulSoup(response.content, "html5lib")
-                .find("section", attrs={"data-testid": "sidebar-primary-actions"})
-                .find_all("button")
-            )
-
-            self.assertEqual(
-                len([button.text for button in buttons if "Translate" in button.text]),
-                0,
-            )
-
-        assert_view_translate_displayed(self.submission)
 
 
 class TestAuthorUpdateView(BaseSubmissionViewTestCase):

@@ -270,10 +270,6 @@ if LANGUAGE_SWITCHER:
 else:
     LANGUAGES = [("en", "English")]
 
-# Machine translation settings
-# NOTE: Ensure the packages in `requirements/translate.txt` have been installed!
-APPLICATION_TRANSLATIONS_ENABLED = env.bool("APPLICATION_TRANSLATIONS_ENABLED", False)
-
 # Number of seconds that password reset are valid (default 900, 15 minutes).
 PASSWORD_RESET_TIMEOUT = env.int("PASSWORD_RESET_TIMEOUT", 900)
 

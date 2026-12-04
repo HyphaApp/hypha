@@ -96,7 +96,6 @@ jobs:
       DATABASE_URL: postgres://hypha:hypha@localhost/hypha?sslmode=disable
       DJANGO_SETTINGS_MODULE: hypha.settings.test
       SEND_MESSAGES: false
-      APPLICATION_TRANSLATIONS_ENABLED: 1 # Run tests for machine translation logic
 
     services:
       postgres:
@@ -126,7 +125,7 @@ jobs:
       - name: Install python dependencies
         run: |
           uv venv
-          uv sync --frozen --group translate
+          uv sync --frozen
 
       - name: Create static_compiled dir
         run: mkdir hypha/static_compiled
