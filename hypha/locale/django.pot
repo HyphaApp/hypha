@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-27 20:49+0000\n"
+"POT-Creation-Date: 2026-12-04 11:35+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -147,7 +147,7 @@ msgid "Approved contract"
 msgstr ""
 
 #: hypha/apply/activity/adapters/activity_feed.py:73
-#: hypha/apply/projects/views/invoice.py:280
+#: hypha/apply/projects/views/invoice.py:276
 msgid "Invoice added"
 msgstr ""
 
@@ -182,7 +182,7 @@ msgid "updated author from {old_author} to {source.user}"
 msgstr ""
 
 #: hypha/apply/activity/adapters/activity_feed.py:147
-#: hypha/apply/funds/views/submission_edit.py:629
+#: hypha/apply/funds/views/submission_edit.py:641
 msgid "Reviewers updated."
 msgstr ""
 
@@ -761,8 +761,8 @@ msgstr ""
 #: hypha/apply/activity/models.py:38 hypha/apply/funds/tables.py:245
 #: hypha/apply/funds/tables.py:535
 #: hypha/apply/funds/templates/funds/includes/admin_primary_actions.html:86
-#: hypha/apply/funds/templates/submissions/all.html:437
-#: hypha/apply/funds/templates/submissions/all.html:478
+#: hypha/apply/funds/templates/submissions/all.html:435
+#: hypha/apply/funds/templates/submissions/all.html:476
 msgid "Reviewers"
 msgstr ""
 
@@ -1234,10 +1234,10 @@ msgstr ""
 #: hypha/apply/funds/templates/funds/includes/reminders_block.html:21
 #: hypha/apply/funds/templates/funds/includes/reminders_block.html:26
 #: hypha/apply/funds/templates/funds/modals/edit_co_applicant_form.html:75
-#: hypha/apply/funds/templates/submissions/all.html:504
+#: hypha/apply/funds/templates/submissions/all.html:502
 #: hypha/apply/projects/templates/application_projects/partials/invoice_detail_actions.html:71
 #: hypha/apply/projects/templates/application_projects/partials/invoice_status_table.html:41
-#: hypha/apply/projects/views/invoice.py:361
+#: hypha/apply/projects/views/invoice.py:363
 #: hypha/apply/review/templates/review/review_detail.html:92
 #: hypha/templates/includes/dialog_form_base.html:28
 msgid "Delete"
@@ -1256,7 +1256,7 @@ msgstr ""
 #: hypha/apply/activity/templates/activity/ui/edit_comment_form.html:27
 #: hypha/apply/determinations/templates/determinations/base_determination_form.html:87
 #: hypha/apply/funds/views/submission_edit.py:131
-#: hypha/apply/funds/views/submission_edit.py:319
+#: hypha/apply/funds/views/submission_edit.py:318
 #: hypha/apply/funds/workflows/definitions/double_stage.py:20
 #: hypha/apply/funds/workflows/definitions/double_stage.py:48
 #: hypha/apply/funds/workflows/definitions/double_stage.py:98
@@ -1284,18 +1284,18 @@ msgstr ""
 #: hypha/apply/funds/workflows/definitions/single_stage_same.py:92
 #: hypha/apply/projects/reports/templates/reports/report_form.html:60
 #: hypha/apply/projects/templates/application_projects/modals/send_for_approval.html:30
-#: hypha/apply/projects/views/project.py:311
-#: hypha/apply/projects/views/project.py:347
-#: hypha/apply/projects/views/project.py:735
-#: hypha/apply/projects/views/project.py:858
-#: hypha/apply/projects/views/project.py:952
-#: hypha/apply/projects/views/project.py:991
-#: hypha/apply/projects/views/project.py:1025
-#: hypha/apply/projects/views/project.py:1058
-#: hypha/apply/projects/views/project.py:1412
-#: hypha/apply/projects/views/project.py:1485
-#: hypha/apply/projects/views/project.py:1516
-#: hypha/apply/projects/views/project.py:1671
+#: hypha/apply/projects/views/approval.py:571
+#: hypha/apply/projects/views/approval.py:644
+#: hypha/apply/projects/views/approval.py:675
+#: hypha/apply/projects/views/approval.py:830
+#: hypha/apply/projects/views/contract.py:211
+#: hypha/apply/projects/views/contract.py:334
+#: hypha/apply/projects/views/contract.py:369
+#: hypha/apply/projects/views/contract.py:408
+#: hypha/apply/projects/views/contract.py:442
+#: hypha/apply/projects/views/contract.py:475
+#: hypha/apply/projects/views/documents.py:62
+#: hypha/apply/projects/views/documents.py:98
 #: hypha/apply/review/templates/review/review_edit_form.html:69
 #: hypha/apply/review/templates/review/review_form.html:86
 #: hypha/apply/users/templates/two_factor/_wizard_actions.html:4
@@ -1468,7 +1468,7 @@ msgstr ""
 #: hypha/apply/activity/templates/messages/email/base.html:5
 #: hypha/apply/users/templates/users/activation/email.txt:2
 #: hypha/apply/users/templates/users/email_change/confirm_email.txt:2
-#: hypha/apply/users/templates/users/email_change/update_info_email.html:2
+#: hypha/apply/users/templates/users/email_change/update_info_email.txt:2
 #: hypha/apply/users/templates/users/emails/confirm_access.md:2
 #: hypha/apply/users/templates/users/emails/login_notification.md:2
 #: hypha/apply/users/templates/users/emails/passkey_added_notification.md:2
@@ -1483,7 +1483,8 @@ msgstr ""
 #: hypha/apply/activity/templates/messages/email/base.html:11
 #: hypha/apply/users/templates/users/activation/email.txt:16
 #: hypha/apply/users/templates/users/email_change/confirm_email.txt:10
-#: hypha/apply/users/templates/users/email_change/update_info_email.html:7
+#: hypha/apply/users/templates/users/email_change/email_in_use.txt:10
+#: hypha/apply/users/templates/users/email_change/update_info_email.txt:10
 #: hypha/apply/users/templates/users/emails/confirm_access.md:14
 #: hypha/apply/users/templates/users/emails/login_notification.md:14
 #: hypha/apply/users/templates/users/emails/passkey_added_notification.md:15
@@ -1872,7 +1873,7 @@ msgstr ""
 
 #: hypha/apply/activity/templatetags/activity_tags.py:61
 #: hypha/apply/funds/templates/cotton/submission_list.html:24
-#: hypha/apply/funds/templatetags/workflow_tags.py:126
+#: hypha/apply/funds/templatetags/workflow_tags.py:133
 #: hypha/apply/users/roles.py:5
 msgid "Applicant"
 msgstr ""
@@ -1926,27 +1927,27 @@ msgstr ""
 msgid "{title} {child_verbose_name} {verbose_name} for {parent}"
 msgstr ""
 
-#: hypha/apply/categories/blocks.py:37
+#: hypha/apply/categories/blocks.py:45
 msgid "Multi select"
 msgstr ""
 
-#: hypha/apply/categories/blocks.py:41 hypha/apply/funds/blocks.py:113
-#: hypha/apply/funds/blocks.py:170 hypha/apply/funds/blocks.py:216
+#: hypha/apply/categories/blocks.py:49 hypha/apply/funds/blocks.py:112
+#: hypha/apply/funds/blocks.py:166 hypha/apply/funds/blocks.py:210
 #: hypha/apply/stream_forms/blocks.py:35
 msgid "Label"
 msgstr ""
 
-#: hypha/apply/categories/blocks.py:43
+#: hypha/apply/categories/blocks.py:51
 msgid "Leave blank to use the default Category label"
 msgstr ""
 
-#: hypha/apply/categories/blocks.py:46 hypha/apply/funds/blocks.py:117
-#: hypha/apply/funds/blocks.py:174 hypha/apply/funds/blocks.py:219
+#: hypha/apply/categories/blocks.py:54 hypha/apply/funds/blocks.py:116
+#: hypha/apply/funds/blocks.py:170 hypha/apply/funds/blocks.py:213
 #: hypha/apply/stream_forms/blocks.py:36
 msgid "Help text"
 msgstr ""
 
-#: hypha/apply/categories/blocks.py:48
+#: hypha/apply/categories/blocks.py:56
 msgid "Leave blank to use the default Category help text"
 msgstr ""
 
@@ -1969,7 +1970,7 @@ msgstr ""
 
 #: hypha/apply/categories/models.py:53 hypha/apply/funds/tables.py:248
 #: hypha/apply/funds/tables.py:335
-#: hypha/apply/funds/templates/submissions/all.html:419
+#: hypha/apply/funds/templates/submissions/all.html:417
 #: hypha/apply/projects/templates/application_projects/modals/contracting_documents_upload.html:7
 #: hypha/apply/projects/templates/application_projects/modals/supporting_documents_upload.html:7
 msgid "Category"
@@ -1996,7 +1997,7 @@ msgstr ""
 msgid "Make available to applicants"
 msgstr ""
 
-#: hypha/apply/categories/models.py:115 hypha/apply/users/admin_views.py:95
+#: hypha/apply/categories/models.py:115 hypha/apply/users/admin_views.py:98
 msgid "Name"
 msgstr ""
 
@@ -2015,7 +2016,7 @@ msgstr ""
 #: hypha/apply/categories/models.py:146 hypha/apply/funds/forms.py:390
 #: hypha/apply/funds/tables.py:250
 #: hypha/apply/funds/templates/funds/includes/admin_primary_actions.html:126
-#: hypha/apply/funds/templates/submissions/all.html:425
+#: hypha/apply/funds/templates/submissions/all.html:423
 #: hypha/apply/funds/templates/submissions/partials/meta-terms-card.html:5
 #: hypha/apply/projects/forms/invoice.py:238 hypha/apply/projects/tables.py:115
 #: hypha/apply/projects/tables.py:152
@@ -2095,7 +2096,7 @@ msgstr ""
 #: hypha/apply/dashboard/templates/dashboard/applicant_dashboard.html:91
 #: hypha/apply/dashboard/templates/dashboard/partials/applicant_submissions.html:24
 #: hypha/apply/funds/tables.py:69
-#: hypha/apply/funds/templates/submissions/all.html:328
+#: hypha/apply/funds/templates/submissions/all.html:326
 #: hypha/apply/projects/models/invoice.py:37
 #: hypha/apply/projects/models/project.py:219
 #: hypha/apply/projects/reports/templates/reports/includes/reports.html:63
@@ -2335,38 +2336,26 @@ msgstr ""
 msgid "Goto Dashboard"
 msgstr ""
 
-#: hypha/apply/determinations/blocks.py:23
-msgid "Overall determination"
-msgstr ""
-
-#: hypha/apply/determinations/blocks.py:43
-#: hypha/apply/determinations/forms.py:390
-#: hypha/apply/determinations/forms.py:473
-#: hypha/apply/determinations/templates/determinations/determination_detail.html:44
-msgid "Determination message"
-msgstr ""
-
-#: hypha/apply/determinations/blocks.py:58
-#: hypha/apply/determinations/blocks.py:65
+#: hypha/apply/determinations/blocks.py:62
 msgid "Send Notice"
 msgstr ""
 
+#: hypha/apply/determinations/blocks.py:81
+#: hypha/apply/determinations/blocks.py:82
+#: hypha/apply/determinations/blocks.py:83
 #: hypha/apply/determinations/blocks.py:84
-#: hypha/apply/determinations/blocks.py:85
-#: hypha/apply/determinations/blocks.py:86
-#: hypha/apply/determinations/blocks.py:87
-#: hypha/apply/determinations/blocks.py:88 hypha/apply/funds/blocks.py:303
-#: hypha/apply/funds/blocks.py:304 hypha/apply/funds/blocks.py:305
-#: hypha/apply/funds/blocks.py:306 hypha/apply/funds/blocks.py:307
-#: hypha/apply/funds/blocks.py:308 hypha/apply/funds/blocks.py:309
-#: hypha/apply/funds/blocks.py:310 hypha/apply/funds/blocks.py:311
-#: hypha/apply/funds/blocks.py:312 hypha/apply/funds/blocks.py:313
-#: hypha/apply/funds/blocks.py:314 hypha/apply/funds/blocks.py:315
-#: hypha/apply/funds/blocks.py:316 hypha/apply/funds/blocks.py:317
-#: hypha/apply/funds/blocks.py:318 hypha/apply/review/blocks.py:175
-#: hypha/apply/review/blocks.py:176 hypha/apply/review/blocks.py:177
-#: hypha/apply/review/blocks.py:178 hypha/apply/review/blocks.py:179
-#: hypha/apply/review/blocks.py:180 hypha/apply/review/blocks.py:181
+#: hypha/apply/determinations/blocks.py:85 hypha/apply/funds/blocks.py:296
+#: hypha/apply/funds/blocks.py:297 hypha/apply/funds/blocks.py:298
+#: hypha/apply/funds/blocks.py:299 hypha/apply/funds/blocks.py:300
+#: hypha/apply/funds/blocks.py:301 hypha/apply/funds/blocks.py:302
+#: hypha/apply/funds/blocks.py:303 hypha/apply/funds/blocks.py:304
+#: hypha/apply/funds/blocks.py:305 hypha/apply/funds/blocks.py:306
+#: hypha/apply/funds/blocks.py:307 hypha/apply/funds/blocks.py:308
+#: hypha/apply/funds/blocks.py:309 hypha/apply/funds/blocks.py:310
+#: hypha/apply/funds/blocks.py:311 hypha/apply/review/blocks.py:172
+#: hypha/apply/review/blocks.py:173 hypha/apply/review/blocks.py:174
+#: hypha/apply/review/blocks.py:175 hypha/apply/review/blocks.py:176
+#: hypha/apply/review/blocks.py:177 hypha/apply/review/blocks.py:178
 #: hypha/apply/stream_forms/blocks.py:512
 #: hypha/apply/stream_forms/blocks.py:513
 #: hypha/apply/stream_forms/blocks.py:514
@@ -2380,12 +2369,12 @@ msgstr ""
 #: hypha/apply/stream_forms/blocks.py:522
 #: hypha/apply/stream_forms/blocks.py:523
 #: hypha/apply/stream_forms/blocks.py:524
-#: hypha/apply/stream_forms/blocks.py:525 hypha/apply/utils/blocks.py:74
-#: hypha/apply/utils/blocks.py:75
+#: hypha/apply/stream_forms/blocks.py:525 hypha/apply/utils/blocks.py:85
+#: hypha/apply/utils/blocks.py:86
 msgid "Fields"
 msgstr ""
 
-#: hypha/apply/determinations/blocks.py:86 hypha/apply/review/blocks.py:177
+#: hypha/apply/determinations/blocks.py:83 hypha/apply/review/blocks.py:174
 #: hypha/apply/stream_forms/blocks.py:510
 msgid "Paragraph"
 msgstr ""
@@ -2408,6 +2397,12 @@ msgstr ""
 #: hypha/apply/determinations/forms.py:305
 #: hypha/apply/determinations/views.py:101
 msgid "-- No determination selected -- "
+msgstr ""
+
+#: hypha/apply/determinations/forms.py:390
+#: hypha/apply/determinations/forms.py:473
+#: hypha/apply/determinations/templates/determinations/determination_detail.html:44
+msgid "Determination message"
 msgstr ""
 
 #: hypha/apply/determinations/forms.py:397
@@ -2645,7 +2640,7 @@ msgstr ""
 #: hypha/apply/funds/templates/funds/applicationsubmission_form.html:49
 #: hypha/apply/funds/views/submission_edit.py:129
 #: hypha/apply/funds/views/submission_edit.py:132
-#: hypha/apply/funds/views/submission_edit.py:320
+#: hypha/apply/funds/views/submission_edit.py:319
 #: hypha/apply/projects/reports/templates/reports/report_form.html:69
 #: hypha/apply/projects/templates/application_projects/project_approval_form.html:52
 #: hypha/apply/projects/templates/application_projects/project_sow_form.html:48
@@ -2894,7 +2889,7 @@ msgstr ""
 #: hypha/apply/funds/admin_helpers.py:47
 #: hypha/apply/funds/templates/funds/application_base.html:135
 #: hypha/apply/funds/views/submission_edit.py:133
-#: hypha/apply/funds/views/submission_edit.py:321
+#: hypha/apply/funds/views/submission_edit.py:320
 msgid "Preview"
 msgstr ""
 
@@ -2971,128 +2966,104 @@ msgstr ""
 msgid "Page '{0}' copied."
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:111
-msgid "The title of the project"
-msgstr ""
-
-#: hypha/apply/funds/blocks.py:113
+#: hypha/apply/funds/blocks.py:112
 msgid "What is the title of your application?"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:118
+#: hypha/apply/funds/blocks.py:117
 msgid "This project name can be changed if a full proposal is requested."
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:120
+#: hypha/apply/funds/blocks.py:119
 msgid "Max length"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:123
+#: hypha/apply/funds/blocks.py:122
 msgid "Application title"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:134
-msgid "The value of the project"
-msgstr ""
-
-#: hypha/apply/funds/blocks.py:143
+#: hypha/apply/funds/blocks.py:141
 msgid "Requested amount"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:159
-msgid "The name of the organization"
-msgstr ""
-
-#: hypha/apply/funds/blocks.py:163
+#: hypha/apply/funds/blocks.py:160
 #: hypha/apply/funds/templates/funds/includes/rendered_answers.html:73
 #: hypha/apply/projects/reports/tables.py:24
 msgid "Organization name"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:168
-msgid "The applicant email address"
-msgstr ""
-
-#: hypha/apply/funds/blocks.py:170
+#: hypha/apply/funds/blocks.py:166
 msgid "What email address should we use to contact you?"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:176
+#: hypha/apply/funds/blocks.py:172
 msgid ""
 "We will use this email address to communicate with you about your proposal."
 msgstr ""
 
 #: hypha/apply/funds/blocks.py:189
-msgid "The postal address of the user"
-msgstr ""
-
-#: hypha/apply/funds/blocks.py:194
 #: hypha/apply/funds/templates/funds/includes/rendered_answers.html:66
 #: hypha/apply/funds/templates/funds/revisions_compare.html:57
 #: hypha/apply/funds/templates/funds/revisions_compare.html:58
 msgid "Address"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:215 hypha/apply/funds/blocks.py:232
-msgid "Full name"
-msgstr ""
-
-#: hypha/apply/funds/blocks.py:216
+#: hypha/apply/funds/blocks.py:210
 msgid "What is your name?"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:221
+#: hypha/apply/funds/blocks.py:215
 msgid "We will use this name when we communicate with you about your proposal."
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:238
-msgid "Duration"
+#: hypha/apply/funds/blocks.py:226
+msgid "Full name"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:244
+#: hypha/apply/funds/blocks.py:237
 msgid "Days"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:245 hypha/apply/projects/reports/models.py:249
+#: hypha/apply/funds/blocks.py:238 hypha/apply/projects/reports/models.py:249
 msgid "Weeks"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:246 hypha/apply/projects/reports/models.py:250
+#: hypha/apply/funds/blocks.py:239 hypha/apply/projects/reports/models.py:250
 msgid "Months"
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:249
+#: hypha/apply/funds/blocks.py:242
 #, python-brace-format
 msgid "{} day"
 msgid_plural "{} days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: hypha/apply/funds/blocks.py:252
+#: hypha/apply/funds/blocks.py:245
 #, python-brace-format
 msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: hypha/apply/funds/blocks.py:255
+#: hypha/apply/funds/blocks.py:248
 #, python-brace-format
 msgid "{} month"
 msgid_plural "{} months"
 msgstr[0] ""
 msgstr[1] ""
 
-#: hypha/apply/funds/blocks.py:261
+#: hypha/apply/funds/blocks.py:254
 msgid ""
 "Duration type is used to display duration choices in Days, Weeks or Months "
 "in application forms. Be careful, changing the duration type in the active "
 "round can result in data inconsistency."
 msgstr ""
 
-#: hypha/apply/funds/blocks.py:319 hypha/apply/stream_forms/blocks.py:510
+#: hypha/apply/funds/blocks.py:312 hypha/apply/stream_forms/blocks.py:510
 #: hypha/apply/stream_forms/blocks.py:511
 #: hypha/apply/stream_forms/blocks.py:526
-#: hypha/apply/stream_forms/blocks.py:527 hypha/apply/utils/blocks.py:85
+#: hypha/apply/stream_forms/blocks.py:527 hypha/apply/utils/blocks.py:96
 msgid "Custom"
 msgstr ""
 
@@ -3163,7 +3134,7 @@ msgid "This email has already been invited."
 msgstr ""
 
 #: hypha/apply/funds/models/__init__.py:40 hypha/apply/funds/tables.py:76
-#: hypha/apply/funds/templates/submissions/all.html:410
+#: hypha/apply/funds/templates/submissions/all.html:408
 #: hypha/apply/projects/tables.py:203 hypha/apply/projects/tables.py:284
 #: hypha/apply/projects/templates/application_projects/invoice_detail.html:50
 msgid "Fund"
@@ -3179,7 +3150,7 @@ msgstr ""
 
 #: hypha/apply/funds/models/__init__.py:56
 #: hypha/apply/funds/templates/cotton/submission_list.html:31
-#: hypha/apply/funds/templates/submissions/all.html:414
+#: hypha/apply/funds/templates/submissions/all.html:412
 msgid "Round"
 msgstr ""
 
@@ -3211,187 +3182,187 @@ msgstr ""
 msgid "application revisions"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:133
-#: hypha/apply/funds/models/applications.py:658
+#: hypha/apply/funds/models/applications.py:172
+#: hypha/apply/funds/models/applications.py:697
 msgid "description"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:141
-#: hypha/apply/funds/models/applications.py:666
+#: hypha/apply/funds/models/applications.py:180
+#: hypha/apply/funds/models/applications.py:705
 msgid "guide link"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:144
-#: hypha/apply/funds/models/applications.py:669
+#: hypha/apply/funds/models/applications.py:183
+#: hypha/apply/funds/models/applications.py:708
 msgid "Link to the apply guide."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:151
+#: hypha/apply/funds/models/applications.py:190
 msgid ""
 "The slack #channel for notifications. If left empty, notifications will go "
 "to the default channel."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:159
+#: hypha/apply/funds/models/applications.py:198
 msgid ""
 "Comma separated list of emails where a summary of all the activities related "
 "to this fund will be sent."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:164
-#: hypha/apply/funds/models/applications.py:686
+#: hypha/apply/funds/models/applications.py:203
+#: hypha/apply/funds/models/applications.py:725
 msgid "list on front page"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:166
+#: hypha/apply/funds/models/applications.py:205
 msgid "Should the fund be listed on the front page."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:170
+#: hypha/apply/funds/models/applications.py:209
 msgid "show deadline"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:172
+#: hypha/apply/funds/models/applications.py:211
 msgid "Should the deadline date be visible for users."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:180
+#: hypha/apply/funds/models/applications.py:219
 msgid "application base"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:181
+#: hypha/apply/funds/models/applications.py:220
 msgid "application bases"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:227
-#: hypha/apply/funds/models/applications.py:363
-#: hypha/apply/funds/models/applications.py:709
+#: hypha/apply/funds/models/applications.py:264
+#: hypha/apply/funds/models/applications.py:402
+#: hypha/apply/funds/models/applications.py:748
 msgid "Content"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:229
-#: hypha/apply/funds/models/applications.py:364
-#: hypha/apply/funds/models/applications.py:711
+#: hypha/apply/funds/models/applications.py:266
+#: hypha/apply/funds/models/applications.py:403
+#: hypha/apply/funds/models/applications.py:750
 msgid "Promote"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:266
-#: hypha/apply/funds/models/applications.py:634
+#: hypha/apply/funds/models/applications.py:305
+#: hypha/apply/funds/models/applications.py:673
 msgid "Submission ID Prefix"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:272
-#: hypha/apply/funds/models/applications.py:640
+#: hypha/apply/funds/models/applications.py:311
+#: hypha/apply/funds/models/applications.py:679
 msgid ""
 "Prefix for the submission id. e.g. \"HYPHA23-\" will result in a submission "
 "id of \"HYPHA23-1\"."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:289
+#: hypha/apply/funds/models/applications.py:328
 msgid "start date"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:292
+#: hypha/apply/funds/models/applications.py:331
 msgid "end date"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:297
+#: hypha/apply/funds/models/applications.py:336
 msgid "When no end date is provided the round will remain open indefinitely."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:300
+#: hypha/apply/funds/models/applications.py:339
 msgid "sealed"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:325
+#: hypha/apply/funds/models/applications.py:364
 msgid "Dates"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:331
+#: hypha/apply/funds/models/applications.py:370
 msgid "Workflow"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:332
-#: hypha/apply/funds/models/applications.py:339
-#: hypha/apply/funds/models/applications.py:345
-#: hypha/apply/funds/models/applications.py:350
-#: hypha/apply/funds/models/applications.py:356
+#: hypha/apply/funds/models/applications.py:371
+#: hypha/apply/funds/models/applications.py:378
+#: hypha/apply/funds/models/applications.py:384
+#: hypha/apply/funds/models/applications.py:389
+#: hypha/apply/funds/models/applications.py:395
 msgid "Copied from the fund."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:338
+#: hypha/apply/funds/models/applications.py:377
 #: hypha/apply/funds/models/utils.py:146
 msgid "Application forms"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:344
+#: hypha/apply/funds/models/applications.py:383
 msgid "Internal Review Form"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:351
+#: hypha/apply/funds/models/applications.py:390
 msgid "External Review Form"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:357
+#: hypha/apply/funds/models/applications.py:396
 msgid "Determination Form"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:369
+#: hypha/apply/funds/models/applications.py:408
 msgid "round base"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:370
+#: hypha/apply/funds/models/applications.py:409
 msgid "round bases"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:451
+#: hypha/apply/funds/models/applications.py:490
 msgid "End date must come after the start date"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:481
+#: hypha/apply/funds/models/applications.py:520
 #, python-brace-format
 msgid "Overlaps with the following rounds:<br> {}"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:517
+#: hypha/apply/funds/models/applications.py:556
 msgid " (please edit)"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:673
+#: hypha/apply/funds/models/applications.py:712
 msgid "The slack #channel for notifications."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:681
+#: hypha/apply/funds/models/applications.py:720
 msgid ""
 "Comma separated list of emails where a summary of all the activities related "
 "to this lab will be sent."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:688
+#: hypha/apply/funds/models/applications.py:727
 msgid "Should the lab be listed on the front page."
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:716
+#: hypha/apply/funds/models/applications.py:755
 msgid "lab base"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:717
+#: hypha/apply/funds/models/applications.py:756
 msgid "lab bases"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:893
+#: hypha/apply/funds/models/applications.py:930
 msgid "round and lab"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:894
+#: hypha/apply/funds/models/applications.py:931
 msgid "rounds and labs"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:926
+#: hypha/apply/funds/models/applications.py:963
 msgid "application settings"
 msgstr ""
 
-#: hypha/apply/funds/models/applications.py:937
+#: hypha/apply/funds/models/applications.py:974
 msgid "extra text on application landing page"
 msgstr ""
 
@@ -3450,7 +3421,7 @@ msgid "invited user email"
 msgstr ""
 
 #: hypha/apply/funds/models/co_applicants.py:43
-#: hypha/apply/funds/models/submissions.py:512
+#: hypha/apply/funds/models/submissions.py:525
 #: hypha/apply/projects/models/invoice.py:160
 #: hypha/apply/projects/models/project.py:267
 msgid "status"
@@ -3748,20 +3719,20 @@ msgstr ""
 msgid "screening decisions"
 msgstr ""
 
-#: hypha/apply/funds/models/submissions.py:464
+#: hypha/apply/funds/models/submissions.py:478
 msgid "summary"
 msgstr ""
 
-#: hypha/apply/funds/models/submissions.py:527
-#: hypha/apply/funds/models/submissions.py:1136
+#: hypha/apply/funds/models/submissions.py:540
+#: hypha/apply/funds/models/submissions.py:1153
 msgid "submit time"
 msgstr ""
 
-#: hypha/apply/funds/models/submissions.py:556
+#: hypha/apply/funds/models/submissions.py:574
 msgid "application submission"
 msgstr ""
 
-#: hypha/apply/funds/models/submissions.py:557
+#: hypha/apply/funds/models/submissions.py:575
 msgid "application submissions"
 msgstr ""
 
@@ -3870,8 +3841,8 @@ msgstr ""
 msgid "Staff Admin is set to alter archive"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:169 hypha/apply/funds/permissions.py:284
-#: hypha/apply/funds/permissions.py:292 hypha/apply/funds/permissions.py:308
+#: hypha/apply/funds/permissions.py:169 hypha/apply/funds/permissions.py:287
+#: hypha/apply/funds/permissions.py:295 hypha/apply/funds/permissions.py:311
 #: hypha/apply/projects/permissions.py:49
 #: hypha/apply/projects/permissions.py:77
 #: hypha/apply/projects/permissions.py:85
@@ -3892,98 +3863,102 @@ msgstr ""
 msgid "Forbidden Error"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:262
+#: hypha/apply/funds/permissions.py:225
+msgid "Draft Submission"
+msgstr ""
+
+#: hypha/apply/funds/permissions.py:265
 msgid "No access to view submission"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:264
+#: hypha/apply/funds/permissions.py:267
 msgid "Applicant cannot view submission screening"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:270
+#: hypha/apply/funds/permissions.py:273
 msgid "Co-applicant can't be added to archived submission"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:274
+#: hypha/apply/funds/permissions.py:277
 msgid "Co-applicants can't be invited to completed projects"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:279
+#: hypha/apply/funds/permissions.py:282
 msgid "Limit reached for this submission"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:281
+#: hypha/apply/funds/permissions.py:284
 msgid "Applicants can invite co-applicants to their application"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:283
+#: hypha/apply/funds/permissions.py:286
 msgid "Staff can invite co-applicant on behalf of applicant"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:289
+#: hypha/apply/funds/permissions.py:292
 msgid "Submission user can access their submission's co-applicants"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:291
+#: hypha/apply/funds/permissions.py:294
 msgid "Staff can access each submissions' co-applicants"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:297
+#: hypha/apply/funds/permissions.py:300
 msgid "Co-applicant can't be updated to archived submission"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:301
+#: hypha/apply/funds/permissions.py:304
 msgid "Co-applicants can't be updated to completed projects"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:303
+#: hypha/apply/funds/permissions.py:306
 msgid "Same user who invited can delete the co-applicant"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:305
+#: hypha/apply/funds/permissions.py:308
 msgid "Submission owner can delete the co-applicant"
 msgstr ""
 
-#: hypha/apply/funds/permissions.py:307
+#: hypha/apply/funds/permissions.py:310
 msgid "Staff can delete any co-applicant of any submission"
 msgstr ""
 
-#: hypha/apply/funds/services.py:47
+#: hypha/apply/funds/services.py:46
 #, python-brace-format
 msgid "{count} submissions archived."
 msgstr ""
 
-#: hypha/apply/funds/services.py:80
+#: hypha/apply/funds/services.py:79
 #, python-brace-format
 msgid "{count} submissions deleted."
 msgstr ""
 
-#: hypha/apply/funds/services.py:150
+#: hypha/apply/funds/services.py:149
 #, python-brace-format
 msgid "{sub_number} submission anonymized"
 msgid_plural "{sub_number} submissions anonymized"
 msgstr[0] ""
 msgstr[1] ""
 
-#: hypha/apply/funds/services.py:175
+#: hypha/apply/funds/services.py:174
 #, python-brace-format
 msgid "Lead set to {lead} on "
 msgstr ""
 
-#: hypha/apply/funds/services.py:225
+#: hypha/apply/funds/services.py:224
 #, python-brace-format
 msgid "{user} as {name}"
 msgstr ""
 
-#: hypha/apply/funds/services.py:233
+#: hypha/apply/funds/services.py:232
 #, python-brace-format
 msgid "Batch reviewers updated: {reviewers_text} on "
 msgstr ""
 
 #: hypha/apply/funds/tables.py:71
 #: hypha/apply/funds/templates/cotton/submission_list.html:22
-#: hypha/apply/funds/templates/submissions/all.html:344
-#: hypha/apply/funds/templates/submissions/all.html:470
+#: hypha/apply/funds/templates/submissions/all.html:342
+#: hypha/apply/funds/templates/submissions/all.html:468
 #: hypha/apply/projects/filters.py:43 hypha/apply/projects/filters.py:64
 #: hypha/apply/projects/forms/invoice.py:210
 #: hypha/apply/projects/reports/filters.py:28
@@ -3991,7 +3966,7 @@ msgstr ""
 #: hypha/apply/projects/tables.py:282
 #: hypha/apply/projects/templates/application_projects/includes/invoices.html:27
 #: hypha/apply/projects/templates/application_projects/includes/invoices.html:58
-#: hypha/apply/users/admin_views.py:55 hypha/apply/users/admin_views.py:128
+#: hypha/apply/users/admin_views.py:55 hypha/apply/users/admin_views.py:132
 msgid "Status"
 msgstr ""
 
@@ -4017,7 +3992,7 @@ msgid "Leads"
 msgstr ""
 
 #: hypha/apply/funds/tables.py:242 hypha/apply/funds/tables.py:331
-#: hypha/apply/funds/templates/submissions/all.html:382
+#: hypha/apply/funds/templates/submissions/all.html:380
 msgid "Screening"
 msgstr ""
 
@@ -4039,11 +4014,11 @@ msgid "End"
 msgstr ""
 
 #: hypha/apply/funds/tables.py:458 hypha/apply/funds/tables.py:505
-#: hypha/apply/users/admin_views.py:125
+#: hypha/apply/users/admin_views.py:129
 msgid "Active"
 msgstr ""
 
-#: hypha/apply/funds/tables.py:458 hypha/apply/users/admin_views.py:125
+#: hypha/apply/funds/tables.py:458 hypha/apply/users/admin_views.py:129
 msgid "Inactive"
 msgstr ""
 
@@ -4074,8 +4049,8 @@ msgstr ""
 #: hypha/apply/funds/templates/cotton/submission_list.html:35
 #: hypha/apply/funds/templates/funds/includes/admin_primary_actions.html:92
 #: hypha/apply/funds/templates/funds/submission_sealed.html:14
-#: hypha/apply/funds/templates/submissions/all.html:431
-#: hypha/apply/funds/templates/submissions/all.html:474
+#: hypha/apply/funds/templates/submissions/all.html:429
+#: hypha/apply/funds/templates/submissions/all.html:472
 #: hypha/apply/funds/templates/submissions/partials/submission-lead.html:10
 #: hypha/apply/funds/templates/submissions/partials/submission-lead.html:14
 #: hypha/apply/projects/filters.py:45 hypha/apply/projects/filters.py:58
@@ -4285,7 +4260,7 @@ msgid "Submitted "
 msgstr ""
 
 #: hypha/apply/funds/templates/funds/applicationsubmission_detail.html:88
-#: hypha/apply/funds/templates/submissions/all.html:336
+#: hypha/apply/funds/templates/submissions/all.html:334
 msgid "Updated"
 msgstr ""
 
@@ -4447,7 +4422,7 @@ msgstr ""
 #: hypha/apply/funds/templates/funds/includes/admin_primary_actions.html:73
 #: hypha/apply/funds/templates/funds/includes/table_filter_and_search.html:27
 #: hypha/apply/projects/templates/application_projects/modals/batch_invoice_status_update.html:34
-#: hypha/apply/projects/views/invoice.py:147
+#: hypha/apply/projects/views/invoice.py:146
 msgid "Update status"
 msgstr ""
 
@@ -4486,13 +4461,13 @@ msgstr ""
 
 #: hypha/apply/funds/templates/funds/includes/admin_primary_actions.html:158
 #: hypha/apply/funds/templates/funds/includes/modal_archive_submission_confirm.html:30
-#: hypha/apply/funds/templates/submissions/all.html:491
+#: hypha/apply/funds/templates/submissions/all.html:489
 #: hypha/apply/funds/templates/submissions/bulk_archive_confirm.html:32
 msgid "Archive"
 msgstr ""
 
 #: hypha/apply/funds/templates/funds/includes/admin_primary_actions.html:172
-#: hypha/apply/funds/templates/submissions/all.html:515
+#: hypha/apply/funds/templates/submissions/all.html:513
 msgid "Anonymize"
 msgstr ""
 
@@ -4511,8 +4486,8 @@ msgid "Not allowed"
 msgstr ""
 
 #: hypha/apply/funds/templates/funds/includes/co-applicant-block.html:25
-#: hypha/apply/funds/views/co_applicants.py:58
-#: hypha/apply/funds/views/co_applicants.py:102
+#: hypha/apply/funds/views/co_applicants.py:59
+#: hypha/apply/funds/views/co_applicants.py:103
 msgid "Invite"
 msgstr ""
 
@@ -4690,7 +4665,7 @@ msgstr ""
 
 #: hypha/apply/funds/templates/funds/includes/submission-list-row.html:27
 #: hypha/apply/funds/templates/funds/includes/submission-table-row.html:28
-#: hypha/apply/funds/templates/submissions/all.html:157
+#: hypha/apply/funds/templates/submissions/all.html:155
 msgid "Archived"
 msgstr ""
 
@@ -4708,8 +4683,8 @@ msgstr ""
 msgid "Assigned to %(lead)s"
 msgstr ""
 
-#: hypha/apply/funds/templates/funds/includes/submission-list-row.html:202
-#: hypha/apply/funds/templates/funds/includes/submission-table-row.html:166
+#: hypha/apply/funds/templates/funds/includes/submission-list-row.html:209
+#: hypha/apply/funds/templates/funds/includes/submission-table-row.html:173
 msgid "View communications"
 msgstr ""
 
@@ -4717,9 +4692,9 @@ msgstr ""
 msgid "selected"
 msgstr ""
 
-#: hypha/apply/funds/templates/funds/includes/table_filter_and_search.html:43
-#: hypha/templates/base.html:160
-msgid "Search..."
+#: hypha/apply/funds/templates/funds/includes/table_filter_and_search.html:44
+#: hypha/apply/funds/templates/submissions/all.html:140
+msgid "Search…"
 msgstr ""
 
 #: hypha/apply/funds/templates/funds/includes/table_filter_and_search.html:46
@@ -4727,7 +4702,7 @@ msgid "Search input"
 msgstr ""
 
 #: hypha/apply/funds/templates/funds/includes/table_filter_and_search.html:73
-#: hypha/apply/funds/templates/submissions/all.html:202
+#: hypha/apply/funds/templates/submissions/all.html:200
 msgid "Clear current filters & sorts"
 msgstr ""
 
@@ -4771,25 +4746,25 @@ msgstr ""
 #: hypha/apply/funds/templates/funds/includes/update_reviewer_form.html:52
 #: hypha/apply/funds/templates/submissions/partials/meta-terms-card.html:20
 #: hypha/apply/funds/templates/submissions/submenu/bulk-update-reviewers.html:51
-#: hypha/apply/funds/views/submission_edit.py:534
-#: hypha/apply/funds/views/submission_edit.py:565
-#: hypha/apply/funds/views/submission_edit.py:594
-#: hypha/apply/funds/views/submission_edit.py:638
-#: hypha/apply/funds/views/submission_edit.py:668
-#: hypha/apply/funds/views/submission_edit.py:694
-#: hypha/apply/funds/views/submission_edit.py:724
-#: hypha/apply/funds/views/submission_edit.py:750
+#: hypha/apply/funds/views/submission_edit.py:533
+#: hypha/apply/funds/views/submission_edit.py:564
+#: hypha/apply/funds/views/submission_edit.py:593
+#: hypha/apply/funds/views/submission_edit.py:650
+#: hypha/apply/funds/views/submission_edit.py:680
+#: hypha/apply/funds/views/submission_edit.py:706
+#: hypha/apply/funds/views/submission_edit.py:736
+#: hypha/apply/funds/views/submission_edit.py:762
 #: hypha/apply/funds/views/translate.py:58
 #: hypha/apply/funds/views/translate.py:93
 #: hypha/apply/projects/reports/templates/reports/includes/reports.html:28
-#: hypha/apply/projects/views/invoice.py:359
-#: hypha/apply/projects/views/project.py:425
-#: hypha/apply/projects/views/project.py:464
-#: hypha/apply/projects/views/project.py:508
-#: hypha/apply/projects/views/project.py:544
-#: hypha/apply/projects/views/project.py:586
-#: hypha/apply/projects/views/project.py:1338
-#: hypha/apply/projects/views/project.py:1377
+#: hypha/apply/projects/views/invoice.py:361
+#: hypha/apply/projects/views/project.py:77
+#: hypha/apply/projects/views/project.py:116
+#: hypha/apply/projects/views/project.py:160
+#: hypha/apply/projects/views/project.py:196
+#: hypha/apply/projects/views/project.py:238
+#: hypha/apply/projects/views/project.py:270
+#: hypha/apply/projects/views/project.py:309
 msgid "Update"
 msgstr ""
 
@@ -4842,7 +4817,7 @@ msgstr ""
 #, python-format
 msgid ""
 "Enter an email address and then select a role to invite a co-applicant. The "
-"invitation will be valid for %(expiry)s days."
+"invitation will be valid for %(timeout)s."
 msgstr ""
 
 #: hypha/apply/funds/templates/funds/modals/invite_co_applicant_form.html:10
@@ -4858,15 +4833,15 @@ msgid "Edit: They can view, comment and edit the application."
 msgstr ""
 
 #: hypha/apply/funds/templates/funds/modals/progress_form.html:5
-#: hypha/apply/funds/templates/submissions/all.html:470
+#: hypha/apply/funds/templates/submissions/all.html:468
 #: hypha/apply/projects/templates/application_projects/includes/project_documents.html:78
 #: hypha/apply/projects/templates/application_projects/partials/invoice_detail_actions.html:15
 #: hypha/apply/projects/templates/application_projects/partials/invoice_detail_actions.html:20
 #: hypha/apply/projects/templates/application_projects/partials/invoice_detail_actions.html:25
 #: hypha/apply/projects/templates/application_projects/partials/invoice_status_table.html:47
 #: hypha/apply/projects/templates/application_projects/project_approval_detail.html:140
-#: hypha/apply/projects/views/project.py:1092
-#: hypha/apply/projects/views/project.py:1309
+#: hypha/apply/projects/views/approval.py:319
+#: hypha/apply/projects/views/approval.py:536
 msgid "Update Status"
 msgstr ""
 
@@ -5155,143 +5130,139 @@ msgid "Reviewed by you"
 msgstr ""
 
 #: hypha/apply/funds/templates/submissions/all.html:142
-msgid "Search…"
-msgstr ""
-
-#: hypha/apply/funds/templates/submissions/all.html:144
 msgid "Search submissions"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:169
+#: hypha/apply/funds/templates/submissions/all.html:167
 msgid "Drafts"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:208
+#: hypha/apply/funds/templates/submissions/all.html:206
 msgid "Status:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:213
+#: hypha/apply/funds/templates/submissions/all.html:211
 msgid "Fund:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:218
+#: hypha/apply/funds/templates/submissions/all.html:216
 msgid "Round:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:223
+#: hypha/apply/funds/templates/submissions/all.html:221
 msgid "Lead:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:228
+#: hypha/apply/funds/templates/submissions/all.html:226
 msgid "Applicant:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:233
+#: hypha/apply/funds/templates/submissions/all.html:231
 msgid "Reviewer:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:238
+#: hypha/apply/funds/templates/submissions/all.html:236
 msgid "Tag:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:243
+#: hypha/apply/funds/templates/submissions/all.html:241
 msgid "Category:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:248
+#: hypha/apply/funds/templates/submissions/all.html:246
 msgid "Screening:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:253
+#: hypha/apply/funds/templates/submissions/all.html:251
 msgid "Sort:"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:312
+#: hypha/apply/funds/templates/submissions/all.html:310
 msgid "Select all submissions"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:319
+#: hypha/apply/funds/templates/submissions/all.html:317
 msgid "Select all"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:328
+#: hypha/apply/funds/templates/submissions/all.html:326
 msgid "Filter by submitted date(s)"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:336
+#: hypha/apply/funds/templates/submissions/all.html:334
 msgid "Filter by updated date(s)"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:344
+#: hypha/apply/funds/templates/submissions/all.html:342
 msgid "Filter by current status"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:353
+#: hypha/apply/funds/templates/submissions/all.html:351
 msgid "All statuses"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:379
+#: hypha/apply/funds/templates/submissions/all.html:377
 #: hypha/apply/funds/templates/submissions/submenu/change-status.html:22
 msgid "No statuses found. Sorry about that."
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:382
+#: hypha/apply/funds/templates/submissions/all.html:380
 msgid "Filter by screening decision"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:410
+#: hypha/apply/funds/templates/submissions/all.html:408
 msgid "Filter by Fund & Labs"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:414
+#: hypha/apply/funds/templates/submissions/all.html:412
 msgid "Filter by Round"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:419
+#: hypha/apply/funds/templates/submissions/all.html:417
 msgid "Filter by Category"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:425
+#: hypha/apply/funds/templates/submissions/all.html:423
 msgid "Filter by tags"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:431
+#: hypha/apply/funds/templates/submissions/all.html:429
 msgid "Filter by Lead"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:437
+#: hypha/apply/funds/templates/submissions/all.html:435
 msgid "Filter by Reviewer"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:442
+#: hypha/apply/funds/templates/submissions/all.html:440
 msgid "Sort"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:442
+#: hypha/apply/funds/templates/submissions/all.html:440
 msgid "Sort by"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:474
+#: hypha/apply/funds/templates/submissions/all.html:472
 msgid "Assign Lead"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:478
+#: hypha/apply/funds/templates/submissions/all.html:476
 msgid "Assign Reviewer(s)"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:538
+#: hypha/apply/funds/templates/submissions/all.html:536
 msgid "No results matched your search"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:539
+#: hypha/apply/funds/templates/submissions/all.html:537
 msgid "Try"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:539
+#: hypha/apply/funds/templates/submissions/all.html:537
 msgid "clearing"
 msgstr ""
 
-#: hypha/apply/funds/templates/submissions/all.html:539
+#: hypha/apply/funds/templates/submissions/all.html:537
 msgid "the current query and try again"
 msgstr ""
 
@@ -5549,95 +5520,95 @@ msgstr ""
 msgid "URL"
 msgstr ""
 
-#: hypha/apply/funds/utils.py:164
+#: hypha/apply/funds/utils.py:169
 #, python-brace-format
 msgid "Copied on {copy_time}"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:60
+#: hypha/apply/funds/views/all.py:59
 msgid "No screening"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:244
+#: hypha/apply/funds/views/all.py:240
 msgid "Newest"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:245
+#: hypha/apply/funds/views/all.py:241
 msgid "Oldest"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:246
+#: hypha/apply/funds/views/all.py:242
 msgid "Most Commented"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:247
+#: hypha/apply/funds/views/all.py:243
 msgid "Least Commented"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:248
+#: hypha/apply/funds/views/all.py:244
 msgid "Recently Updated"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:249
+#: hypha/apply/funds/views/all.py:245
 msgid "Least Recently Updated"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:250
+#: hypha/apply/funds/views/all.py:246
 msgid "Best Match"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:297 hypha/apply/projects/views/invoice.py:671
+#: hypha/apply/funds/views/all.py:293 hypha/apply/projects/views/invoice.py:642
 msgid "Started CSV generation."
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:469
+#: hypha/apply/funds/views/all.py:465
 #, python-brace-format
 msgid ""
 "A determination already exists for the following submissions and they have "
 "been excluded: {submissions}"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:482
+#: hypha/apply/funds/views/all.py:478
 msgid "Submissions expect different forms - please contact admin"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:495
+#: hypha/apply/funds/views/all.py:491
 msgid "Inconsistent states provided - please talk to an admin"
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:522
+#: hypha/apply/funds/views/all.py:518
 msgid "Failed to update: "
 msgstr ""
 
-#: hypha/apply/funds/views/all.py:527
+#: hypha/apply/funds/views/all.py:523
 #, python-brace-format
 msgid "Successfully updated status to {status}: "
 msgstr ""
 
-#: hypha/apply/funds/views/co_applicants.py:94
+#: hypha/apply/funds/views/co_applicants.py:95
 msgid "Co-applicant invited"
 msgstr ""
 
-#: hypha/apply/funds/views/co_applicants.py:231
+#: hypha/apply/funds/views/co_applicants.py:233
 #: hypha/apply/projects/reports/templates/reports/modals/edit_report_due_date.html:18
 #: hypha/apply/projects/reports/templates/reports/modals/report_frequency_config.html:74
 #: hypha/apply/projects/templates/application_projects/modals/invoice_tag.html:14
 #: hypha/apply/projects/templates/application_projects/project_form.html:29
-#: hypha/apply/projects/views/invoice.py:290
-#: hypha/apply/projects/views/project.py:2137
+#: hypha/apply/projects/views/invoice.py:286
+#: hypha/apply/projects/views/project_forms.py:142
 #: hypha/apply/users/templates/users/account.html:54
 msgid "Save"
 msgstr ""
 
-#: hypha/apply/funds/views/co_applicants.py:251
+#: hypha/apply/funds/views/co_applicants.py:253
 msgid "Co-applicant updated"
 msgstr ""
 
-#: hypha/apply/funds/views/co_applicants.py:279
+#: hypha/apply/funds/views/co_applicants.py:283
 msgid "Co-applicant re-invited"
 msgstr ""
 
-#: hypha/apply/funds/views/co_applicants.py:301
+#: hypha/apply/funds/views/co_applicants.py:307
 msgid "Co-applicant deleted"
 msgstr ""
 
@@ -5657,29 +5628,29 @@ msgstr ""
 msgid "Submission anonymized."
 msgstr ""
 
-#: hypha/apply/funds/views/submission_detail.py:293
+#: hypha/apply/funds/views/submission_detail.py:315
 msgid "Submission details"
 msgstr ""
 
 #: hypha/apply/funds/views/submission_edit.py:97
-#: hypha/apply/funds/views/submission_edit.py:276
+#: hypha/apply/funds/views/submission_edit.py:275
 msgid "Draft saved"
 msgstr ""
 
-#: hypha/apply/funds/views/submission_edit.py:363
-#: hypha/apply/funds/views/submission_edit.py:389
+#: hypha/apply/funds/views/submission_edit.py:362
+#: hypha/apply/funds/views/submission_edit.py:388
 #: hypha/apply/funds/workflows/definitions/double_stage.py:133
 msgid "Progress"
 msgstr ""
 
-#: hypha/apply/funds/views/submission_edit.py:408
+#: hypha/apply/funds/views/submission_edit.py:407
 msgid "This submission already has a project."
 msgstr ""
 
-#: hypha/apply/funds/views/submission_edit.py:419
-#: hypha/apply/funds/views/submission_edit.py:461
-#: hypha/apply/projects/views/project.py:649
-#: hypha/apply/projects/views/project.py:708
+#: hypha/apply/funds/views/submission_edit.py:418
+#: hypha/apply/funds/views/submission_edit.py:460
+#: hypha/apply/projects/views/contract.py:125
+#: hypha/apply/projects/views/contract.py:184
 #: hypha/apply/review/templates/review/review_confirm_delete.html:23
 #: hypha/apply/users/templates/elevate/elevate.html:39
 #: hypha/apply/users/templates/two_factor/admin/disable.html:24
@@ -5689,11 +5660,11 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
-#: hypha/apply/funds/views/submission_edit.py:557
+#: hypha/apply/funds/views/submission_edit.py:556
 msgid "Submission Lead updated."
 msgstr ""
 
-#: hypha/apply/funds/views/submission_edit.py:742
+#: hypha/apply/funds/views/submission_edit.py:754
 msgid "Tags updated successfully."
 msgstr ""
 
@@ -7345,27 +7316,27 @@ msgstr ""
 msgid "You do not have permission to update this report."
 msgstr ""
 
-#: hypha/apply/projects/reports/views.py:377
+#: hypha/apply/projects/reports/views.py:376
 msgid "You do not have permission to update reporting configurations."
 msgstr ""
 
-#: hypha/apply/projects/reports/views.py:496
+#: hypha/apply/projects/reports/views.py:495
 msgid "Reporting disabled"
 msgstr ""
 
-#: hypha/apply/projects/reports/views.py:532
+#: hypha/apply/projects/reports/views.py:531
 msgid "You do not have permission to add reports."
 msgstr ""
 
-#: hypha/apply/projects/reports/views.py:572
+#: hypha/apply/projects/reports/views.py:571
 msgid "You do not have permission to edit report due dates."
 msgstr ""
 
-#: hypha/apply/projects/reports/views.py:583
+#: hypha/apply/projects/reports/views.py:582
 msgid "A submitted report's due date cannot be edited."
 msgstr ""
 
-#: hypha/apply/projects/reports/views.py:607
+#: hypha/apply/projects/reports/views.py:606
 msgid "You do not have permission to delete reports."
 msgstr ""
 
@@ -7462,8 +7433,8 @@ msgstr ""
 #: hypha/apply/projects/templates/application_projects/includes/contracting_documents.html:170
 #: hypha/apply/projects/templates/application_projects/partials/contracting_category_documents.html:60
 #: hypha/apply/projects/templates/application_projects/partials/supporting_documents.html:56
-#: hypha/apply/projects/views/project.py:735
-#: hypha/apply/projects/views/project.py:858
+#: hypha/apply/projects/views/contract.py:211
+#: hypha/apply/projects/views/contract.py:334
 #: hypha/apply/templates/forms/includes/field.html:55
 msgid "Upload"
 msgstr ""
@@ -7898,7 +7869,7 @@ msgid "edit contract number"
 msgstr ""
 
 #: hypha/apply/projects/templates/application_projects/partials/project_information.html:87
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:37
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:40
 msgid "Copied!"
 msgstr ""
 
@@ -8208,112 +8179,112 @@ msgstr ""
 msgid "Request for change or more information"
 msgstr ""
 
-#: hypha/apply/projects/views/invoice.py:175
-#: hypha/apply/projects/views/invoice.py:397
-#, python-brace-format
-msgid "<p>Invoice status updated to: {status}.</p>"
-msgstr ""
-
-#: hypha/apply/projects/views/invoice.py:218
-msgid "Invoice updated."
-msgstr ""
-
-#: hypha/apply/projects/views/invoice.py:304
-msgid "<p>Invoice added.</p>"
-msgstr ""
-
-#: hypha/apply/projects/views/invoice.py:574
-msgid "Sorry something went wrong"
-msgstr ""
-
-#: hypha/apply/projects/views/invoice.py:712
-msgid "Invoice tags updated."
-msgstr ""
-
-#: hypha/apply/projects/views/project.py:267
+#: hypha/apply/projects/views/approval.py:216
 msgid "PAF has been submitted for approval"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:339
-msgid "Document has been uploaded"
+#: hypha/apply/projects/views/approval.py:353
+msgid "User don't have project form approver roles"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:367
-msgid "Document has been removed"
+#: hypha/apply/projects/views/approval.py:359
+#, python-brace-format
+msgid "Updated project form status to: {paf_status}"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:398
+#: hypha/apply/projects/views/approval.py:449
+msgid "Project form status has been updated"
+msgstr ""
+
+#: hypha/apply/projects/views/approval.py:502
+msgid "Project form has been approved"
+msgstr ""
+
+#: hypha/apply/projects/views/approval.py:822
+msgid "Project form approvers have been updated"
+msgstr ""
+
+#: hypha/apply/projects/views/contract.py:85
 msgid "Contracting document has been removed"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:445
-msgid "Unassigned"
-msgstr ""
-
-#: hypha/apply/projects/views/project.py:454
-msgid "Lead has been updated."
-msgstr ""
-
-#: hypha/apply/projects/views/project.py:500
-msgid "Title has been updated"
-msgstr ""
-
-#: hypha/apply/projects/views/project.py:536
-msgid "Dates has been updated"
-msgstr ""
-
-#: hypha/apply/projects/views/project.py:578
-msgid "Contract number has been updated"
-msgstr ""
-
-#: hypha/apply/projects/views/project.py:699
+#: hypha/apply/projects/views/contract.py:175
 msgid ""
 "Contractor documents have been approved.  You can receive invoices from "
 "vendor now."
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:764
+#: hypha/apply/projects/views/contract.py:240
 msgid "Countersigned contract uploaded"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:767
+#: hypha/apply/projects/views/contract.py:243
 msgid "Signed contract uploaded"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:984
+#: hypha/apply/projects/views/contract.py:401
 msgid "Contract documents submitted"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:1048
+#: hypha/apply/projects/views/contract.py:465
 msgid "Contracting document has been uploaded"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:1126
-msgid "User don't have project form approver roles"
+#: hypha/apply/projects/views/documents.py:90
+msgid "Document has been uploaded"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:1132
+#: hypha/apply/projects/views/documents.py:120
+msgid "Document has been removed"
+msgstr ""
+
+#: hypha/apply/projects/views/invoice.py:174
+#: hypha/apply/projects/views/invoice.py:398
 #, python-brace-format
-msgid "Updated project form status to: {paf_status}"
+msgid "<p>Invoice status updated to: {status}.</p>"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:1222
-msgid "Project form status has been updated"
+#: hypha/apply/projects/views/invoice.py:217
+msgid "Invoice updated."
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:1275
-msgid "Project form has been approved"
+#: hypha/apply/projects/views/invoice.py:300
+msgid "<p>Invoice added.</p>"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:1370
+#: hypha/apply/projects/views/invoice.py:545
+msgid "Sorry something went wrong"
+msgstr ""
+
+#: hypha/apply/projects/views/invoice.py:679
+msgid "Invoice tags updated."
+msgstr ""
+
+#: hypha/apply/projects/views/project.py:97
+msgid "Unassigned"
+msgstr ""
+
+#: hypha/apply/projects/views/project.py:106
+msgid "Lead has been updated."
+msgstr ""
+
+#: hypha/apply/projects/views/project.py:152
+msgid "Title has been updated"
+msgstr ""
+
+#: hypha/apply/projects/views/project.py:188
+msgid "Dates has been updated"
+msgstr ""
+
+#: hypha/apply/projects/views/project.py:230
+msgid "Contract number has been updated"
+msgstr ""
+
+#: hypha/apply/projects/views/project.py:302
 msgid "Project status has been updated"
 msgstr ""
 
-#: hypha/apply/projects/views/project.py:1663
-msgid "Project form approvers have been updated"
-msgstr ""
-
-#: hypha/apply/projects/views/project.py:1797
+#: hypha/apply/projects/views/project.py:434
 msgid "No projects for this submission"
 msgstr ""
 
@@ -8331,20 +8302,6 @@ msgstr ""
 #: hypha/apply/review/templates/review/review_edit_form.html:30
 #: hypha/apply/review/templates/review/review_form.html:50
 msgid "Score"
-msgstr ""
-
-#: hypha/apply/review/blocks.py:116
-msgid "Overall recommendation"
-msgstr ""
-
-#: hypha/apply/review/blocks.py:137
-msgid "Recommendation comments"
-msgstr ""
-
-#: hypha/apply/review/blocks.py:152
-#: hypha/apply/review/templates/review/review_detail.html:48
-#: hypha/apply/review/views.py:467
-msgid "Visibility"
 msgstr ""
 
 #: hypha/apply/review/forms.py:43
@@ -8482,6 +8439,11 @@ msgstr ""
 #: hypha/apply/review/templates/review/review_detail.html:40
 #: hypha/apply/review/views.py:465
 msgid "Recommendation"
+msgstr ""
+
+#: hypha/apply/review/templates/review/review_detail.html:48
+#: hypha/apply/review/views.py:467
+msgid "Visibility"
 msgstr ""
 
 #: hypha/apply/review/templates/review/review_detail.html:66
@@ -8707,11 +8669,11 @@ msgstr ""
 msgid "Form fields"
 msgstr ""
 
-#: hypha/apply/stream_forms/forms.py:108
+#: hypha/apply/stream_forms/forms.py:141
 msgid "Found multiple account"
 msgstr ""
 
-#: hypha/apply/stream_forms/forms.py:112
+#: hypha/apply/stream_forms/forms.py:145
 #, python-brace-format
 msgid ""
 "Found multiple account for the same email. Please login with the correct "
@@ -8719,11 +8681,11 @@ msgid ""
 "a>."
 msgstr ""
 
-#: hypha/apply/stream_forms/forms.py:122
+#: hypha/apply/stream_forms/forms.py:155
 msgid "Found an inactive account"
 msgstr ""
 
-#: hypha/apply/stream_forms/forms.py:126
+#: hypha/apply/stream_forms/forms.py:159
 #, python-brace-format
 msgid ""
 "Found an inactive account for the same email. Please use different email or "
@@ -9078,27 +9040,27 @@ msgstr ""
 msgid "ACTIVE"
 msgstr ""
 
-#: hypha/apply/users/admin_views.py:51 hypha/apply/users/admin_views.py:118
+#: hypha/apply/users/admin_views.py:52 hypha/apply/users/admin_views.py:122
 msgid "Roles"
 msgstr ""
 
-#: hypha/apply/users/admin_views.py:102
+#: hypha/apply/users/admin_views.py:106
 msgid "Username"
 msgstr ""
 
-#: hypha/apply/users/admin_views.py:109
+#: hypha/apply/users/admin_views.py:113
 msgid "Admin"
 msgstr ""
 
-#: hypha/apply/users/admin_views.py:110
+#: hypha/apply/users/admin_views.py:114
 msgid "Access level"
 msgstr ""
 
-#: hypha/apply/users/admin_views.py:135
+#: hypha/apply/users/admin_views.py:139
 msgid "Last login"
 msgstr ""
 
-#: hypha/apply/users/admin_views.py:209
+#: hypha/apply/users/admin_views.py:213
 msgid "View users in this group"
 msgstr ""
 
@@ -9132,32 +9094,19 @@ msgstr ""
 msgid "Slack names must not include spaces"
 msgstr ""
 
-#: hypha/apply/users/forms.py:259
+#: hypha/apply/users/forms.py:270
 msgid "Only includes active, non-superusers"
 msgstr ""
 
-#: hypha/apply/users/forms.py:269
-#: hypha/apply/users/templates/users/account.html:67 hypha/elevate/forms.py:20
-msgid "Password"
-msgstr ""
-
-#: hypha/apply/users/forms.py:270
-msgid "Email change requires you to put password."
-msgstr ""
-
-#: hypha/apply/users/forms.py:283
-msgid "Incorrect password. Please try again."
-msgstr ""
-
-#: hypha/apply/users/forms.py:299
+#: hypha/apply/users/forms.py:280
 msgid "To proceed, type \"disable\" below and then click on \"confirm\":"
 msgstr ""
 
-#: hypha/apply/users/forms.py:309
+#: hypha/apply/users/forms.py:290
 msgid "Incorrect input."
 msgstr ""
 
-#: hypha/apply/users/middleware.py:56
+#: hypha/apply/users/middleware.py:40
 msgid "Two factor authentication required"
 msgstr ""
 
@@ -9331,22 +9280,22 @@ msgid ""
 "contracting."
 msgstr ""
 
-#: hypha/apply/users/services.py:36
+#: hypha/apply/users/services.py:41
 #, python-format
 msgid "A passkey was added to your %(org)s account"
 msgstr ""
 
-#: hypha/apply/users/services.py:41
+#: hypha/apply/users/services.py:46
 #, python-format
 msgid "A passkey was removed from your %(org)s account"
 msgstr ""
 
-#: hypha/apply/users/services.py:152
+#: hypha/apply/users/services.py:157
 #, python-brace-format
 msgid "Log in to {user} at {ORG_LONG_NAME}"
 msgstr ""
 
-#: hypha/apply/users/services.py:176
+#: hypha/apply/users/services.py:181
 #, python-brace-format
 msgid "Welcome to {ORG_LONG_NAME}"
 msgstr ""
@@ -9379,17 +9328,6 @@ msgstr ""
 #: hypha/apply/users/templates/elevate/elevate.html:58
 #: hypha/apply/users/templates/users/partials/confirmation_code_sent.html:59
 msgid "Having problems?"
-msgstr ""
-
-#: hypha/apply/users/templates/elevate/elevate.html:78
-msgid "Tip:"
-msgstr ""
-
-#: hypha/apply/users/templates/elevate/elevate.html:79
-msgid ""
-"You are entering sudo mode. After you've performed a sudo-protected action, "
-"you'll only be asked to re-authenticate again after a few hours of "
-"inactivity."
 msgstr ""
 
 #: hypha/apply/users/templates/includes/delete_user_submissions_form.html:20
@@ -9442,52 +9380,52 @@ msgstr ""
 msgid "Print"
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:41
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:39
 msgid "Copy to Clipboard"
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:43
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:42
 msgid "Regenerate Codes"
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:47
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:44
+msgid "Use ctrl/cmd + C to copy the backup codes."
+msgstr ""
+
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:49
 msgid "Note:"
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:48
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:50
 msgid ""
 "Each of the code can be used only once. When they are used up, you can "
 "generate a new set of backup codes."
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:54
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:56
 msgid ""
 "Once done, acknowledge you have stored the codes securely and then click "
 "\"Finish\"."
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:61
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:63
 msgid "Please confirm you have stored the codes securely below."
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:65
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:67
 msgid "I have stored the backup codes securely."
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:72
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:74
 msgid "Finish"
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:78
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:80
 msgid "You don't have any backup codes yet."
 msgstr ""
 
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:81
+#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:83
 msgid "Generate Codes"
-msgstr ""
-
-#: hypha/apply/users/templates/two_factor/core/backup_tokens.html:111
-msgid "Use ctrl/cmd + C to copy the backup codes."
 msgstr ""
 
 #: hypha/apply/users/templates/two_factor/core/setup.html:7
@@ -9656,6 +9594,10 @@ msgstr ""
 msgid "Account Security"
 msgstr ""
 
+#: hypha/apply/users/templates/users/account.html:67 hypha/elevate/forms.py:20
+msgid "Password"
+msgstr ""
+
 #: hypha/apply/users/templates/users/account.html:72
 #: hypha/apply/users/templates/users/change_password.html:3
 msgid "Update password"
@@ -9686,6 +9628,24 @@ msgstr ""
 msgid ""
 "With passkeys you can use your fingerprint, face, or screen lock to login "
 "securely without a password."
+msgstr ""
+
+#: hypha/apply/users/templates/users/account.html:114
+msgid "Sessions"
+msgstr ""
+
+#: hypha/apply/users/templates/users/account.html:117
+msgid ""
+"Log out everywhere else you are logged in, for example on another computer "
+"or a lost device. You stay logged in here."
+msgstr ""
+
+#: hypha/apply/users/templates/users/account.html:122
+msgid "Log out other sessions"
+msgstr ""
+
+#: hypha/apply/users/templates/users/account.html:127
+msgid "You are not logged in on any other devices."
 msgstr ""
 
 #: hypha/apply/users/templates/users/activation/confirm.html:4
@@ -9721,16 +9681,15 @@ msgstr ""
 #: hypha/apply/users/templates/users/activation/email.txt:4
 #, python-format
 msgid ""
-"Activate your account on the %(ORG_LONG_NAME)s web site by clicking this "
-"link or copying and pasting it to your browser:"
+"Activate your account on the %(ORG_LONG_NAME)s website by clicking this link "
+"or copying and pasting it to your browser:"
 msgstr ""
 
 #: hypha/apply/users/templates/users/activation/email.txt:8
 #, python-format
 msgid ""
 "This link can be used only once and will log you in. It will remain active "
-"for %(timeout_minutes)s minutes, so please activate your account as soon as "
-"possible."
+"for %(timeout)s, so please activate your account as soon as possible."
 msgstr ""
 
 #: hypha/apply/users/templates/users/activation/email.txt:10
@@ -9748,8 +9707,8 @@ msgstr ""
 #: hypha/apply/users/templates/users/activation/email.txt:14
 #, python-format
 msgid ""
-"If you do not complete the activation process within %(timeout_minutes)s "
-"minutes, just request a new login link from the address above."
+"If you do not complete the activation process within %(timeout)s, just "
+"request a new login link from the address above."
 msgstr ""
 
 #: hypha/apply/users/templates/users/activation/email_subject.txt:2
@@ -9796,46 +9755,79 @@ msgstr ""
 msgid "Change Password"
 msgstr ""
 
+#: hypha/apply/users/templates/users/email_change/confirm.html:4
+msgid "Confirm email change"
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/confirm.html:15
+msgid "Confirm your new email"
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/confirm.html:19
+#, python-format
+msgid ""
+"Your confirmation link is valid. Click the button below to change the email "
+"address on your account to <strong>%(email)s</strong>."
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/confirm.html:25
+msgid "You will use this address to log in from now on."
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/confirm.html:32
+msgid "Change my email"
+msgstr ""
+
 #: hypha/apply/users/templates/users/email_change/confirm_email.txt:4
 #, python-format
 msgid ""
-"Request to change email of your account on the %(ORG_LONG_NAME)s web site "
-"has been accepted. Confirm your email by clicking this link or copying and "
+"Request to change email of your account on the %(ORG_LONG_NAME)s website has "
+"been accepted. Confirm your email by clicking this link or copying and "
 "pasting it to your browser:"
 msgstr ""
 
 #: hypha/apply/users/templates/users/email_change/confirm_email.txt:8
 #, python-format
 msgid ""
-"This link will only remain active for %(timeout_minutes)s minutes and will "
-"lead you to profile page after verification."
-msgstr ""
-
-#: hypha/apply/users/templates/users/email_change/done.html:3
-msgid "Email Change - Verify Email"
+"This link will only remain active for %(timeout)s and will lead you to "
+"profile page after verification."
 msgstr ""
 
 #: hypha/apply/users/templates/users/email_change/done.html:4
-#: hypha/apply/users/views.py:235
-msgid "Verify Email"
-msgstr ""
-
-#: hypha/apply/users/templates/users/email_change/done.html:8
-msgid "Email Update"
+msgid "Verify email"
 msgstr ""
 
 #: hypha/apply/users/templates/users/email_change/done.html:14
-msgid "Confirm &amp; verify your new email!"
+msgid "Confirm &amp; verify your new email"
 msgstr ""
 
-#: hypha/apply/users/templates/users/email_change/done.html:16
-msgid "We have sent a confirmation link to your new email."
-msgstr ""
-
-#: hypha/apply/users/templates/users/email_change/done.html:19
+#: hypha/apply/users/templates/users/email_change/done.html:18
 msgid ""
-"To start using the new email, please click on the confirmation link that has "
-"been sent to you on your new email."
+"Click the link in the email we sent to your new address to finish the change."
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/email_in_use.txt:2
+msgid "Hello,"
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/email_in_use.txt:4
+#, python-format
+msgid ""
+"Someone asked to change the email of their account on the %(ORG_LONG_NAME)s "
+"website to %(unverified_email)s. There is already an account using this "
+"address, so no change was made."
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/email_in_use.txt:6
+#, python-format
+msgid ""
+"If this was you, you already have an account with this address. Log in with "
+"it, or use the password reset to regain access. If you need help, contact "
+"support at %(ORG_EMAIL)s."
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/email_in_use.txt:8
+msgid "If this wasn't you, you can ignore this email."
 msgstr ""
 
 #: hypha/apply/users/templates/users/email_change/invalid_link.html:4
@@ -9857,19 +9849,26 @@ msgid ""
 "%(ORG_SHORT_NAME)s at <a href=\"mailto:%(ORG_EMAIL)s\">%(ORG_EMAIL)s</a>."
 msgstr ""
 
-#: hypha/apply/users/templates/users/email_change/update_info_email.html:4
+#: hypha/apply/users/templates/users/email_change/update_info_email.txt:4
 #, python-format
 msgid ""
 "There has been an attempt to change email of your account on the "
-"%(ORG_LONG_NAME)s web site. If this action wasn't made by you, please "
-"contact support at %(ORG_EMAIL)s "
+"%(ORG_LONG_NAME)s website. If this action wasn't made by you, please contact "
+"support at %(ORG_EMAIL)s "
+msgstr ""
+
+#: hypha/apply/users/templates/users/email_change/update_info_email.txt:6
+#, python-format
+msgid ""
+"The address requested is: %(unverified_email)s. The change only takes effect "
+"once it has been confirmed from that address."
 msgstr ""
 
 #: hypha/apply/users/templates/users/emails/confirm_access.md:4
 #, python-format
 msgid ""
 "To confirm access at %(ORG_LONG_NAME)s use the code below (valid for "
-"%(timeout_minutes)s minutes):"
+"%(timeout)s):"
 msgstr ""
 
 #: hypha/apply/users/templates/users/emails/confirm_access.md:8
@@ -9958,9 +9957,7 @@ msgstr ""
 #: hypha/apply/users/templates/users/emails/passwordless_login_email.md:9
 #: hypha/apply/users/templates/users/emails/passwordless_new_account_login.md:8
 #, python-format
-msgid ""
-"This link will be valid for %(timeout_minutes)s minutes and can be used only "
-"once."
+msgid "This link will be valid for %(timeout)s and can be used only once."
 msgstr ""
 
 #: hypha/apply/users/templates/users/emails/passwordless_login_email.md:12
@@ -9992,8 +9989,8 @@ msgstr ""
 #, python-format
 msgid ""
 "This link can be used only once and will lead you to a page where you can "
-"set your password. It will remain active for %(timeout_minutes)s minutes, so "
-"please set your password as soon as possible."
+"set your password. It will remain active for %(timeout)s, so please set your "
+"password as soon as possible."
 msgstr ""
 
 #: hypha/apply/users/templates/users/emails/set_password_subject.txt:2
@@ -10283,8 +10280,8 @@ msgstr ""
 #, python-format
 msgid ""
 "This link will lead you to a page where you can set your password. It will "
-"remain active for %(timeout_minutes)s minutes, so please set your password "
-"as soon as possible."
+"remain active for %(timeout)s, so please set your password as soon as "
+"possible."
 msgstr ""
 
 #: hypha/apply/users/templates/users/password_reset/form.html:14
@@ -10397,89 +10394,103 @@ msgstr ""
 msgid "2FA is disabled"
 msgstr ""
 
-#: hypha/apply/users/utils.py:43
+#: hypha/apply/users/utils.py:57
 msgid "Email is already in use."
 msgstr ""
 
-#: hypha/apply/users/utils.py:137
+#: hypha/apply/users/utils.py:167
 #, python-brace-format
 msgid "Confirmation email for {unverified_email} at {ORG_LONG_NAME}"
 msgstr ""
 
-#: hypha/apply/users/views.py:120
+#: hypha/apply/users/utils.py:183
+#, python-brace-format
+msgid "Email change request at {ORG_LONG_NAME}"
+msgstr ""
+
+#: hypha/apply/users/views.py:153
 msgid "Profile updated."
 msgstr ""
 
-#: hypha/apply/users/views.py:164 hypha/apply/users/views.py:241
+#: hypha/apply/users/views.py:207 hypha/apply/users/views.py:334
 msgid "Hijack feature is not enabled."
 msgstr ""
 
-#: hypha/apply/users/views.py:193
-msgid "Password Page timed out. Try changing the email again."
+#: hypha/apply/users/views.py:248
+msgid ""
+"The email change request has expired or is invalid. Try changing the email "
+"again."
 msgstr ""
 
-#: hypha/apply/users/views.py:216
+#: hypha/apply/users/views.py:288
 msgid "Alert! An attempt to update your email."
 msgstr ""
 
-#: hypha/apply/users/views.py:285
+#: hypha/apply/users/views.py:328
+msgid "Verify Email"
+msgstr ""
+
+#: hypha/apply/users/views.py:399
 #, python-brace-format
 msgid "Your email has been successfully updated to {email}!"
 msgstr ""
 
-#: hypha/apply/users/views.py:395
+#: hypha/apply/users/views.py:529
 msgid "Your password was successfully updated!"
 msgstr ""
 
-#: hypha/apply/users/views.py:400
+#: hypha/apply/users/views.py:534
 msgid "Please correct the errors below."
 msgstr ""
 
-#: hypha/apply/users/views.py:832
+#: hypha/apply/users/views.py:964
 #, python-brace-format
 msgid "Confirmation code for {ORG_LONG_NAME}: {token}"
 msgstr ""
 
-#: hypha/apply/users/views.py:893
+#: hypha/apply/users/views.py:1025
 msgid "✓ Check your email for password set link."
 msgstr ""
 
-#: hypha/apply/utils/blocks.py:47
+#: hypha/apply/users/views.py:1034
+msgid "You have been logged out of all other sessions."
+msgstr ""
+
+#: hypha/apply/utils/blocks.py:46
+msgid "Please correct the errors on the highlighted fields."
+msgstr ""
+
+#: hypha/apply/utils/blocks.py:58
 msgid "Rich text field"
 msgstr ""
 
-#: hypha/apply/utils/blocks.py:62
+#: hypha/apply/utils/blocks.py:73
 msgid "Markdown text field"
 msgstr ""
 
-#: hypha/apply/utils/blocks.py:82
+#: hypha/apply/utils/blocks.py:93
 msgid " Required"
 msgstr ""
 
-#: hypha/apply/utils/blocks.py:114
+#: hypha/apply/utils/blocks.py:128
 #, python-brace-format
 msgid "You are missing the following required fields: {}"
 msgstr ""
 
-#: hypha/apply/utils/blocks.py:121
+#: hypha/apply/utils/blocks.py:137
 #, python-brace-format
 msgid "The following fields must be included only once: {}"
 msgstr ""
 
-#: hypha/apply/utils/blocks.py:127
+#: hypha/apply/utils/blocks.py:143
 msgid "Duplicate field"
 msgstr ""
 
-#: hypha/apply/utils/blocks.py:134 hypha/apply/utils/blocks.py:145
-#, python-brace-format
-msgid "{child} cannot be empty for {parent}"
-msgstr ""
-
-#: hypha/apply/utils/blocks.py:191
+#: hypha/apply/utils/blocks.py:192
 msgid "Must be included in the form only once."
 msgstr ""
 
-#: hypha/apply/utils/blocks.py:215
+#: hypha/apply/utils/blocks.py:200
 #, python-brace-format
 msgid "{} Field"
 msgstr ""
@@ -10846,6 +10857,10 @@ msgstr ""
 
 #: hypha/templates/base-pdf.html:82
 msgid "Page:"
+msgstr ""
+
+#: hypha/templates/base.html:175
+msgid "Search..."
 msgstr ""
 
 #: hypha/templates/cotton/card_attachment.html:13
