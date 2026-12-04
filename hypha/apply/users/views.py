@@ -1,4 +1,3 @@
-import datetime
 import time
 from typing import Any
 from urllib.parse import urlencode
@@ -29,8 +28,6 @@ from django.template.response import TemplateResponse
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
@@ -68,12 +65,14 @@ from .forms import (
     PasswordlessAuthForm,
     ProfileForm,
 )
-from .models import ConfirmAccessToken, PendingSignup
+from .models import ConfirmAccessToken
 from .services import PasswordlessAuthService
 from .tokens import (
     ActivationTokenGenerator,
+    EmailChangeTokenGenerator,
     PasswordlessLoginTokenGenerator,
     PasswordlessSignupTokenGenerator,
+    PasswordResetLinkTokenGenerator,
 )
 from .utils import (
     generate_numeric_token,
@@ -90,10 +89,9 @@ from .utils import (
 
 User = get_user_model()
 
-# Separate salts so a value signed for one step of the email change flow is
-# never accepted by the other.
+# Differs from EmailChangeTokenGenerator.key_salt, so a value signed for one
+# step of the email change flow is never accepted by the other.
 EMAIL_CHANGE_REQUEST_SALT = "hypha.users.email_change.request"
-EMAIL_CHANGE_CONFIRM_SALT = "hypha.users.email_change.confirm"
 # Session key holding the last email change request that mails were sent for.
 EMAIL_CHANGE_SENT_SESSION_KEY = "email_change_sent"
 
@@ -274,13 +272,13 @@ def account_email_change(request):
     ):
         raise Ratelimited()
 
-    _send_email_change_mails(request, current_email, updated_email)
+    _send_email_change_mails(request, updated_email)
     # Marked only once sent, so a request that failed can be retried.
     request.session[EMAIL_CHANGE_SENT_SESSION_KEY] = signed_value
     return redirect("users:confirm_link_sent")
 
 
-def _send_email_change_mails(request, current_email, updated_email):
+def _send_email_change_mails(request, updated_email):
     # The old address is alerted before anything is sent to the new one, so it
     # is always notified even if the confirmation mail bounces.
     # alert email
@@ -304,19 +302,8 @@ def _send_email_change_mails(request, current_email, updated_email):
             updated_email=updated_email, site=Site.find_for_request(request)
         )
     else:
-        # The token binds the change to this user *and* to their current email.
-        # Binding the pk stops a token issued for one account being replayed
-        # against another, and binding the current email stops it being used
-        # again: once the change is applied it no longer matches.
         send_confirmation_email(
             request.user,
-            TimestampSigner(salt=EMAIL_CHANGE_CONFIRM_SALT).sign_object(
-                {
-                    "pk": request.user.pk,
-                    "current_email": current_email,
-                    "updated_email": updated_email,
-                }
-            ),
             updated_email=updated_email,
             site=Site.find_for_request(request),
         )
@@ -365,21 +352,20 @@ class EmailChangeConfirmationView(TemplateView):
         Keeping the mutation off GET means mail scanners and link-preview bots
         cannot complete the change by fetching the link.
         """
-        payload = self.get_payload(request, kwargs.get("token"))
-        if not payload:
+        updated_email = self.get_updated_email(request, kwargs.get("token"))
+        if not updated_email:
             return render(request, "users/email_change/invalid_link.html")
 
         return self.render_to_response(
-            self.get_context_data(updated_email=payload["updated_email"])
+            self.get_context_data(updated_email=updated_email)
         )
 
     def post(self, request, *args, **kwargs):
-        payload = self.get_payload(request, kwargs.get("token"))
-        if not payload:
+        email = self.get_updated_email(request, kwargs.get("token"))
+        if not email:
             return render(request, "users/email_change/invalid_link.html")
 
         user = request.user
-        email = payload["updated_email"]
 
         user.email = email
         try:
@@ -402,59 +388,42 @@ class EmailChangeConfirmationView(TemplateView):
         )
         return redirect("users:account")
 
-    def get_payload(self, request, token):
-        """Return the signed token payload if it is valid for the current user.
+    def get_updated_email(self, request, token):
+        """Return the new email address if the token is valid for the current user.
 
-        The token must be unexpired, issued for the logged-in user, issued
-        against the email they still hold, and for an address no other account
-        has. The current email check stops it being used again once the change
-        is applied, for as long as the user does not switch back to the
-        address it was issued against.
+        The token must pass EmailChangeTokenGenerator.get_updated_email() and be for
+        an address no other account has. The generator's current email check
+        stops it being used again once the change is applied, for as long as
+        the user does not switch back to the address it was issued against.
         """
-        if not token:
-            return None
-
-        signer = TimestampSigner(salt=EMAIL_CHANGE_CONFIRM_SALT)
-        try:
-            payload = signer.unsign_object(
-                token,
-                max_age=datetime.timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT),
-            )
-        except Exception:
-            return None
-
-        if not isinstance(payload, dict):
-            return None
-
-        if payload.get("pk") != request.user.pk:
-            return None
-
-        if payload.get("current_email") != request.user.email:
-            return None
-
-        if not payload.get("updated_email"):
+        updated_email = EmailChangeTokenGenerator().get_updated_email(
+            request.user, token
+        )
+        if not updated_email:
             return None
 
         # Another account may have claimed the address since the link was
         # sent. Treat that like any other invalid link, so the response does
         # not reveal that the address is registered.
         if (
-            User.objects.filter(email__iexact=payload.get("updated_email"))
+            User.objects.filter(email__iexact=updated_email)
             .exclude(pk=request.user.pk)
             .exists()
         ):
             return None
 
-        return payload
+        return updated_email
 
 
 class ActivationView(TemplateView):
     redirect_field_name = "next"
 
     def get(self, request, *args, **kwargs):
-        user = self.get_user(kwargs.get("uidb64"))
+        user = ActivationTokenGenerator().resolve(
+            kwargs.get("uidb64"), kwargs.get("token")
+        )
 
-        if self.valid(user, kwargs.get("token")):
+        if user:
             # Token valid — show confirmation page before consuming it.
             # Prevents link-preview bots from activating the account on GET.
             return render(
@@ -469,9 +438,11 @@ class ActivationView(TemplateView):
         return render(request, "users/activation/invalid.html")
 
     def post(self, request, *args, **kwargs):
-        user = self.get_user(kwargs.get("uidb64"))
+        user = ActivationTokenGenerator().resolve(
+            kwargs.get("uidb64"), kwargs.get("token")
+        )
 
-        if self.valid(user, kwargs.get("token")):
+        if user:
             user.backend = settings.CUSTOM_AUTH_BACKEND
             login(request, user)
 
@@ -488,27 +459,6 @@ class ActivationView(TemplateView):
             return redirect("dashboard:dashboard")
 
         return render(request, "users/activation/invalid.html")
-
-    def valid(self, user, token):
-        """
-        Verify that the activation token is valid and within the
-        permitted activation time window.
-        """
-
-        token_generator = ActivationTokenGenerator()
-        return user is not None and token_generator.check_token(user, token)
-
-    def get_user(self, uidb64):
-        """
-        Given the verified uid, look up and return the
-        corresponding user account if it exists, or ``None`` if it
-        doesn't.
-        """
-        try:
-            user = User.objects.get(**{"pk": force_str(urlsafe_base64_decode(uidb64))})
-            return user
-        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
-            return None
 
 
 def create_password(request):
@@ -556,6 +506,7 @@ def create_password(request):
 class PasswordResetView(DjPasswordResetView):
     redirect_field_name = "next"
     email_template_name = "users/password_reset/email.txt"
+    token_generator = PasswordResetLinkTokenGenerator()
     template_name = "users/password_reset/form.html"
     success_url = reverse_lazy("users:password_reset_done")
 
@@ -567,7 +518,7 @@ class PasswordResetView(DjPasswordResetView):
     def get_extra_email_context(self):
         return get_email_context(
             site=Site.find_for_request(self.request),
-            timeout=humanize_timeout(settings.PASSWORD_RESET_TIMEOUT),
+            timeout=humanize_timeout(self.token_generator.TIMEOUT),
             redirect_url=get_redirect_url(self.request, self.redirect_field_name),
         )
 
@@ -689,6 +640,7 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
     post_reset_login = True
     post_reset_login_backend = settings.CUSTOM_AUTH_BACKEND
     success_url = reverse_lazy("users:account")
+    token_generator = PasswordResetLinkTokenGenerator()
 
     def get_success_url(self) -> str:
         if next_path := get_redirect_url(self.request, self.redirect_field_name):
@@ -808,12 +760,7 @@ class PasswordlessLoginView(LoginView):
     """
 
     def get(self, request, uidb64, token, *args, **kwargs):
-        try:
-            user = User.objects.get(pk=force_str(urlsafe_base64_decode(uidb64)))
-        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
-            user = None
-
-        if user and self.check_token(user, token):
+        if PasswordlessLoginTokenGenerator().resolve(uidb64, token):
             # Token is valid — show a confirmation page that requires a POST to
             # complete login. This prevents link-preview bots from consuming
             # the token before the user clicks it.
@@ -841,12 +788,8 @@ class PasswordlessLoginView(LoginView):
             return super().post(request, *args, **kwargs)
 
         # Initial confirmation POST — validate token and log the user in.
-        try:
-            user = User.objects.get(pk=force_str(urlsafe_base64_decode(uidb64)))
-        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
-            user = None
-
-        if user and self.check_token(user, token):
+        user = PasswordlessLoginTokenGenerator().resolve(uidb64, token)
+        if user:
             user.backend = settings.CUSTOM_AUTH_BACKEND
 
             if request.POST.get("remember_me"):
@@ -868,10 +811,6 @@ class PasswordlessLoginView(LoginView):
 
         return render(request, "users/activation/invalid.html")
 
-    def check_token(self, user, token):
-        token_generator = PasswordlessLoginTokenGenerator()
-        return token_generator.check_token(user, token)
-
 
 class PasswordlessSignupView(TemplateView):
     """This view is used to capture the passwordless signup token and create the account.
@@ -887,11 +826,9 @@ class PasswordlessSignupView(TemplateView):
     redirect_field_name = "next"
 
     def get(self, request, *args, **kwargs):
-        pending_signup = self.get_pending_signup(kwargs.get("uidb64"))
-        token = kwargs.get("token")
-        token_generator = PasswordlessSignupTokenGenerator()
-
-        if pending_signup and token_generator.check_token(pending_signup, token):
+        if PasswordlessSignupTokenGenerator().resolve(
+            kwargs.get("uidb64"), kwargs.get("token")
+        ):
             return render(
                 request,
                 "users/activation/confirm.html",
@@ -905,11 +842,11 @@ class PasswordlessSignupView(TemplateView):
         return render(request, "users/activation/invalid.html")
 
     def post(self, request, *args, **kwargs):
-        pending_signup = self.get_pending_signup(kwargs.get("uidb64"))
-        token = kwargs.get("token")
-        token_generator = PasswordlessSignupTokenGenerator()
+        pending_signup = PasswordlessSignupTokenGenerator().resolve(
+            kwargs.get("uidb64"), kwargs.get("token")
+        )
 
-        if pending_signup and token_generator.check_token(pending_signup, token):
+        if pending_signup:
             user = User.objects.create(email=pending_signup.email, is_active=True)
             user.set_unusable_password()
             user.save()
@@ -934,18 +871,6 @@ class PasswordlessSignupView(TemplateView):
             return redirect("dashboard:dashboard")
 
         return render(request, "users/activation/invalid.html")
-
-    def get_pending_signup(self, uidb64):
-        """
-        Given the verified uid, look up and return the corresponding user
-        account if it exists, or `None` if it doesn't.
-        """
-        try:
-            return PendingSignup.objects.get(
-                **{"pk": force_str(urlsafe_base64_decode(uidb64))}
-            )
-        except (TypeError, ValueError, OverflowError, PendingSignup.DoesNotExist):
-            return None
 
 
 @login_required

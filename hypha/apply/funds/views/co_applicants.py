@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -11,8 +12,6 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.decorators.http import require_POST
@@ -47,19 +46,22 @@ class CoApplicantInviteView(View):
             return HttpResponseRedirect(self.submission.get_absolute_url())
         return super().dispatch(request, *args, **kwargs)
 
-    def get(self, *args, **kwargs):
-        invite_form = InviteCoApplicantForm(
-            submission=self.submission, user=self.request.user
-        )
+    def render_form(self, form, status=200):
         return render(
             self.request,
             "funds/modals/invite_co_applicant_form.html",
             context={
-                "form": invite_form,
+                "form": form,
                 "value": _("Invite"),
                 "object": self.submission,
                 "timeout": humanize_timeout(CoApplicantInviteTokenGenerator().TIMEOUT),
             },
+            status=status,
+        )
+
+    def get(self, *args, **kwargs):
+        return self.render_form(
+            InviteCoApplicantForm(submission=self.submission, user=self.request.user)
         )
 
     def post(self, *args, **kwargs):
@@ -97,24 +99,15 @@ class CoApplicantInviteView(View):
                     ),
                 },
             )
-        return render(
-            self.request,
-            "funds/modals/invite_co_applicant_form.html",
-            context={"form": form, "value": _("Invite"), "object": self.submission},
-            status=400,
-        )
+        return self.render_form(form, status=400)
 
 
 class CoApplicantInviteAcceptView(View):
     def dispatch(self, request, *args, **kwargs):
-        try:
-            self.invite = CoApplicantInvite.objects.get(
-                pk=force_str(urlsafe_base64_decode(kwargs.get("uidb64")))
-            )
-        except (TypeError, ValueError, OverflowError, CoApplicantInvite.DoesNotExist):
-            return self.render_invalid()
-
-        if not self.check_token(self.invite, kwargs.get("token")):
+        self.invite = CoApplicantInviteTokenGenerator().resolve(
+            kwargs.get("uidb64"), kwargs.get("token")
+        )
+        if not self.invite:
             return self.render_invalid()
 
         if self.invite.status != CoApplicantInviteStatus.PENDING:
@@ -133,10 +126,6 @@ class CoApplicantInviteAcceptView(View):
             context={"is_valid": False, **context},
             status=200,
         )
-
-    def check_token(self, invite, token):
-        token_generator = CoApplicantInviteTokenGenerator()
-        return token_generator.check_token(invite, token)
 
     def get(self, *args, **kwargs):
         user = self.invited_user
@@ -331,14 +320,15 @@ def list_coapplicant_invites(request, pk):
         .order_by("status_priority", "-responded_on", "-created_at")
     )
 
-    # check if pending invites have expired, update status
-    for invite in co_applicant_invites.filter(status=CoApplicantInviteStatus.PENDING):
-        if invite.invited_at and (
-            int((timezone.now() - invite.invited_at).total_seconds())
-            > CoApplicantInviteTokenGenerator().TIMEOUT
-        ):
-            invite.status = CoApplicantInviteStatus.EXPIRED
-            invite.save(update_fields=["status"])
+    # Mark pending invites whose link has expired.
+    expired_before = timezone.now() - timedelta(
+        seconds=CoApplicantInviteTokenGenerator().TIMEOUT
+    )
+    CoApplicantInvite.objects.filter(
+        submission=submission,
+        status=CoApplicantInviteStatus.PENDING,
+        invited_at__lt=expired_before,
+    ).update(status=CoApplicantInviteStatus.EXPIRED)
 
     return render(
         request,

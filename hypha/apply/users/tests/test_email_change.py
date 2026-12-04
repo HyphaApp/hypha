@@ -9,7 +9,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from ..models import ConfirmAccessToken
-from ..views import EMAIL_CHANGE_CONFIRM_SALT, EMAIL_CHANGE_REQUEST_SALT
+from ..tokens import EmailChangeTokenGenerator
+from ..views import EMAIL_CHANGE_REQUEST_SALT
 from .factories import StaffFactory, UserFactory
 
 EMAIL_CHANGE_URL = reverse("users:email_change_confirm_password")
@@ -363,7 +364,7 @@ class TestProfileFormEmailChangeStaff(TestCase):
 
 def make_confirmation_token(user, updated_email, current_email=None, pk=None):
     """Build the signed token that goes into the confirmation email link."""
-    return TimestampSigner(salt=EMAIL_CHANGE_CONFIRM_SALT).sign_object(
+    return TimestampSigner(salt=EmailChangeTokenGenerator.key_salt).sign_object(
         {
             "pk": user.pk if pk is None else pk,
             "current_email": user.email if current_email is None else current_email,
