@@ -50,7 +50,22 @@ if settings.APPLICATION_TRANSLATIONS_ENABLED:
     )
 
 
-class AdminSubmissionDetailView(ActivityContextMixin, DetailView):
+class SubmissionDetailQuerysetMixin:
+    def get_queryset(self):
+        # The detail page shows the live revision's timestamp and author. Load
+        # them with the submission, but not the revision's form_data, loading
+        # that also loads the submission again to deserialise it.
+        return (
+            super()
+            .get_queryset()
+            .select_related("live_revision__author")
+            .defer("live_revision__form_data")
+        )
+
+
+class AdminSubmissionDetailView(
+    SubmissionDetailQuerysetMixin, ActivityContextMixin, DetailView
+):
     template_name_suffix = "_admin_detail"
     model = ApplicationSubmission
 
@@ -103,6 +118,7 @@ class AdminSubmissionDetailView(ActivityContextMixin, DetailView):
             self.model.objects.filter(user=self.object.user)
             .current()
             .exclude(id=self.object.id)
+            .select_related("page", "round")
             .order_by("-submit_time")
         )
         if self.object.next:
@@ -116,7 +132,9 @@ class AdminSubmissionDetailView(ActivityContextMixin, DetailView):
         )
 
 
-class ReviewerSubmissionDetailView(ActivityContextMixin, DetailView):
+class ReviewerSubmissionDetailView(
+    SubmissionDetailQuerysetMixin, ActivityContextMixin, DetailView
+):
     template_name_suffix = "_reviewer_detail"
     model = ApplicationSubmission
 
@@ -142,7 +160,9 @@ class ReviewerSubmissionDetailView(ActivityContextMixin, DetailView):
         return super().dispatch(request, *args, **kwargs)
 
 
-class CommunitySubmissionDetailView(ActivityContextMixin, DetailView):
+class CommunitySubmissionDetailView(
+    SubmissionDetailQuerysetMixin, ActivityContextMixin, DetailView
+):
     template_name_suffix = "_community_detail"
     model = ApplicationSubmission
 
@@ -169,7 +189,9 @@ class CommunitySubmissionDetailView(ActivityContextMixin, DetailView):
         return super().dispatch(request, *args, **kwargs)
 
 
-class ApplicantSubmissionDetailView(ActivityContextMixin, DetailView):
+class ApplicantSubmissionDetailView(
+    SubmissionDetailQuerysetMixin, ActivityContextMixin, DetailView
+):
     model = ApplicationSubmission
 
     def get_object(self):

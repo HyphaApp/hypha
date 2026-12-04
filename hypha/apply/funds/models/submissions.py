@@ -252,12 +252,16 @@ class ApplicationSubmissionQueryset(JSONOrderable):
         roles_for_review = self.model.assigned.field.model.objects.with_roles().filter(
             submission=OuterRef("id"), reviewer=user
         )
+        projects = self.model.projects.field.model.objects.filter(
+            submission=OuterRef("id")
+        )
 
         qs = annotate_review_recommendation_and_count(self.with_latest_update())
         qs = annotate_comments_count(qs, user)
         return (
             qs.annotate(
                 role_icon=Subquery(roles_for_review[:1].values("role__icon")),
+                has_project=Exists(projects),
             )
             .select_related(
                 "page",
@@ -1046,14 +1050,22 @@ class ApplicationSubmission(
     def _get_REQUIRED_value(self, name):
         return self.data(name)
 
+    # The screening status helpers use .all() so a prefetch of
+    # screening_statuses (see for_table) is used instead of a query per call.
     def get_current_screening_status(self):
-        return self.screening_statuses.first()
+        return min(
+            self.screening_statuses.all(), key=operator.attrgetter("pk"), default=None
+        )
 
     def get_yes_screening_status(self):
-        return self.screening_statuses.filter(yes=True).exists()
+        return any(status.yes for status in self.screening_statuses.all())
 
     def get_no_screening_status(self):
-        return self.screening_statuses.filter(yes=False).first()
+        return min(
+            (status for status in self.screening_statuses.all() if not status.yes),
+            key=operator.attrgetter("pk"),
+            default=None,
+        )
 
     @status_field.on_success()
     def log_status_update(self, descriptor, source, target, **kwargs):
