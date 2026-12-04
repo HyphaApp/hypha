@@ -205,6 +205,14 @@ class ApplicationBase(EmailForm, WorkflowStreamForm, AsJsonMixin):  # type: igno
         help_text=_("Should the fund be listed on the front page."),
     )
 
+    allow_copying_to_clipboard = models.BooleanField(
+        _("Make questions copyable to clipboard"),
+        default=True,
+        help_text=_(
+            'Should the lab\'s application form be copyable to clipboard via the "Copy to clipboard" button.'
+        ),
+    )
+
     show_deadline = models.BooleanField(
         _("show deadline"),
         default=True,
@@ -256,6 +264,7 @@ class ApplicationBase(EmailForm, WorkflowStreamForm, AsJsonMixin):  # type: igno
         FieldPanel("slack_channel"),
         FieldPanel("activity_digest_recipient_emails"),
         FieldPanel("list_on_front_page"),
+        FieldPanel("allow_copying_to_clipboard"),
         FieldPanel("show_deadline"),
     ]
 
@@ -727,6 +736,14 @@ class LabBase(EmailForm, WorkflowStreamForm, SubmittableStreamForm, AsJsonMixin)
         help_text=_("Should the lab be listed on the front page."),
     )
 
+    allow_copying_to_clipboard = models.BooleanField(
+        _("Make questions copyable to clipboard"),
+        default=True,
+        help_text=_(
+            'Should the lab\'s application form be copyable to clipboard via the "Copy to clipboard" button.'
+        ),
+    )
+
     parent_page_types = ["apply_home.ApplyHomePage"]
     subpage_types = []  # type: ignore
 
@@ -741,6 +758,7 @@ class LabBase(EmailForm, WorkflowStreamForm, SubmittableStreamForm, AsJsonMixin)
         FieldPanel("submission_id_prefix"),
         FieldPanel("activity_digest_recipient_emails"),
         FieldPanel("list_on_front_page"),
+        FieldPanel("allow_copying_to_clipboard"),
     ]
 
     edit_handler = TabbedInterface(
