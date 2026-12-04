@@ -82,10 +82,19 @@ class PasswordlessSignupTokenGenerator(PasswordlessLoginTokenGenerator):
 
 
 class CoApplicantInviteTokenGenerator(PasswordlessLoginTokenGenerator):
+    """Token for the link in a co-applicant invite.
+
+    The token is bound to the address the invite is sent to: the matching
+    account's own address if there is one, else the invited address. Accepting
+    logs that account in, so the token must only work for the inbox it was
+    sent to.
+    """
+
     key_salt = None
     TIMEOUT = None
 
-    def __init__(self) -> None:
+    def __init__(self, recipient_email: str | None = None) -> None:
+        self.recipient_email = recipient_email
         self.key_salt = (
             self.key_salt or "hypha.apply.users.tokens.CoApplicantInviteTokenGenerator"
         )
@@ -94,7 +103,7 @@ class CoApplicantInviteTokenGenerator(PasswordlessLoginTokenGenerator):
 
     def _make_hash_value(self, invite, timestamp):
         """
-        Hash the invite's primary key, submission id and invited email address
+        Hash the invite's primary key, submission id and recipient email address
         together with the timestamp, so the token is only valid for this
         specific invite.
 
@@ -104,9 +113,9 @@ class CoApplicantInviteTokenGenerator(PasswordlessLoginTokenGenerator):
         Running this data through salted_hmac() prevents password cracking
         attempts using the token, provided the secret isn't compromised.
         """
-        return (
-            f"{invite.pk}{invite.submission_id}{timestamp}{invite.invited_user_email}"
-        )
+        if not self.recipient_email:
+            raise ValueError("An invite token needs the recipient email.")
+        return f"{invite.pk}{invite.submission_id}{timestamp}{self.recipient_email}"
 
 
 class ActivationTokenGenerator(PasswordlessLoginTokenGenerator):
