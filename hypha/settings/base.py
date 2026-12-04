@@ -6,7 +6,7 @@ import os
 
 import dj_database_url
 import djp
-from environs import env
+from environs import EnvValidationError, env
 
 from .django import *  # noqa
 
@@ -210,8 +210,12 @@ SUBMISSIONS_COAPPLICANT_INVITES_LIMIT = env.int(
 TRANSITION_AFTER_ASSIGNED = env.bool("TRANSITION_AFTER_ASSIGNED", False)
 
 # Should submission automatically transition after n number of reviews.
-# Possible values are: False, 1,2,3,…
-TRANSITION_AFTER_REVIEWS = env.bool("TRANSITION_AFTER_REVIEWS", False)
+# Possible values are: 0 (off), 1, 2, 3, …
+try:
+    TRANSITION_AFTER_REVIEWS = env.int("TRANSITION_AFTER_REVIEWS", 0)
+except EnvValidationError:
+    # Backwards compatibility: "true" was the same as 1 and "false" as 0.
+    TRANSITION_AFTER_REVIEWS = int(env.bool("TRANSITION_AFTER_REVIEWS"))
 
 # Default visibility for reviews.
 REVIEW_VISIBILITY_DEFAULT = env.str("REVIEW_VISIBILITY_DEFAULT", "private")
@@ -242,10 +246,6 @@ DATABASES = {
         default=f"postgres:///{APP_NAME}", conn_max_age=600, conn_health_checks=True
     )
 }
-
-# https://docs.djangoproject.com/en/4.1/ref/settings/#conn-health-checks
-# Setting this to True, as we are using a non-zero valve for conn_max_age in dj_database_url.config
-CONN_HEALTH_CHECKS = env.bool("CONN_HEALTH_CHECKS", True)
 
 # Language code in standard language id format: en, en-gb, en-us
 # The corresponding locale dir is named: en, en_GB, en_US
@@ -343,15 +343,6 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL = env.str("SERVER_EMAIL", None)
 
 
 # Cache settings
-
-# Set max-age header.
-CACHE_CONTROL_MAX_AGE = env.int("CACHE_CONTROL_MAX_AGE", 3600)
-
-# Set s-max-age header that is used by reverse proxy/front end cache.
-CACHE_CONTROL_S_MAXAGE = env.int("CACHE_CONTROL_S_MAXAGE", 3600)
-
-# Set feed cache timeout (automatic cache refresh).
-FEED_CACHE_TIMEOUT = 600
 
 # Set X-Frame-Options header for every outgoing HttpResponse
 X_FRAME_OPTIONS = "SAMEORIGIN"
@@ -628,9 +619,8 @@ if env.str("AWS_STORAGE_BUCKET_NAME", None):
     AWS_PRIVATE_BUCKET_NAME = env.str(
         "AWS_PRIVATE_BUCKET_NAME", AWS_STORAGE_BUCKET_NAME
     )
-    AWS_S3_CUSTOM_DOMAIN = env.str("AWS_S3_CUSTOM_DOMAIN", None)
     AWS_PRIVATE_CUSTOM_DOMAIN = env.str("AWS_PRIVATE_CUSTOM_DOMAIN", None)
-    AWS_QUERYSTRING_EXPIRE = env.str("AWS_QUERYSTRING_EXPIRE", None)
+    AWS_QUERYSTRING_EXPIRE = env.int("AWS_QUERYSTRING_EXPIRE", 3600)
     AWS_PUBLIC_CUSTOM_DOMAIN = env.str("AWS_PUBLIC_CUSTOM_DOMAIN", None)
     INSTALLED_APPS += ("storages",)
 
@@ -639,7 +629,6 @@ if env.str("AWS_STORAGE_BUCKET_NAME", None):
 
 APPLY_NAV_MENU_ITEMS = env.json("APPLY_NAV_MENU_ITEMS", {})
 APPLY_NAV_SUBMISSIONS_ITEMS = env.json("APPLY_NAV_SUBMISSIONS_ITEMS", {})
-APPLY_NAV_PROJECTS_ITEMS = env.json("APPLY_NAV_PROJECTS_ITEMS", {})
 
 # Basic auth settings
 if env.bool("BASIC_AUTH_ENABLED", False):
@@ -677,7 +666,6 @@ WAGTAILADMIN_BASE_URL = env.str("WAGTAILADMIN_BASE_URL", None) or (
 SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", True)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", None)
-SECURE_BROWSER_XSS_FILTER = env.bool("SECURE_BROWSER_XSS_FILTER", True)
 SECURE_CONTENT_TYPE_NOSNIFF = env.bool("SECURE_CONTENT_TYPE_NOSNIFF", True)
 SECURE_REFERRER_POLICY = env.str(
     "SECURE_REFERRER_POLICY", "strict-origin-when-cross-origin"

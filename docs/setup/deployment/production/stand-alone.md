@@ -204,7 +204,7 @@ SUBMISSIONS_ARCHIVED_VIEW_ACCESS_STAFF:        true
 SUBMISSIONS_DRAFT_ACCESS_STAFF:                true
 SUBMISSIONS_DRAFT_ACCESS_STAFF_ADMIN:          true
 TRANSITION_AFTER_ASSIGNED:                     true
-TRANSITION_AFTER_REVIEWS:                      true
+TRANSITION_AFTER_REVIEWS:                      2
 ```
 
 Then there are settings for S3 buckets, Slack, Mailgun, Authentication, multi languages etc. See files in  `hypha/settings`.
