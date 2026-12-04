@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
             name="allow_copying_to_clipboard",
             field=models.BooleanField(
                 default=True,
-                help_text='Should the lab\'s application form be copiable to clipboard via the "Cpy to clipboard" button.',
+                help_text='Should the lab\'s application form be copiable to clipboard via the "Copy to clipboard" button.',
                 verbose_name="Make questions copyable to clipboard",
             ),
         ),
@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
             name="allow_copying_to_clipboard",
             field=models.BooleanField(
                 default=True,
-                help_text='Should the lab\'s application form be copiable to clipboard via the "Cpy to clipboard" button.',
+                help_text='Should the lab\'s application form be copiable to clipboard via the "Copy to clipboard" button.',
                 verbose_name="Make questions copyable to clipboard",
             ),
         ),
