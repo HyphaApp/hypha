@@ -285,7 +285,11 @@ def login_ratelimit_key(group, request):
     whatever it is given, so every such request would land in a single bucket
     and any one client could exhaust login for everybody.
     """
-    username = email_comparison_key(request.POST.get("auth-username", ""))
+    # Cap the raw value before normalising: NFKC can expand a character
+    # 18-fold, and this runs on every login POST before any validation. No
+    # valid address is longer than 254 characters.
+    username = request.POST.get("auth-username", "").strip()[:254]
+    username = email_comparison_key(username)
     return username or f"ip:{_get_ip(request)}"
 
 
