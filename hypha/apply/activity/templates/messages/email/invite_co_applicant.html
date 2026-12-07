@@ -13,5 +13,7 @@
 {% blocktrans %}Click on link if you want to accept it.{% endblocktrans %}
 
 {% trans "Link" %}: {{ request.scheme }}://{{ request.get_host }}{{ accept_link }}
+
+{% blocktrans %}This invitation will remain active for {{ timeout }}. After that, ask the person who invited you to send a new one.{% endblocktrans %}
 {% endif %}
 {% endblock %}{# fmt:on #}
