@@ -11,13 +11,12 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.crypto import get_random_string
-from django.utils.encoding import force_bytes
-from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_encode
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.timesince import timesince
 from django.utils.translation import gettext as _
 from django_ratelimit.core import _get_ip
 
-from .tokens import ActivationTokenGenerator
+from .tokens import ActivationTokenGenerator, EmailChangeTokenGenerator
 
 
 def humanize_timeout(seconds):
@@ -121,15 +120,12 @@ def send_activation_email(
     redirect_url="",
 ):
     """
-    Send the activation email. The activation key is the username,
-    signed using TimestampSigner.
+    Send the activation email, with a link made by ActivationTokenGenerator.
     """
     token_generator = ActivationTokenGenerator()
-    token = token_generator.make_token(user)
-
-    uid = urlsafe_base64_encode(force_bytes(user.pk))
-
-    activation_path = reverse("users:activate", kwargs={"uidb64": uid, "token": token})
+    activation_path = reverse(
+        "users:activate", kwargs=token_generator.make_url_kwargs(user)
+    )
     if redirect_url:
         activation_path = f"{activation_path}?next={redirect_url}"
 
@@ -145,22 +141,24 @@ def send_activation_email(
     user.email_user(subject, message, settings.DEFAULT_FROM_EMAIL)
 
 
-def send_confirmation_email(user, token, updated_email, site=None):
+def send_confirmation_email(user, updated_email, site=None):
     """
-    Send the confirmation email to the new address. The confirmation token is
-    a signed payload of the requesting user's pk, their current email and the
-    new email, so it only works for that user while they still hold the
-    current email.
+    Send the confirmation email to the new address, with a link made by
+    EmailChangeTokenGenerator. The link only works for this user while they
+    still hold their current email.
     """
-
-    activation_path = reverse("users:confirm_email", kwargs={"token": token})
+    token_generator = EmailChangeTokenGenerator()
+    activation_path = reverse(
+        "users:confirm_email",
+        kwargs={"token": token_generator.make_token(user, updated_email)},
+    )
 
     context = get_email_context(
         user=user,
         site=site,
         unverified_email=updated_email,
         activation_path=activation_path,
-        timeout=humanize_timeout(settings.PASSWORD_RESET_TIMEOUT),
+        timeout=humanize_timeout(token_generator.TIMEOUT),
     )
 
     subject = single_line(

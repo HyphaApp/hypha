@@ -105,7 +105,6 @@ class TestSendConfirmationEmail(TestCase):
         user = UserFactory(email="old@example.com")
         send_confirmation_email(
             user,
-            token="fake-token",
             updated_email="new@example.com",
         )
         self.assertEqual(len(mail.outbox), 1)
@@ -115,7 +114,6 @@ class TestSendConfirmationEmail(TestCase):
         user = UserFactory(email="old@example.com")
         send_confirmation_email(
             user,
-            token="fake-token",
             updated_email="new@example.com",
         )
         self.assertIn("new@example.com", mail.outbox[0].subject)

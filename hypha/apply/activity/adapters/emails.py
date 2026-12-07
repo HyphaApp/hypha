@@ -29,7 +29,8 @@ from hypha.apply.users.roles import (
     FINANCE_GROUP_NAME,
     STAFF_GROUP_NAME,
 )
-from hypha.apply.users.utils import get_user_by_email
+from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
+from hypha.apply.users.utils import get_user_by_email, humanize_timeout
 from hypha.core.mail import (
     language,
     remove_extra_empty_lines,
@@ -215,6 +216,7 @@ class EmailAdapter(AdapterBase):
             source=source,
             can_accept=can_accept,
             accept_link=accept_link,
+            timeout=humanize_timeout(CoApplicantInviteTokenGenerator().TIMEOUT),
             related=related,
             invited_user=invited_user,
             **kwargs,

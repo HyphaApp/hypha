@@ -60,6 +60,18 @@ Number of seconds that account activation links are valid (default 900, 15 minut
 
 ----
 
+Number of seconds that co-applicant invite links are valid (default 259200, 3 days).
+
+    COAPPLICANT_INVITE_TIMEOUT = env.int("COAPPLICANT_INVITE_TIMEOUT", 60 * 60 * 24 * 3)
+
+----
+
+Number of seconds that email change confirmation links are valid (default 900, 15 minutes).
+
+    EMAIL_CHANGE_TIMEOUT = env.int("EMAIL_CHANGE_TIMEOUT", 900)
+
+----
+
 The age of session cookies, in seconds.
 
 This determines the length of time for which the user will remain logged in. The default value is 12 hours.
