@@ -1,3 +1,4 @@
+from django.test import override_settings
 from django.urls import reverse
 
 from hypha.apply.activity.models import Activity
@@ -430,6 +431,75 @@ class ReviewDetailVisibilityTestCase(BaseViewTestCase):
         )
         self.client.force_login(self.user_factory())
         response = self.get_page(review)
+        self.assertEqual(response.status_code, 200)
+
+
+@override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+class HideReviewsUntilOwnReviewTestCase(BaseViewTestCase):
+    user_factory = ReviewerFactory
+    url_name = "funds:submissions:reviews:{}"
+    base_view_name = "review"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2
+        )
+        self.other_review = ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(),
+            visibility_reviewer=True,
+        )
+
+    def get_kwargs(self, instance):
+        return {"pk": instance.id, "submission_pk": instance.submission.id}
+
+    def test_cant_see_others_review_without_own_review(self):
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 403)
+
+    def test_cant_see_others_review_with_draft_review(self):
+        ReviewFactory(
+            submission=self.submission, author__reviewer=self.user, draft=True
+        )
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 403)
+
+    def test_can_see_others_review_with_own_review(self):
+        ReviewFactory(submission=self.submission, author__reviewer=self.user)
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 200)
+
+    def test_own_review_always_visible(self):
+        own_review = ReviewFactory(
+            submission=self.submission, author__reviewer=self.user
+        )
+        response = self.get_page(own_review)
+        self.assertEqual(response.status_code, 200)
+
+    def test_own_review_still_respects_visibility(self):
+        ReviewFactory(submission=self.submission, author__reviewer=self.user)
+        private_review = ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(),
+            visibility_private=True,
+        )
+        response = self.get_page(private_review)
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_can_see_reviews_without_own_review(self):
+        self.client.force_login(StaffFactory())
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 200)
+
+    def test_cant_add_opinion_without_own_review(self):
+        response = self.post_page(self.other_review, {"agree": AGREE})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ReviewOpinion.objects.exists())
+
+    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=False)
+    def test_can_see_others_review_when_setting_off(self):
+        response = self.get_page(self.other_review)
         self.assertEqual(response.status_code, 200)
 
 

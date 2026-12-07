@@ -919,6 +919,16 @@ class ApplicationSubmission(
     def reviewed_by(self, user):
         return self.assigned.reviewed().filter(reviewer=user).exists()
 
+    def reviews_hidden_from(self, user):
+        """Should other people's reviews, opinions and scores be hidden from user.
+
+        With REVIEW_HIDE_UNTIL_OWN_REVIEW non-staff users only see them once
+        they have submitted (not drafted) their own review of the submission.
+        """
+        if not settings.REVIEW_HIDE_UNTIL_OWN_REVIEW or user.is_apply_staff:
+            return False
+        return not self.reviews.by_user(user).exists()
+
     def flagged_by(self, user):
         return self.flags.filter(user=user, type=Flag.USER).exists()
 
