@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core import mail
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.shortcuts import resolve_url
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -1072,3 +1073,26 @@ class TestAssignedReviewersDeletion(TestCase):
         ).delete()
 
         self.assertFalse(AssignedReviewers.objects.exists())
+
+
+class TestEnsureUserHasAccountSkipNotification(TestCase):
+    def make_submission(self, email):
+        return ApplicationSubmission(
+            form_data={
+                "email": email,
+                "full_name": "Bob",
+                "skip_account_creation_notification": True,
+            }
+        )
+
+    def test_attaches_existing_active_account(self):
+        user = UserFactory(email="bob@example.com")
+        submission = self.make_submission("Bob@example.com")
+        submission.ensure_user_has_account()
+        self.assertEqual(submission.user, user)
+
+    def test_rejects_inactive_account(self):
+        UserFactory(email="bob@example.com", is_active=False)
+        submission = self.make_submission("Bob@example.com")
+        with self.assertRaisesMessage(IntegrityError, "Found an inactive account"):
+            submission.ensure_user_has_account()

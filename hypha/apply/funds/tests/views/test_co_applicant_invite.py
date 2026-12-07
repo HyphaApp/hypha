@@ -129,4 +129,6 @@ class TestAcceptInvite:
         accept(client, path)
 
         assert logged_in_user_id(client) is None
-        assert other.pk
+        invite.refresh_from_db()
+        assert invite.status == CoApplicantInviteStatus.PENDING
+        assert not invite.submission.co_applicants.filter(user=other).exists()

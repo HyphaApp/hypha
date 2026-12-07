@@ -652,6 +652,9 @@ class ApplicationSubmission(
             if "skip_account_creation_notification" in self.form_data:
                 self.form_data.pop("skip_account_creation_notification", None)
                 self.user = get_user_by_email(email)
+                if self.user and not self.user.is_active:
+                    # Like in get_or_create_and_notify().
+                    raise IntegrityError("Found an inactive account")
                 if self.user is None:
                     # Already handled in PageStreamBaseForm, like in
                     # get_or_create_and_notify().
