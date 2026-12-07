@@ -15,7 +15,7 @@ from django.contrib.postgres.search import (
     SearchVectorField,
 )
 from django.core.exceptions import PermissionDenied
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import (
     Avg,
     Count,
@@ -651,9 +651,18 @@ class ApplicationSubmission(
             User = get_user_model()
             if "skip_account_creation_notification" in self.form_data:
                 self.form_data.pop("skip_account_creation_notification", None)
-                self.user = get_user_by_email(email) or User.objects.create(
-                    email=email, full_name=full_name
-                )
+                self.user = get_user_by_email(email)
+                if self.user is None:
+                    try:
+                        with transaction.atomic():
+                            self.user = User.objects.create(
+                                email=email, full_name=full_name
+                            )
+                    except IntegrityError:
+                        # A concurrent request created it after the lookup above.
+                        self.user = get_user_by_email(email)
+                        if self.user is None:
+                            raise
             else:
                 self.user, _ = User.objects.get_or_create_and_notify(
                     email=email,

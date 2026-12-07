@@ -2,6 +2,7 @@ from typing import Optional
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.crypto import get_random_string
@@ -211,9 +212,16 @@ class PasswordlessAuthService:
         # Self registration is enabled
         token = get_random_string(32, "abcdefghijklmnopqrstuvwxyz0123456789")
         signup_obj = filter_by_email(PendingSignup.objects.all(), email).first()
-        if signup_obj:
+        if signup_obj is None:
+            try:
+                with transaction.atomic():
+                    signup_obj = PendingSignup.objects.create(email=email, token=token)
+            except IntegrityError:
+                # A concurrent request created it after the lookup above.
+                signup_obj = filter_by_email(PendingSignup.objects.all(), email).first()
+                if signup_obj is None:
+                    raise
+        if signup_obj.token != token:
             signup_obj.token = token
             signup_obj.save(update_fields=["token", "modified"])
-        else:
-            signup_obj = PendingSignup.objects.create(email=email, token=token)
         self.send_new_account_login_email(signup_obj)
