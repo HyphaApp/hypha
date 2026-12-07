@@ -212,6 +212,12 @@ String, default `{title} (#{application_id})`.
 
 How submission titles are shown, e.g. in lists, e-mails and project titles. Available placeholders are `{title}`, `{application_id}`, `{fund_name}` and `{round}`. In `local.py` the setting is named `SUBMISSION_TITLE_TEXT_TEMPLATE`.
 
+### `SUBMISSION_AUTO_TITLE_TEMPLATE`
+
+String, default `{full_name}`.
+
+Template for the application title when the "Hide and set auto value" option is checked on an application form's title field. The field is then hidden from applicants and the title is set from this template every time the application is saved. Available placeholders are `{full_name}`, `{fund_name}` and `{round}`.
+
 ### `SUBMISSIONS_COAPPLICANT_INVITES_LIMIT`
 
 Integer, default `10`.

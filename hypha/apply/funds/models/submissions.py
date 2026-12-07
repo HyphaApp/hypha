@@ -583,6 +583,23 @@ class ApplicationSubmission(
         return self.status
 
     @property
+    def title_is_auto(self):
+        """True if the form's title field is set to "Hide and set auto value"."""
+        for field in self.form_fields:
+            if field.block.name == "title":
+                return field.block.is_hidden(field.value)
+        return False
+
+    def get_auto_title(self):
+        """Return a title built from the SUBMISSION_AUTO_TITLE_TEMPLATE setting."""
+        ctx = {
+            "full_name": self.form_data.get("full_name", ""),
+            "fund_name": self.fund_name,
+            "round": self.round if self.round else self.page,
+        }
+        return strip_tags(settings.SUBMISSION_AUTO_TITLE_TEMPLATE.format(**ctx))
+
+    @property
     def title_text_display(self):
         """Return the title text for display across the site.
 
@@ -817,6 +834,9 @@ class ApplicationSubmission(
     def clean_submission(self):
         self.process_form_data()
         self.ensure_user_has_account()
+        # After ensure_user_has_account(), which can update full_name.
+        if self.title_is_auto:
+            self.form_data["title"] = self.get_auto_title()
         # pass current submission data to avoid file save on every submit(if file is not updated)
         if self.id:
             current_submission = ApplicationSubmission.objects.get(id=self.id)

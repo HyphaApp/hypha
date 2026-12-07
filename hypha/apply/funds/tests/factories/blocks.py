@@ -25,6 +25,7 @@ __all__ = [
 
 class TitleBlockFactory(FormFieldBlockFactory):
     default_value = factory.Faker("sentence")
+    auto_value = False
 
     class Meta:
         model = blocks.TitleBlock

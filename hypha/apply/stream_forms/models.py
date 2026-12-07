@@ -122,6 +122,8 @@ class BaseStreamForm:
             block = struct_child.block
             struct_value = struct_child.value
             if isinstance(block, FormFieldBlock):
+                if block.is_hidden(struct_value):
+                    continue
                 field_from_block = block.get_field(struct_value)
                 disabled_help_text = _(
                     "You are logged in so this information is fetched from your user account."

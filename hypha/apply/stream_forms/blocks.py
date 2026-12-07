@@ -67,6 +67,13 @@ class FormFieldBlock(StructBlock):
         field_kwargs = self.get_field_kwargs(struct_value)
         return self.get_field_class(struct_value)(**field_kwargs)
 
+    def is_hidden(self, struct_value):
+        """Return True to leave this field out of the rendered form.
+
+        The value is then expected to be set server side instead.
+        """
+        return False
+
     def get_display_value(self, value):
         """The value to display the question with.
 
