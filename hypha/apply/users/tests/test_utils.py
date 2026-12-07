@@ -197,6 +197,8 @@ class TestGetUserByEmail(TestCase):
 
         assert get_user_by_email(email="abc@gmail.com").id == user1.id
         assert get_user_by_email(email="Abc@gmail.com").id == user2.id
+        assert get_user_by_email(email=" abc@gmail.com ").id == user1.id
+        assert get_user_by_email(email=" Abc@gmail.com ").id == user2.id
 
 
 class TestUserAlreadyRegistered(TestCase):

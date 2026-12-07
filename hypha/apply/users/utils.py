@@ -80,6 +80,7 @@ def filter_by_email(queryset, email, field="email"):
 
 
 def get_user_by_email(email):
+    email = email.strip() if email else ""
     UserModel = get_user_model()
     qs = filter_by_email(UserModel.objects.all(), email)
 
