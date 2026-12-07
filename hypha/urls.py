@@ -43,7 +43,6 @@ urlpatterns = [
     path("account/login/", login_redirect_view),
     path("", include(tf_urls, "two_factor")),
     path("", include((user_urls, "users"))),
-    path("tinymce/", include("tinymce.urls")),
     path("health/", health, name="health"),
 ]
 
