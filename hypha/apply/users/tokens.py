@@ -184,14 +184,27 @@ class CoApplicantInviteTokenGenerator(LinkTokenGenerator):
         together with the timestamp, so the token is only valid for this
         specific invite.
 
-        The hash includes no state that changes when the invite is used, so
-        settings.COAPPLICANT_INVITE_TIMEOUT is what invalidates the token.
+        Also hash `invited_at` and `responded_on`. A re-invite sets a new
+        `invited_at`, so only the link in the latest email works, and a
+        response (accept or reject) sets `responded_on`, so a link can not be
+        used again after the invite is re-sent.
+
+        Failing those things, settings.COAPPLICANT_INVITE_TIMEOUT eventually
+        invalidates the token.
 
         Running this data through salted_hmac() prevents password cracking
         attempts using the token, provided the secret isn't compromised.
         """
+
+        # Truncate microseconds so that tokens are consistent even if the
+        # database doesn't support microseconds.
+        def _ts(value):
+            return "" if value is None else value.replace(microsecond=0, tzinfo=None)
+
         return (
-            f"{invite.pk}{invite.submission_id}{timestamp}{invite.invited_user_email}"
+            f"{invite.pk}{invite.submission_id}"
+            f"{_ts(invite.invited_at)}{_ts(invite.responded_on)}"
+            f"{timestamp}{invite.invited_user_email}"
         )
 
 

@@ -1,8 +1,13 @@
 import pytest
 from ddf import G
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
+from django.utils import timezone
 
-from hypha.apply.funds.models.co_applicants import CoApplicantInvite, CoApplicantRole
+from hypha.apply.funds.models.co_applicants import (
+    CoApplicantInvite,
+    CoApplicantInviteStatus,
+    CoApplicantRole,
+)
 from hypha.apply.funds.tests.factories import ApplicationSubmissionFactory
 from hypha.apply.users.models import PendingSignup
 from hypha.apply.users.tests.factories import UserFactory
@@ -177,6 +182,44 @@ def test_resolve_coapplicant_invite_link(time_machine, settings):
     assert token_generator.resolve(**kwargs) == invite
 
     time_machine.shift(delta=62)
+    assert token_generator.resolve(**kwargs) is None
+
+
+def _make_invite():
+    return CoApplicantInvite.objects.create(
+        submission=ApplicationSubmissionFactory(),
+        invited_user_email="invited@example.com",
+        role=CoApplicantRole.EDIT,
+        invited_at=timezone.now(),
+    )
+
+
+def test_coapplicant_invite_link_invalid_after_reinvite(time_machine):
+    time_machine.move_to("2021-01-01 00:00:00", tick=False)
+    token_generator = CoApplicantInviteTokenGenerator()
+    invite = _make_invite()
+    old_kwargs = token_generator.make_url_kwargs(invite)
+
+    # Same as co_applicant_re_invite_view.
+    time_machine.shift(delta=60)
+    invite.status = CoApplicantInviteStatus.PENDING
+    invite.invited_at = timezone.now()
+    invite.save(update_fields=["status", "invited_at"])
+    new_kwargs = token_generator.make_url_kwargs(invite)
+
+    assert token_generator.resolve(**old_kwargs) is None
+    assert token_generator.resolve(**new_kwargs) == invite
+
+
+def test_coapplicant_invite_link_invalid_after_response():
+    token_generator = CoApplicantInviteTokenGenerator()
+    invite = _make_invite()
+    kwargs = token_generator.make_url_kwargs(invite)
+
+    invite.respond(CoApplicantInviteStatus.REJECTED)
+    invite.status = CoApplicantInviteStatus.PENDING
+    invite.save(update_fields=["status"])
+
     assert token_generator.resolve(**kwargs) is None
 
 
