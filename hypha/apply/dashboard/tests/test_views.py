@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from hypha.apply.funds.tests.factories import (
@@ -304,6 +304,39 @@ class TestContractingDashboard(BaseViewTestCase):
         response = self.get_page()
         ctx = response.context["projects_in_contracting"]
         self.assertEqual(ctx["waiting_for_contract"]["count"], 0)
+
+
+class TestReviewerDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = ReviewerFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+
+    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+    def test_reviews_column_hidden(self):
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertNotContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "funds:submissions:partial-reviews-card", args=[self.submission.id]
+            ),
+        )
+
+    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=False)
+    def test_reviews_column_shown(self):
+        response = self.get_page()
+        self.assertContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
 
 
 class TestReviewerDashboardRedirect(BaseViewTestCase):

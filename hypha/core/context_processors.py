@@ -4,6 +4,20 @@ from hypha.apply.users.utils import passkeys_enabled
 from hypha.home.models import ApplyHomePage
 
 
+def submissions_table_excluded_fields(request):
+    """The submission table columns to hide from the user.
+
+    With REVIEW_HIDE_UNTIL_OWN_REVIEW reviewers never see the reviews column,
+    it would show them other people's reviews.
+    """
+    excluded_fields = settings.SUBMISSIONS_TABLE_EXCLUDED_FIELDS
+    if settings.REVIEW_HIDE_UNTIL_OWN_REVIEW and getattr(
+        request.user, "is_reviewer", False
+    ):
+        excluded_fields = [*excluded_fields, "reviews"]
+    return excluded_fields
+
+
 def global_vars(request):
     return {
         "APPLY_SITE": ApplyHomePage.objects.first().get_site(),
@@ -23,7 +37,7 @@ def global_vars(request):
         "SENTRY_DENY_URLS": settings.SENTRY_DENY_URLS,
         "SENTRY_DEBUG": settings.SENTRY_DEBUG,
         "SENTRY_PUBLIC_KEY": settings.SENTRY_PUBLIC_KEY,
-        "SUBMISSIONS_TABLE_EXCLUDED_FIELDS": settings.SUBMISSIONS_TABLE_EXCLUDED_FIELDS,
+        "SUBMISSIONS_TABLE_EXCLUDED_FIELDS": submissions_table_excluded_fields(request),
         "HIJACK_ENABLE": settings.HIJACK_ENABLE,
         "LANGUAGE_SWITCHER": settings.LANGUAGE_SWITCHER,
         "SUBMISSION_ANONYMIZATION_ENABLED": settings.SUBMISSION_ANONYMIZATION_ENABLED,

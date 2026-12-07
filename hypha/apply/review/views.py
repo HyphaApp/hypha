@@ -344,6 +344,9 @@ class ReviewDisplay(UserPassesTestMixin, DetailView):
         if user == author:
             return True
 
+        if submission.reviews_hidden_from(user):
+            return False
+
         if user.is_reviewer and review.reviewer_visibility:
             return True
 
@@ -398,6 +401,9 @@ class ReviewOpinionFormView(UserPassesTestMixin, CreateView):
             return False
 
         if user == author:
+            return False
+
+        if submission.reviews_hidden_from(user):
             return False
 
         if user.is_reviewer and review.reviewer_visibility:

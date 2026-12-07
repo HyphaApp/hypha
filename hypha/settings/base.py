@@ -224,6 +224,11 @@ REVIEW_VISIBILITY_DEFAULT = env.str("REVIEW_VISIBILITY_DEFAULT", "private")
 # them, wherever a review score is shown.
 REVIEW_SCORE_SHOW_TOTAL = env.bool("REVIEW_SCORE_SHOW_TOTAL", False)
 
+# Hide other people's reviews, opinions, scores and recommendations on a
+# submission from non-staff users until they have submitted their own review of
+# it. Overrides the visibility set on each review.
+REVIEW_HIDE_UNTIL_OWN_REVIEW = env.bool("REVIEW_HIDE_UNTIL_OWN_REVIEW", False)
+
 # Override labels of, or disable, review score choices. JSON object keyed by
 # score value; a string sets a new label, null/false/"" disables the choice.
 # Disabling the n/a choice (99) makes reviewers pick a score in required fields.

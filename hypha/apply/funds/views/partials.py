@@ -261,6 +261,11 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
         "submission_view", request.user, object=submission, raise_exception=True
     )
 
+    if submission.reviews_hidden_from(request.user):
+        # REVIEW_HIDE_UNTIL_OWN_REVIEW: show nothing about the reviews until
+        # the user has submitted their own.
+        return HttpResponse()
+
     assigned_reviewers = submission.assigned.review_order()
 
     if not request.user.is_org_faculty and request.user.is_reviewer:
@@ -290,6 +295,11 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
 @user_passes_test(is_apply_staff_or_reviewer_required)
 @require_http_methods(["GET"])
 def partial_reviews_decisions(request: HttpRequest) -> HttpResponse:
+    if settings.REVIEW_HIDE_UNTIL_OWN_REVIEW and request.user.is_reviewer:
+        # The reviews column is not shown to reviewers, see
+        # hypha.core.context_processors.submissions_table_excluded_fields.
+        return HttpResponse()
+
     submission_ids = request.GET.get("ids")
     if submission_ids:
         submission_ids = [x for x in submission_ids.split(",") if x]
