@@ -28,6 +28,9 @@ class ReviewFormAdmin(ListRelatedMixin, ModelAdmin):
         ("applicationbasereviewform", "application"),
         ("roundbasereviewform", "round"),
         ("labbasereviewform", "lab"),
+        ("applicationbaseexternalreviewform", "application"),
+        ("roundbaseexternalreviewform", "round"),
+        ("labbaseexternalreviewform", "lab"),
     ]
 
     def get_admin_urls_for_registration(self):
