@@ -112,10 +112,12 @@ class CustomUserAdminFormBase:
 
     def clean_email(self):
         email = self.cleaned_data["email"]
-        others = User.objects.all()
-        if self.instance.pk:
-            others = others.exclude(pk=self.instance.pk)
-        if filter_by_email(others, email).exists():
+        # Only check an address that is new to this account, so an account
+        # that already shares its address with another one (in another case)
+        # can still be edited.
+        if emails_match(email, self.instance.email):
+            return email
+        if filter_by_email(User.objects.all(), email).exists():
             raise forms.ValidationError(
                 self.error_messages["duplicate_username"],
                 code="duplicate_username",
