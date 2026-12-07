@@ -23,7 +23,7 @@ from hypha.apply.users.models import User
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
 from hypha.apply.users.services import PasswordlessAuthService
 from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
-from hypha.apply.users.utils import humanize_timeout
+from hypha.apply.users.utils import humanize_timeout, is_user_already_registered
 
 from ..forms import EditCoApplicantForm, InviteCoApplicantForm
 from ..models import ApplicationSubmission, CoApplicant, CoApplicantInvite
@@ -122,6 +122,15 @@ class CoApplicantInviteAcceptView(View):
 
         if self.invited_user and not self.invited_user.is_active:
             return self.render_invalid(account_inactive=True)
+
+        # Without a matching account, accepting creates one for the invited
+        # address. Not when several accounts have it in another case, that
+        # would be yet another duplicate.
+        if (
+            not self.invited_user
+            and is_user_already_registered(self.invite.invited_user_email)[0]
+        ):
+            return self.render_invalid()
 
         return super().dispatch(request, *args, **kwargs)
 

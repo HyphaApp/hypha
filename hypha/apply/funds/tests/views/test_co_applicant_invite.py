@@ -50,12 +50,6 @@ class TestInviteRecipient:
 
         assert self.recipients(invite) == ["new@example.com"]
 
-    def test_lookalike_is_sent_to_invited_address(self, db):
-        ApplicantFactory(email="bob@gmail.com")
-        invite = make_invite("bob@gmaıl.com")
-
-        assert self.recipients(invite) == ["bob@gmaıl.com"]
-
 
 @override_settings(SEND_MESSAGES=True)
 def test_invite_email_link_logs_in_matching_account(db, client):

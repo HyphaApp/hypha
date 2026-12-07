@@ -75,13 +75,13 @@ from .tokens import (
 )
 from .utils import (
     emails_match,
-    filter_by_email,
     generate_numeric_token,
     get_email_context,
     get_other_sessions,
     get_redirect_url,
     get_zoneinfo,
     humanize_timeout,
+    is_user_already_registered,
     login_ratelimit_key,
     send_activation_email,
     send_confirmation_email,
@@ -301,9 +301,11 @@ def _send_email_change_mails(request, updated_email):
         from_email=settings.DEFAULT_FROM_EMAIL,
     )
 
-    other_user = filter_by_email(
-        User.objects.exclude(pk=request.user.pk), updated_email
-    ).first()
+    other_user = (
+        User.objects.filter(email__iexact=updated_email)
+        .exclude(pk=request.user.pk)
+        .first()
+    )
     if other_user:
         # Tell the owner of the address rather than the requesting user, so the
         # response looks the same whether or not the address is registered.
@@ -415,9 +417,11 @@ class EmailChangeConfirmationView(TemplateView):
         # Another account may have claimed the address since the link was
         # sent. Treat that like any other invalid link, so the response does
         # not reveal that the address is registered.
-        if filter_by_email(
-            User.objects.exclude(pk=request.user.pk), updated_email
-        ).exists():
+        if (
+            User.objects.filter(email__iexact=updated_email)
+            .exclude(pk=request.user.pk)
+            .exists()
+        ):
             return None
 
         return updated_email
@@ -854,10 +858,21 @@ class PasswordlessSignupView(TemplateView):
 
     redirect_field_name = "next"
 
+    def get_pending_signup(self):
+        """Return the pending signup the link is for, or None if it is invalid.
+
+        The address may have been registered, in any case, since the link was
+        sent. Then a new account can't get it.
+        """
+        pending_signup = PasswordlessSignupTokenGenerator().resolve(
+            self.kwargs.get("uidb64"), self.kwargs.get("token")
+        )
+        if pending_signup and is_user_already_registered(pending_signup.email)[0]:
+            return None
+        return pending_signup
+
     def get(self, request, *args, **kwargs):
-        if PasswordlessSignupTokenGenerator().resolve(
-            kwargs.get("uidb64"), kwargs.get("token")
-        ):
+        if self.get_pending_signup():
             return render(
                 request,
                 "users/activation/confirm.html",
@@ -871,9 +886,7 @@ class PasswordlessSignupView(TemplateView):
         return render(request, "users/activation/invalid.html")
 
     def post(self, request, *args, **kwargs):
-        pending_signup = PasswordlessSignupTokenGenerator().resolve(
-            kwargs.get("uidb64"), kwargs.get("token")
-        )
+        pending_signup = self.get_pending_signup()
 
         if pending_signup:
             user = User.objects.create(email=pending_signup.email, is_active=True)

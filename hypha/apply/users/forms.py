@@ -8,7 +8,7 @@ from rolepermissions import roles
 from wagtail.users.forms import UserCreationForm, UserEditForm
 
 from .models import AuthSettings
-from .utils import emails_match, filter_by_email, strip_html_and_nerf_urls
+from .utils import emails_match, strip_html_and_nerf_urls, validate_ascii_email
 
 User = get_user_model()
 
@@ -57,6 +57,7 @@ class PasswordlessAuthForm(forms.Form):
         label=_("Email address"),
         required=True,
         max_length=254,
+        validators=[validate_ascii_email],
         widget=forms.EmailInput(
             attrs={"autofocus": True, "autocomplete": "username webauthn"}
         ),
@@ -117,7 +118,8 @@ class CustomUserAdminFormBase:
         # can still be edited.
         if emails_match(email, self.instance.email):
             return email
-        if filter_by_email(User.objects.all(), email).exists():
+        validate_ascii_email(email)
+        if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError(
                 self.error_messages["duplicate_username"],
                 code="duplicate_username",
@@ -244,6 +246,7 @@ class ProfileForm(forms.ModelForm):
         current_email = self.initial.get("email")
         if emails_match(email, current_email):
             return current_email
+        validate_ascii_email(email)
         return email
 
     def validate_unique(self):

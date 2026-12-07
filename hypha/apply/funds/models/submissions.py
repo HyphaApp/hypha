@@ -56,7 +56,7 @@ from hypha.apply.stream_forms.models import BaseStreamForm
 from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
-from hypha.apply.users.utils import get_user_by_email
+from hypha.apply.users.utils import get_user_by_email, is_user_already_registered
 
 from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
 from ..workflows import (
@@ -653,6 +653,11 @@ class ApplicationSubmission(
                 self.form_data.pop("skip_account_creation_notification", None)
                 self.user = get_user_by_email(email)
                 if self.user is None:
+                    # Already handled in PageStreamBaseForm, like in
+                    # get_or_create_and_notify().
+                    is_registered, reason = is_user_already_registered(email)
+                    if is_registered:
+                        raise IntegrityError(reason)
                     try:
                         with transaction.atomic():
                             self.user = User.objects.create(

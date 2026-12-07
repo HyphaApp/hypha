@@ -147,6 +147,6 @@ class TestCustomUserAdminFormEmail(TestCase):
             self.clean_email("Mine@example.com", instance=user), "Mine@example.com"
         )
 
-    def test_allows_lookalike(self):
-        UserFactory(email="bob@gmail.com")
-        self.assertEqual(self.clean_email("bob@gmaıl.com"), "bob@gmaıl.com")
+    def test_rejects_non_ascii(self):
+        with self.assertRaises(ValidationError):
+            self.clean_email("bob@gmaıl.com")

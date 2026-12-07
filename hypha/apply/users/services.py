@@ -14,10 +14,10 @@ from hypha.core.mail import MarkdownMail
 from .models import PendingSignup
 from .tokens import PasswordlessLoginTokenGenerator, PasswordlessSignupTokenGenerator
 from .utils import (
-    filter_by_email,
     get_redirect_url,
     get_user_by_email,
     humanize_timeout,
+    is_user_already_registered,
     local_event_time,
 )
 
@@ -209,16 +209,21 @@ class PasswordlessAuthService:
         if not settings.ENABLE_PUBLIC_SIGNUP:
             return
 
+        # No account has exactly this address, but several have it in another
+        # case. A new account would be yet another duplicate, do nothing.
+        if is_user_already_registered(email)[0]:
+            return
+
         # Self registration is enabled
         token = get_random_string(32, "abcdefghijklmnopqrstuvwxyz0123456789")
-        signup_obj = filter_by_email(PendingSignup.objects.all(), email).first()
+        signup_obj = PendingSignup.objects.filter(email__iexact=email).first()
         if signup_obj is None:
             try:
                 with transaction.atomic():
                     signup_obj = PendingSignup.objects.create(email=email, token=token)
             except IntegrityError:
                 # A concurrent request created it after the lookup above.
-                signup_obj = filter_by_email(PendingSignup.objects.all(), email).first()
+                signup_obj = PendingSignup.objects.filter(email__iexact=email).first()
                 if signup_obj is None:
                     raise
         if signup_obj.token != token:
