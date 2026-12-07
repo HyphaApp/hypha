@@ -170,7 +170,7 @@ class ApplicationBase(EmailForm, WorkflowStreamForm, AsJsonMixin):  # type: igno
         _("Make questions copyable to clipboard"),
         default=True,
         help_text=_(
-            'Should the lab\'s application form be copyable to clipboard via the "Copy to clipboard" button.'
+            'Should the fund\'s application form be copyable to clipboard via the "Copy to clipboard" button.'
         ),
     )
 
@@ -389,6 +389,10 @@ class RoundBase(WorkflowStreamForm, SubmittableStreamForm):  # type: ignore
     @cached_property
     def fund(self):
         return self.get_parent()
+
+    @cached_property
+    def allow_copying_to_clipboard(self):
+        return self.fund.specific.allow_copying_to_clipboard
 
     @property
     def is_sealed(self):
