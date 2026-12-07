@@ -20,6 +20,7 @@ class TestRelativeTimeColumn(SimpleTestCase):
     def test_renders_relative_time_element(self):
         dt = datetime(2024, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
         result = str(self.col.render(dt))
+        self.assertIn("2024-06-15", result)
         self.assertIn("<relative-time", result)
         self.assertIn("</relative-time>", result)
 

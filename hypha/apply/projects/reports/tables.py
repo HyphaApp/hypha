@@ -1,5 +1,6 @@
 import django_tables2 as tables
 from django.conf import settings
+from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
@@ -76,7 +77,7 @@ class ReportListTable(tables.Table):
         },
     )
     report_period = tables.Column(accessor="pk")
-    submitted = RelativeTimeColumn()
+    submitted = RelativeTimeColumn(date_format=settings.SHORT_DATE_FORMAT)
     lead = tables.Column(accessor="project__lead")
 
     class Meta:
@@ -98,12 +99,13 @@ class ReportListTable(tables.Table):
         }
 
     def render_report_period(self, record):
+        print([record.start])
         return format_html(
-            "<relative-time datetime='{}' prefix=''>{}</relative-time> – <relative-time datetime='{}' prefix=''>{}</relative-time>",
+            "<relative-time datetime='{}' prefix=''>{}</relative-time> to <relative-time datetime='{}' prefix=''>{}</relative-time>",
             record.start.isoformat(),
-            record.start.strftime(settings.SHORT_DATETIME_FORMAT),
+            date_format(record.start, settings.SHORT_DATE_FORMAT),
             record.end_date.isoformat(),
-            record.end_date.strftime(settings.SHORT_DATETIME_FORMAT),
+            date_format(record.end_date, settings.SHORT_DATE_FORMAT),
         )
 
     def render_project(self, record):
