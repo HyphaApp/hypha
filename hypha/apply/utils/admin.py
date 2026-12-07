@@ -3,6 +3,7 @@ from typing import Dict, Literal
 
 from django.urls import reverse
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
 
 
 class ListRelatedMixin:
@@ -71,7 +72,12 @@ class ListRelatedMixin:
         self,
         obj,
         form: Literal[
-            "applicationbasereviewform", "roundbasereviewform", "labbasereviewform"
+            "applicationbasereviewform",
+            "roundbasereviewform",
+            "labbasereviewform",
+            "applicationbaseexternalreviewform",
+            "roundbaseexternalreviewform",
+            "labbaseexternalreviewform",
         ],
         field: Literal["lab", "application", "round"],
     ) -> str:
@@ -89,10 +95,11 @@ class ListRelatedMixin:
         related_values = getattr(obj, f"{form}_set").values(
             f"{field}__title", f"{field}__id"
         )
+        suffix = f" ({_('external')})" if "external" in form else ""
         # return a string of the joined "used by" objects
         return ", ".join(
             [
-                html_str
+                f"{html_str}{suffix}"
                 for value in related_values
                 if (html_str := self._get_used_by_html(value, field))
             ]
