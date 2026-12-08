@@ -99,9 +99,8 @@ class ReportListTable(tables.Table):
         }
 
     def render_report_period(self, record):
-        print([record.start])
         return format_html(
-            "<relative-time datetime='{}' prefix=''>{}</relative-time> to <relative-time datetime='{}' prefix=''>{}</relative-time>",
+            "<relative-time datetime='{}' prefix=''>{}</relative-time> – <relative-time datetime='{}' prefix=''>{}</relative-time>",
             record.start.isoformat(),
             date_format(record.start, settings.SHORT_DATE_FORMAT),
             record.end_date.isoformat(),
