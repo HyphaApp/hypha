@@ -37,8 +37,10 @@ class BaseInvoiceTable(tables.Table):
     status = tables.Column(
         attrs={"td": {"data-actions": render_invoice_actions, "class": "js-actions"}},
     )
-    requested_at = tables.DateColumn(verbose_name=_("Submitted"))
-    invoice_date = tables.DateColumn(verbose_name=_("Invoice date"))
+    requested_at = RelativeTimeColumn(
+        date_format=settings.SHORT_DATE_FORMAT, verbose_name=_("Submitted")
+    )
+    invoice_date = tables.DateColumn(format=settings.SHORT_DATE_FORMAT)
     project = tables.Column(
         verbose_name=_("Project Title"), attrs={"td": {"class": "max-w-md"}}
     )
@@ -65,13 +67,6 @@ class BaseInvoiceTable(tables.Table):
             for tag in tags
         )
         return mark_safe(f"<div class='flex flex-wrap gap-1'>{badges}</div>")
-
-    def render_requested_at(self, record):
-        return format_html(
-            "<relative-time datetime='{}' prefix=''>{}</relative-time>",
-            record.requested_at.isoformat(),
-            record.requested_at.strftime(settings.SHORT_DATETIME_FORMAT),
-        )
 
     def render_status(self, record):
         status = record.status
