@@ -1,6 +1,10 @@
 import json
+import os
+import tempfile
 
 from dateutil.relativedelta import relativedelta
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
@@ -15,11 +19,15 @@ from hypha.apply.projects.models.project import (
     ProjectReportForm,
 )
 from hypha.apply.projects.reports.tests.utils import FORM_FIELDS
-from hypha.apply.projects.tests.factories import ProjectFactory
+from hypha.apply.projects.tests.factories import (
+    ProjectFactory,
+    ProjectReportFormFactory,
+)
 from hypha.apply.users.tests.factories import (
     ApplicantFactory,
     StaffFactory,
 )
+from hypha.apply.utils.storage import PrivateStorage
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 
 from ..models import Report
@@ -107,6 +115,104 @@ class TestStaffSubmitReport(BaseViewTestCase):
         assert report.versions.first() == report.current
         assert report.current.author == self.user
         assert report.draft is None
+
+    file_field_id = "6b5d7d3a-4f3e-4b0e-9a57-2d1c3b0e8f11"
+    file_form_fields = [
+        *FORM_FIELDS,
+        {
+            "id": file_field_id,
+            "type": "file",
+            "value": {
+                "required": False,
+                "help_text": "",
+                "field_label": "Attachment",
+            },
+        },
+    ]
+
+    def use_file_report_form(self, report):
+        report_form = ProjectReportFormFactory(form_fields=self.file_form_fields)
+        ApplicationBaseProjectReportForm.objects.get_or_create(
+            application_id=report.project.submission.page.specific.id,
+            form_id=report_form.id,
+        )
+
+    def test_submit_report_with_file_stores_it_once(self):
+        """Tests the report and its version share one stored copy of an upload"""
+        file_field_id = self.file_field_id
+        report = ReportFactory(project__status=INVOICING_AND_REPORTING)
+        self.use_file_report_form(report)
+        with (
+            tempfile.TemporaryDirectory() as media_root,
+            self.settings(MEDIA_ROOT=media_root),
+        ):
+            self.post_page(
+                report,
+                {
+                    "012a4f29-0882-4b1c-b567-aede1b601d4a": "11",
+                    file_field_id: SimpleUploadedFile("report.pdf", b"report content"),
+                },
+            )
+            report.refresh_from_db()
+
+            report_file = report.form_data[file_field_id]
+            version_file = report.current.form_data[file_field_id]
+            assert report_file.name == version_file.name
+            storage = PrivateStorage()
+            _, stored = storage.listdir(os.path.dirname(report_file.name))
+            assert stored == [os.path.basename(report_file.name)]
+            assert storage.open(report_file.name).read() == b"report content"
+
+    def test_edit_draft_keeps_file_only_in_draft(self):
+        """Tests a kept file that only the draft has, stored before #4580, is not dropped"""
+        file_field_id = self.file_field_id
+        report = ReportFactory(
+            project__status=INVOICING_AND_REPORTING,
+            form_fields=self.file_form_fields,
+            form_data={},
+        )
+        self.use_file_report_form(report)
+        # Report version files were stored under the project id before #4580.
+        old_name = f"project/{report.project.pk}/{file_field_id}/draft.pdf"
+        ReportVersionFactory(
+            report=report,
+            relate=True,
+            form_data={
+                "012a4f29-0882-4b1c-b567-aede1b601d4a": "10",
+                file_field_id: {"name": old_name, "filename": "draft.pdf"},
+            },
+        )
+        with (
+            tempfile.TemporaryDirectory() as media_root,
+            self.settings(MEDIA_ROOT=media_root),
+        ):
+            storage = PrivateStorage()
+            storage.save(old_name, ContentFile(b"draft content"))
+            self.post_page(
+                report,
+                {
+                    "012a4f29-0882-4b1c-b567-aede1b601d4a": "11",
+                    f"{file_field_id}-uploads": json.dumps(
+                        [
+                            {
+                                "type": "placeholder",
+                                "id": old_name,
+                                "name": "draft.pdf",
+                                "size": 13,
+                            }
+                        ]
+                    ),
+                },
+            )
+            report.refresh_from_db()
+
+            report_file = report.current.form_data[file_field_id]
+            # Copied to the report's own path, where its link can find it.
+            assert report_file.name == (
+                f"submission/{report.project.submission_id}/{file_field_id}/draft.pdf"
+            )
+            assert report_file.filename == "draft.pdf"
+            assert storage.open(report_file.name).read() == b"draft content"
 
     def test_cant_submit_report_for_closing_and_complete_project(self):
         """Tests reports cannot be submitted for closed/completed projects"""
