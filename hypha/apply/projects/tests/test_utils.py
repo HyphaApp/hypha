@@ -3,6 +3,8 @@
 from django.conf import settings
 from django.test import TestCase
 
+from hypha.apply.stream_forms.files import StreamFieldFile
+
 from ..constants import (
     INT_DECLINED,
     INT_FINANCE_PENDING,
@@ -208,3 +210,11 @@ class TestGetPlaceholderFile(TestCase):
 
     def test_empty_list_returns_empty_list(self):
         self.assertEqual(get_placeholder_file([]), [])
+
+    def test_empty_entries_in_list_are_skipped(self):
+        # Older form_data can have e.g. null in lists, deserialised as [].
+        stream_file = StreamFieldFile(
+            None, None, None, name="submission/1/field/a.pdf", filename="a.pdf"
+        )
+        placeholders = get_placeholder_file([stream_file, []])
+        self.assertEqual([p.file_id for p in placeholders], [stream_file.name])

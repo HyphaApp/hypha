@@ -109,11 +109,12 @@ class AccessFormData:
         new uploads are always saved. Files kept in an edit form are posted back
         as placeholders, those are only accepted if they belong to the instance,
         i.e. are stored under its path or are in latest_existing_data.
+        Their display filename is taken from the stored data, not the client.
         S3 direct uploads are not used and always dropped.
         """
         for field in self.form_fields:
             if isinstance(field.block, UploadableMediaBlock):
-                known_names = self._file_names(
+                known_files = self._stored_filenames(
                     (latest_existing_data or {}).get(field.id)
                 )
                 value = data.get(field.id, [])
@@ -127,14 +128,17 @@ class AccessFormData:
                     stream_file = self.stream_file(self, field, file)
                     if not stream_file:
                         continue
-                    if (
-                        isinstance(file, PlaceholderUploadedFile)
-                        and not stream_file.is_own_file()
-                        and stream_file.name not in known_names
-                    ):
-                        # The placeholder path is posted by the client, never
-                        # trust it to point to a file of another instance.
-                        continue
+                    if isinstance(file, PlaceholderUploadedFile):
+                        # The placeholder is posted by the client, never trust
+                        # it to point to a file of another instance or to name it.
+                        if stream_file.name in known_files:
+                            stream_file.filename = (
+                                known_files[stream_file.name] or stream_file.basename
+                            )
+                        elif stream_file.is_own_file():
+                            stream_file.filename = stream_file.basename
+                        else:
+                            continue
                     try:
                         stream_file.save()
                     except FileNotFoundError:
@@ -147,22 +151,25 @@ class AccessFormData:
                     self.form_data[field.id] = files[0] if files else []
 
     @staticmethod
-    def _file_names(files):
+    def _stored_filenames(files):
+        """
+        Map the stored name of each file to its display filename.
+        """
         if not files:
-            return set()
+            return {}
         files = files if isinstance(files, list) else [files]
-        names = set()
+        filenames = {}
         for f in files:
             # Skip empty entries, older form_data can have e.g. null in lists.
             if isinstance(f, File):
-                name = f.name
+                name, filename = f.name, getattr(f, "filename", None)
             elif isinstance(f, dict):
-                name = f.get("name")
+                name, filename = f.get("name"), f.get("filename")
             else:
                 continue
             if name:
-                names.add(name)
-        return names
+                filenames[name] = filename
+        return filenames
 
     def extract_files(self):
         files = {}
