@@ -3,6 +3,7 @@ from functools import partial
 
 from django.core.files.storage import default_storage
 from django.db import transaction
+from django.db.models import QuerySet
 from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 
@@ -23,7 +24,7 @@ def revision_files_to_delete(revision):
     in_use = set()
     for other in others:
         for value in other.extract_files().values():
-            in_use |= AccessFormData._file_names(value)
+            in_use.update(AccessFormData._stored_filenames(value))
 
     files = []
     for value in revision.extract_files().values():
@@ -46,9 +47,18 @@ def delete_revision_files(revision):
         file.delete()
 
 
+def deleted_with_submission(origin):
+    """
+    True if the delete started from submissions, their whole folders go then.
+    """
+    if isinstance(origin, QuerySet):
+        return issubclass(origin.model, ApplicationSubmission)
+    return isinstance(origin, ApplicationSubmission)
+
+
 @receiver(signal=pre_delete, sender=ApplicationSubmission)
 @receiver(signal=pre_delete, sender=ApplicationRevision)
-def delete_attachments(sender, instance=None, **kwargs):
+def delete_attachments(sender, instance=None, origin=None, **kwargs):
     """
     Before the deletion of any sub class of AccessFormData, ensure the files associated with it are deleted too.
 
@@ -64,8 +74,11 @@ def delete_attachments(sender, instance=None, **kwargs):
     # This will be called anytime a deletion is ran, so ensure the object being deleted
     # can have attachments
     if issubclass(sender, ApplicationRevision):
+        if deleted_with_submission(origin):
+            return
         # Only after commit is it known if the submission was deleted as well.
-        transaction.on_commit(partial(delete_revision_files, instance))
+        # A storage error must not fail the request, the delete is committed.
+        transaction.on_commit(partial(delete_revision_files, instance), robust=True)
     elif issubclass(sender, ApplicationSubmission):
         submission_attachment_path = f"submission/{instance.id}"
 

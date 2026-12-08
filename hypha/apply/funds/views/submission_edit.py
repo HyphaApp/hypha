@@ -258,11 +258,13 @@ class BaseSubmissionEditView(UpdateView):
                 size=self._safe_file_size(initial_file),
                 file_id=initial_file.name,
             )
+        # Skip empty entries, older form_data can have e.g. null in lists.
         return [
             PlaceholderUploadedFile(
                 f.filename, size=self._safe_file_size(f), file_id=f.name
             )
             for f in initial_file
+            if f
         ]
 
     def _safe_file_size(self, stream_file):

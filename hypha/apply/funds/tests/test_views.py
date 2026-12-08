@@ -27,11 +27,13 @@ from hypha.apply.funds.tests.factories import (
     SealedSubmissionFactory,
 )
 from hypha.apply.funds.views.submission_detail import SubmissionDetailView
+from hypha.apply.funds.views.submission_edit import BaseSubmissionEditView
 from hypha.apply.funds.workflows import DRAFT_STATE, INITIAL_STATE
 from hypha.apply.projects.models import Project
 from hypha.apply.projects.models.project import CONTRACTING
 from hypha.apply.projects.tests.factories import ProjectFactory
 from hypha.apply.review.tests.factories import ReviewFactory
+from hypha.apply.stream_forms.files import StreamFieldFile
 from hypha.apply.users.tests.factories import (
     ApplicantFactory,
     CommunityReviewerFactory,
@@ -1802,6 +1804,16 @@ class TestSuperUserSubmissionView(BaseSubmissionViewTestCase):
         ).first()
         assert activity
         self.assertEqual(activity.visibility, TEAM)
+
+
+class TestSubmissionEditPlaceholderFile(TestCase):
+    def test_empty_entries_in_list_are_skipped(self):
+        # Older form_data can have e.g. null in lists, deserialised as [].
+        stream_file = StreamFieldFile(
+            None, None, None, name="submission/1/field/a.pdf", filename="a.pdf"
+        )
+        placeholders = BaseSubmissionEditView().get_placeholder_file([stream_file, []])
+        self.assertEqual([p.file_id for p in placeholders], [stream_file.name])
 
 
 class BaseSubmissionFileViewTestCase(BaseViewTestCase):

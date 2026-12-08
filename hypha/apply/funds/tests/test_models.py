@@ -25,7 +25,7 @@ from hypha.apply.funds.models import (
     AssignedReviewers,
     Reminder,
 )
-from hypha.apply.funds.signals import revision_files_to_delete
+from hypha.apply.funds.signals import deleted_with_submission, revision_files_to_delete
 from hypha.apply.funds.tests.factories.models import ScreeningStatusFactory
 from hypha.apply.funds.workflows.constants import DRAFT_STATE
 from hypha.apply.funds.workflows.registry import Request
@@ -755,6 +755,58 @@ class TestApplicationSubmission(TestCase):
         self.assertEqual(len(names), 2)
         self.assertIn(kept.name, names)
         self.assertNotIn(removed.name, names)
+
+    def test_kept_file_keeps_stored_filename(self):
+        submission = ApplicationSubmissionFactory(with_files=True)
+        submission = ApplicationSubmission.objects.get(id=submission.id)
+        field_id = next(
+            field_id
+            for field_id in submission.file_field_ids
+            if isinstance(submission.data(field_id), list)
+        )
+        kept = submission.data(field_id)[0]
+        # The display name of a kept file is posted by the client as well.
+        submission.form_data[field_id] = [
+            PlaceholderUploadedFile("../../evil.pdf", size=0, file_id=kept.name),
+        ]
+        submission.save()
+
+        submission = ApplicationSubmission.objects.get(id=submission.id)
+        [kept_file] = submission.data(field_id)
+        self.assertEqual(kept_file.name, kept.name)
+        self.assertEqual(kept_file.filename, kept.filename)
+
+    def test_only_files_directly_in_own_folder_are_own(self):
+        submission = ApplicationSubmissionFactory(with_files=True)
+        submission = ApplicationSubmission.objects.get(id=submission.id)
+        field_id = next(
+            field_id
+            for field_id in submission.file_field_ids
+            if isinstance(submission.data(field_id), list)
+        )
+        kept = submission.data(field_id)[0]
+        self.assertTrue(kept.is_own_file())
+        own_dir = f"submission/{submission.id}/{field_id}"
+        for name in [
+            # Older code copied files in with their whole old path appended.
+            f"{own_dir}/project/1/{field_id}/x.pdf",
+            f"{own_dir}/..",
+            f"{own_dir}/",
+        ]:
+            stream_file = submission.stream_file(submission, kept.field, {"name": name})
+            self.assertFalse(stream_file.is_own_file(), name)
+
+    def test_deleted_with_submission(self):
+        submission = ApplicationSubmissionFactory()
+        self.assertTrue(deleted_with_submission(submission))
+        self.assertTrue(
+            deleted_with_submission(
+                ApplicationSubmission.objects.filter(id=submission.id)
+            )
+        )
+        self.assertFalse(deleted_with_submission(submission.live_revision))
+        self.assertFalse(deleted_with_submission(submission.revisions.all()))
+        self.assertFalse(deleted_with_submission(None))
 
     def test_create_revision_on_create(self):
         submission = ApplicationSubmissionFactory()
