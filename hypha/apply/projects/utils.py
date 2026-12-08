@@ -183,7 +183,9 @@ def get_placeholder_file(initial_file):
         return PlaceholderUploadedFile(
             initial_file.filename, size=initial_file.size, file_id=initial_file.name
         )
+    # Skip empty entries, older form_data can have e.g. null in lists.
     return [
         PlaceholderUploadedFile(f.filename, size=f.size, file_id=f.name)
         for f in initial_file
+        if f
     ]
