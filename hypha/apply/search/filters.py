@@ -9,8 +9,11 @@ from hypha.apply.search.query_parser import tokenize_date_filter_value
 def apply_date_filter(qs, field, values) -> Tuple[QuerySet, str]:
     """Given a queryset, a field name, and a list of date strings, filter the queryset.
 
+    An invalid date string gives an empty queryset.
+
     Returns:
-        tuple: the filtered queryset and the parsed date range in the format of `[YYYY-MM-DD start date]/[YYYY-MM-DD end date]`
+        tuple: the filtered queryset and the parsed date range in the format of `[YYYY-MM-DD start date]/[YYYY-MM-DD end date]`.
+            The date range is empty if any of the dates is invalid or only a year or a month.
 
     """
     q_obj = Q()
@@ -19,23 +22,32 @@ def apply_date_filter(qs, field, values) -> Tuple[QuerySet, str]:
 
     for date_str in values:
         tokens = tokenize_date_filter_value(date_str)
-        date_range.append(f"{tokens[-3]}-{tokens[-2]:02}-{tokens[-1]:02}")
+        q = date_filter_tokens_to_q_obj(tokens=tokens, field=field)
+        if q is None:
+            return (qs.none(), "")
 
-        if q := date_filter_tokens_to_q_obj(tokens=tokens, field=field):
-            q_obj &= q
-        else:
-            return qs.none()
+        q_obj &= q
+
+        # The date picker can only show complete dates.
+        if len(tokens) == 4:
+            date_range.append(dt.date(*tokens[1:]).isoformat())
+
+    if len(date_range) != len(values):
+        date_range = []
 
     return (qs.filter(q_obj), "/".join(date_range))
 
 
-def date_filter_tokens_to_q_obj(tokens: list, field: str) -> Q:
+def date_filter_tokens_to_q_obj(tokens: list, field: str) -> Q | None:
     """Convert a date tokens parsed using `tokenize_date_filter_value` into a
     Q object that can be used to filter a queryset.
 
     Args:
     - tokens: A list of tokens parsed using `tokenize_date_filter_value`.
     - field: This should be the name of a DateTimeField.
+
+    Returns:
+        A Q object, or `None` if there are no valid tokens.
     """
     match tokens:
         case [operator, year, month, day]:
@@ -53,13 +65,21 @@ def date_filter_tokens_to_q_obj(tokens: list, field: str) -> Q:
                 return Q(**{f"{field}__date": dt.date(year, month, day)})
         case [operator, year, month]:
             if operator == ">=":
-                return Q(**{f"{field}__year__gte": year, f"{field}__month__gte": month})
+                return Q(**{f"{field}__year__gt": year}) | Q(
+                    **{f"{field}__year": year, f"{field}__month__gte": month}
+                )
             elif operator == "<=":
-                return Q(**{f"{field}__year__lte": year, f"{field}__month__lte": month})
+                return Q(**{f"{field}__year__lt": year}) | Q(
+                    **{f"{field}__year": year, f"{field}__month__lte": month}
+                )
             elif operator == ">":
-                return Q(**{f"{field}__year__gt": year, f"{field}__month__gt": month})
+                return Q(**{f"{field}__year__gt": year}) | Q(
+                    **{f"{field}__year": year, f"{field}__month__gt": month}
+                )
             elif operator == "<":
-                return Q(**{f"{field}__year__lt": year, f"{field}__month__lt": month})
+                return Q(**{f"{field}__year__lt": year}) | Q(
+                    **{f"{field}__year": year, f"{field}__month__lt": month}
+                )
             elif operator == "=":
                 return Q(**{f"{field}__year": year, f"{field}__month": month})
             else:

@@ -100,7 +100,10 @@ def tokenize_date_filter_value(date_str: str) -> list:
     match len(date_str):
         case 4:
             # Date string is only a year
-            return [operator, int(date_str)]
+            try:
+                return [operator, dt.datetime.strptime(date_str, "%Y").year]
+            except ValueError:
+                return []
         case 7:
             # Date string is in the format YYYY-MM
             try:
