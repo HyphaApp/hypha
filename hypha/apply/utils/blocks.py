@@ -202,7 +202,7 @@ class SingleIncludeMixin:
             self._meta_class.label if self._meta_class.label else self.name.title()
         )
         child_blocks = [("info", SingleIncludeStatic(label=info_name))]
-        super().__init__(child_blocks, *args, **kwargs)
+        super().__init__(child_blocks, *args, **kwargs)  # ty: ignore[too-many-positional-arguments]
 
 
 class SingleIncludeBlock(SingleIncludeMixin, OptionalFormFieldBlock):

@@ -34,9 +34,9 @@ from .mixins import ProjectByIdMixin
 
 
 class UploadDocumentView(ProjectByIdMixin, CreateView):
-    form_class = UploadDocumentForm
+    form_class: type[UploadDocumentForm] = UploadDocumentForm
     model = Project
-    template_name = "application_projects/modals/supporting_documents_upload.html"
+    template_name: str = "application_projects/modals/supporting_documents_upload.html"
 
     def dispatch(self, request, *args, **kwargs):
         self.project = self.get_object()

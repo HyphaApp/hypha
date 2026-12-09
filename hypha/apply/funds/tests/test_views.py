@@ -11,6 +11,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from hypha.apply.activity.messaging import MESSAGES
 from hypha.apply.activity.models import TEAM, Activity, Event
 from hypha.apply.activity.options import MESSAGES
 from hypha.apply.activity.tests.factories import ActivityFactory
@@ -1337,6 +1338,37 @@ class TestApplicantSubmissionView(BaseSubmissionViewTestCase):
         self.assertRedirects(response, url)
         submission = self.refresh(self.draft_proposal_submission)
         self.assertNotEqual(old_status, submission.status)
+
+    @patch("hypha.apply.funds.views.submission_edit.messenger")
+    def test_changed_submission_reported_as_edited(self, messenger):
+        submission = ApplicationSubmissionFactory(user=self.user, status="more_info")
+        data = prepare_form_data(submission, title="This is different")
+
+        self.post_page(submission, {"submit": True, **data}, "edit")
+
+        submission = self.refresh(submission)
+        messenger.assert_called_once()
+        self.assertEqual(messenger.call_args.args, (MESSAGES.APPLICANT_EDIT,))
+        self.assertEqual(
+            messenger.call_args.kwargs["related"], submission.live_revision
+        )
+
+    @patch("hypha.apply.funds.views.submission_edit.messenger")
+    def test_unchanged_submission_not_reported_as_edited(self, messenger):
+        submission = ApplicationSubmissionFactory(user=self.user, status="more_info")
+        data = prepare_form_data(submission)
+        # Submit once so the stored data is exactly what the form produces.
+        self.post_page(submission, {"submit": True, **data}, "edit")
+        submission = self.refresh(submission)
+        submission.status = "more_info"
+        submission.save()
+        revisions = submission.revisions.count()
+        messenger.reset_mock()
+
+        self.post_page(submission, {"submit": True, **data}, "edit")
+
+        self.assertEqual(submission.revisions.count(), revisions)
+        messenger.assert_not_called()
 
     def test_gets_draft_on_edit_submission(self):
         draft_revision = ApplicationRevisionFactory(

@@ -211,7 +211,7 @@ def passkey_register_complete(request):
                 attestation_object=base64url_to_bytes(
                     data["response"]["attestationObject"]
                 ),
-                transports=transports,
+                transports=[AuthenticatorTransport(t) for t in transports],
             ),
         )
         verification = verify_registration_response(

@@ -179,7 +179,7 @@ class ActivityAttachment(models.Model):
 
     @property
     def filename(self):
-        return os.path.basename(self.file.name)
+        return os.path.basename(self.file.name or "")
 
     def __str__(self):
         return self.filename

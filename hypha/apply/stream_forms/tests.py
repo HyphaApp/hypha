@@ -6,7 +6,7 @@ from django_file_form.forms import MultipleUploadedFileField
 from faker import Faker
 
 from .blocks import FormFieldBlock, FormFieldsBlock
-from .forms import StreamBaseForm
+from .forms import BlockFieldWrapper, StreamBaseForm
 
 fake = Faker()
 
@@ -26,6 +26,34 @@ class TestStreamBaseForm(TestCase):
             "TestForm", (StreamBaseForm,), {"title": forms.CharField(required=False)}
         )
         return form_class(**kwargs)
+
+    def get_form_with_heading(self):
+        heading = BlockFieldWrapper(block=None)
+        form_class = type(
+            "TestHeadingForm",
+            (StreamBaseForm,),
+            {"title": forms.CharField(required=False), "heading": heading},
+        )
+        return form_class(), heading
+
+    def test_iterating_uses_display_fields(self):
+        form, heading = self.get_form_with_heading()
+        fields = list(form.fields)
+
+        self.assertIn(heading, list(form))
+
+        self.assertNotIn("heading", fields)
+        self.assertEqual(list(form.fields), fields)
+
+    def test_fields_are_restored_when_iteration_stops_early(self):
+        form, _heading = self.get_form_with_heading()
+        fields = list(form.fields)
+
+        iterator = iter(form)
+        next(iterator)
+        iterator.close()
+
+        self.assertEqual(list(form.fields), fields)
 
     def test_stored_file_form_fields_are_ignored_as_initial(self):
         form = self.get_form(

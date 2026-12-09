@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Optional
+from typing import ClassVar, Optional
 
 import nh3
 from django import forms
@@ -31,6 +31,7 @@ from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_ratelimit.decorators import ratelimit
 from modelcluster.fields import ParentalManyToManyField
@@ -305,6 +306,9 @@ class RoundBase(WorkflowStreamForm, SubmittableStreamForm):
 
     objects = PageManager.from_queryset(RoundBaseManager)()
 
+    # Only set by the before_create_page hook, by page class and title.
+    parent_page: ClassVar[dict[type, dict[str, Page]]]
+
     subpage_types = []
 
     # Adds validation for making start_date required
@@ -533,7 +537,7 @@ class RoundBase(WorkflowStreamForm, SubmittableStreamForm):
 
             if conflicting_rounds.exists():
                 error_message = format_html(
-                    _("Overlaps with the following rounds:<br> {}"),
+                    gettext("Overlaps with the following rounds:<br> {}"),
                     format_html_join(
                         sep=mark_safe("<br>"),
                         format_string='<a href="{}">{}</a>: {} - {}',

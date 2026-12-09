@@ -71,8 +71,10 @@ class AddressField(forms.CharField):
         return json.dumps(value)
 
     def prepare_value(self, value):
+        if not value:
+            return value
         try:
-            # Handle empty value with "or".
-            return json.loads(value or {})
+            return json.loads(value)
         except TypeError:
+            # Already deserialised.
             return value

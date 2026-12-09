@@ -56,7 +56,7 @@ class MyTasksMixin:
 
 
 class PAFReviewMixin:
-    paf_reviewer_role = None  # set to a user attribute e.g. "is_apply_staff"
+    paf_reviewer_role: str  # set to a user attribute e.g. "is_apply_staff"
 
     def paf_for_review(self):
         if not getattr(self.request.user, self.paf_reviewer_role, False):
@@ -215,7 +215,7 @@ class FinanceDashboardView(PAFReviewMixin, MyFlaggedMixin, MyTasksMixin, Templat
 class ReviewerDashboardView(
     HistoricalSubmissionMixin, MyFlaggedMixin, MyTasksMixin, TemplateView
 ):
-    template_name = "dashboard/reviewer_dashboard.html"
+    template_name: str = "dashboard/reviewer_dashboard.html"
 
     def get(self, request, *args, **kwargs):
         # redirect to submissions list when we use the filter to search for something

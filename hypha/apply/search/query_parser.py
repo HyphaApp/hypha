@@ -1,6 +1,6 @@
 import datetime as dt
 import re
-from typing import List
+from typing import List, cast
 
 from lark import Lark, Transformer
 from lark.exceptions import LarkError
@@ -136,7 +136,8 @@ def parse_search_query(search_query: str) -> dict:
     }
     """
     try:
-        return parser.parse(search_query)
+        # QueryTransformer turns the parse tree into a dict.
+        return cast(dict, parser.parse(search_query))
     except LarkError:
         return {"filters": {}, "text": search_query}
 

@@ -498,9 +498,9 @@ class InvoicePrivateMedia(InvoiceAccessMixin, PrivateMediaView):
 
 @method_decorator(staff_or_finance_required, name="dispatch")
 class BatchUpdateInvoiceStatusView(DelegatedViewMixin, FormView):
-    form_class = BatchUpdateInvoiceStatusForm
+    form_class: type[BatchUpdateInvoiceStatusForm] = BatchUpdateInvoiceStatusForm
     context_name = "batch_invoice_status_form"
-    template_name = "application_projects/modals/batch_invoice_status_update.html"
+    template_name: str = "application_projects/modals/batch_invoice_status_update.html"
 
     def get(self, *args, **kwargs):
         selected_ids = self.request.GET.getlist("selected_ids", "")

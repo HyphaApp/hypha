@@ -105,11 +105,30 @@ exclude = [
 # Reverse relations, custom managers, mixins and request.user.
 missing-attribute = "ignore"
 missing-union-attribute = "ignore"
+incompatible-property-override = "ignore"
 invalid-assignment = "ignore"
+invalid-attribute-access = "ignore"
+unsupported-base = "ignore"
 # Common Django/Wagtail patterns, e.g. nested Meta classes and narrower overrides.
 incompatible-attribute-override = "ignore"
 incompatible-method-override = "ignore"
+incompatible-mutable-override = "ignore"
 lost-keyword-for-regular-parameter = "ignore"
+
+# False positives on nullable ForeignKeys to settings.AUTH_USER_MODEL.
+[[tool.ty.overrides]]
+include = ["**/models.py", "**/models/**"]
+[tool.ty.overrides.rules]
+deprecated = "ignore"
+
+# Old hardcoded determination forms, to be removed.
+[[tool.ty.overrides]]
+include = ["hypha/apply/determinations/forms.py"]
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+not-iterable = "ignore"
+unknown-argument = "ignore"
+unsupported-operator = "ignore"
 
 [tool.pytest]
 DJANGO_SETTINGS_MODULE = 'hypha.settings.test'
