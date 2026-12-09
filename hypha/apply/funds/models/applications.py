@@ -148,7 +148,7 @@ class AsJsonMixin:
 @method_decorator(
     ratelimit(key="ip", rate=settings.DEFAULT_RATE_LIMIT, method="POST"), name="serve"
 )
-class ApplicationBase(EmailForm, WorkflowStreamForm, AsJsonMixin):  # type: ignore
+class ApplicationBase(EmailForm, WorkflowStreamForm, AsJsonMixin):
     is_creatable = False
 
     # Adds validation around forms & workflows. Isn't on Workflow class due to not displaying workflow field on Round
@@ -299,13 +299,13 @@ class RoundBaseManager(PageQuerySet):
         return rounds
 
 
-class RoundBase(WorkflowStreamForm, SubmittableStreamForm):  # type: ignore
+class RoundBase(WorkflowStreamForm, SubmittableStreamForm):
     is_creatable = False
     submission_class = ApplicationSubmission
 
     objects = PageManager.from_queryset(RoundBaseManager)()
 
-    subpage_types = []  # type: ignore
+    subpage_types = []
 
     # Adds validation for making start_date required
     base_form_class = RoundBasePageAdminForm
@@ -669,7 +669,7 @@ class RoundBase(WorkflowStreamForm, SubmittableStreamForm):  # type: ignore
 @method_decorator(
     ratelimit(key="ip", rate=settings.DEFAULT_RATE_LIMIT, method="POST"), name="serve"
 )
-class LabBase(EmailForm, WorkflowStreamForm, SubmittableStreamForm, AsJsonMixin):  # type: ignore
+class LabBase(EmailForm, WorkflowStreamForm, SubmittableStreamForm, AsJsonMixin):
     is_creatable = False
     submission_class = ApplicationSubmission
 
@@ -749,7 +749,7 @@ class LabBase(EmailForm, WorkflowStreamForm, SubmittableStreamForm, AsJsonMixin)
     )
 
     parent_page_types = ["apply_home.ApplyHomePage"]
-    subpage_types = []  # type: ignore
+    subpage_types = []
 
     content_panels = WorkflowStreamForm.content_panels + [
         FieldPanel("lead"),

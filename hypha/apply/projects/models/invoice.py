@@ -187,7 +187,7 @@ class Invoice(models.Model):
         return self.status
 
     @status_field.setter()
-    def _get_object_status(self, value):  # type: ignore[no-redef]
+    def _get_object_status(self, value):
         self.status = value
         return self.status
 

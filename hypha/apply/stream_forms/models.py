@@ -87,7 +87,7 @@ class BaseStreamForm:
             AttributeError: If form_fields attribute is not defined on instance
         """
         try:
-            return self.form_fields  # type: ignore
+            return self.form_fields
         except AttributeError as err:
             raise AttributeError(
                 "form_fields attribute not found. "
