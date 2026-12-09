@@ -7,7 +7,6 @@ from django.db import IntegrityError, models
 from django.db.models.constants import LOOKUP_SEP
 from django.db.models.utils import resolve_callables
 from django.urls import reverse
-from django.utils.crypto import get_random_string
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import override
@@ -195,15 +194,10 @@ class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
         else:
             if kwargs.get("full_name", False):
                 kwargs["full_name"] = strip_html_and_nerf_urls(kwargs["full_name"])
-            if "password" in kwargs:
-                # Coming from registration without application
-                temp_pass = kwargs.pop("password")
-            else:
-                temp_pass = get_random_string(length=32)
-
-            temp_pass_hash = make_password(temp_pass)
-
-            defaults.update(password=temp_pass_hash)
+            # No password unless one was supplied: the user logs in with the
+            # activation/passwordless link and can set one from their account
+            # page. make_password(None) returns an unusable password.
+            defaults.update(password=make_password(kwargs.pop("password", None)))
             try:
                 params = dict(
                     resolve_callables(self._extract_model_params(defaults, **kwargs))
@@ -252,6 +246,13 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.get_display_name()
+
+    def has_usable_password(self):
+        # Users created in the Wagtail admin (WAGTAILUSERS_PASSWORD_ENABLED =
+        # False) are saved with an empty password, which Django considers
+        # usable. Treat it as unusable so they are offered "Set password" rather
+        # than "Change password" (which asks for an old password they never had).
+        return bool(self.password) and super().has_usable_password()
 
     def get_full_name(self):
         return self.full_name.strip()

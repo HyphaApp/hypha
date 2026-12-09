@@ -48,7 +48,6 @@ from two_factor.views import BackupTokensView as TwoFactorBackupTokensView
 from two_factor.views import DisableView as TwoFactorDisableView
 from two_factor.views import LoginView as TwoFactorLoginView
 from two_factor.views import SetupView as TwoFactorSetupView
-from wagtail.admin.views.account import password_management_enabled
 from wagtail.models import Site
 from wagtail.users.views.users import change_user_perm
 
@@ -144,6 +143,15 @@ def login_redirect_view(request: HttpRequest) -> HttpResponseRedirect:
     return redirect(settings.LOGIN_URL)
 
 
+def can_set_password(user) -> bool:
+    """Users without a usable password may set one, unless they log in via OAuth.
+
+    OAuth users authenticate via their provider, so they are not offered a
+    password.
+    """
+    return not user.has_usable_password() and not user.social_auth.exists()
+
+
 @method_decorator(login_required, name="dispatch")
 class AccountView(SuccessMessageMixin, UpdateView):
     form_class = ProfileForm
@@ -185,16 +193,16 @@ class AccountView(SuccessMessageMixin, UpdateView):
         return reverse_lazy("users:account")
 
     def get_context_data(self, **kwargs):
-        show_change_password = (
-            password_management_enabled() and self.request.user.has_usable_password(),
-        )
-
+        user = self.request.user
         has_other_sessions = any(get_other_sessions(self.request))
 
+        # Users with a usable password can always change it.
+        show_password_management = user.has_usable_password() or can_set_password(user)
+
         return super().get_context_data(
-            default_device=default_device(self.request.user),
-            show_change_password=show_change_password,
+            default_device=default_device(user),
             has_other_sessions=has_other_sessions,
+            show_password_management=show_password_management,
             **kwargs,
         )
 
@@ -469,6 +477,13 @@ def create_password(request):
 
     if request.user.is_anonymous:
         raise PermissionDenied()
+
+    # SetPasswordForm doesn't ask for the old password, so only users without
+    # one may use it. Everyone else changes theirs via the password change form.
+    if request.user.has_usable_password():
+        return redirect("users:password_change")
+    if request.user.social_auth.exists():
+        return redirect("users:account")
 
     if request.method == "POST":
         form = SetPasswordForm(request.user, request.POST)
@@ -933,21 +948,25 @@ def elevate_check_code_view(request):
 
 
 @login_required
+@require_POST
 def set_password_view(request):
-    """Sends email with link to set password to user that doesn't have usable password.
+    """Email a link that leads to the set password form.
 
-    This will the case when the user signed up using passwordless signup or using oauth.
+    For users without a usable password: passwordless signups, users created
+    in the Wagtail admin and applicants whose account was created when they
+    submitted an application.
     """
-    site = Site.find_for_request(request)
+    if not can_set_password(request.user):
+        return HttpResponse(status=400)
 
-    if not request.user.has_usable_password():
-        send_activation_email(
-            user=request.user,
-            site=site,
-            email_template="users/emails/set_password.txt",
-            email_subject_template="users/emails/set_password_subject.txt",
-        )
-        return HttpResponse(_("✓ Check your email for password set link."))
+    send_activation_email(
+        user=request.user,
+        site=Site.find_for_request(request),
+        email_template="users/emails/set_password.txt",
+        email_subject_template="users/emails/set_password_subject.txt",
+        redirect_url=reverse("users:activate_password"),
+    )
+    return HttpResponse(_("✓ Check your email for password set link."))
 
 
 @login_required
