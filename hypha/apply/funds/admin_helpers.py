@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import admin
+from django.contrib.admin.utils import quote
 from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
@@ -123,7 +124,7 @@ class ApplicationFormButtonHelper(ButtonHelper):
             "classname": classname,
             "label": _("Copy"),
             "title": _("Copy {form_name}").format(form_name=form_name),
-            "url": self.url_helper.get_action_url("copy_form", admin.utils.quote(pk)),
+            "url": self.url_helper.get_action_url("copy_form", quote(pk)),
         }
 
     def get_buttons_for_obj(self, obj, exclude=None, *args, **kwargs):

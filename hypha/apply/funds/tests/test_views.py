@@ -2119,3 +2119,26 @@ class TestUpdateReviewersMixin(BaseSubmissionViewTestCase):
 
         # Automatically transition the application to "Internal review".
         self.assertEqual(submission.status, "proposal_internal_review")
+
+
+class TestSubmissionExportStatus(BaseViewTestCase):
+    user_factory = StaffFactory
+
+    def get_start_export_url(self, **extra):
+        response = self.client.get(
+            reverse("apply:submissions:submission-export-status"),
+            secure=True,
+            follow=True,
+            **extra,
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.context["start_export_url"]
+
+    def test_keeps_query_from_current_url(self):
+        url = self.get_start_export_url(
+            headers={"Hx-Current-Url": "https://testserver/list/?query=test"}
+        )
+        self.assertEqual(url, "https://testserver/list/?query=test&format=csv")
+
+    def test_without_current_url_header(self):
+        self.assertEqual(self.get_start_export_url(), "?format=csv")

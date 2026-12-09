@@ -1,4 +1,3 @@
-from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
@@ -106,8 +105,7 @@ def add_task_to_user_group(code, user_group, related_obj):
     )
     if user_groups_uniqueness:
         task = Task.objects.create(code=code, related_object=related_obj)
-        groups = [Group.objects.filter(id=group.id).first() for group in user_group]
-        task.user_group.add(*groups)
+        task.user_group.add(*user_group)
         return task
     return None
 

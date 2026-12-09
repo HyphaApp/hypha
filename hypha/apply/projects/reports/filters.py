@@ -1,6 +1,7 @@
 import django_filters as filters
 from django import forms
 from django.utils.translation import gettext_lazy as _
+from django_filters.widgets import SuffixedMultiWidget
 
 from hypha.apply.funds.tables import (
     MultipleChoiceFilter,
@@ -9,7 +10,7 @@ from hypha.apply.funds.tables import (
 from .models import Report
 
 
-class DateRangeInputWidget(filters.widgets.SuffixedMultiWidget):
+class DateRangeInputWidget(SuffixedMultiWidget):
     template_name = "application_projects/filters/widgets/date_range_input_widget.html"
     suffixes = ["after", "before"]
 

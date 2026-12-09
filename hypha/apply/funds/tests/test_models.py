@@ -106,6 +106,13 @@ class TestRoundModelDates(TestCase):
     def test_normal_start_end_doesnt_error(self):
         self.make_round()
 
+    def test_not_open_without_start_date(self):
+        new_round = self.make_round()
+        new_round.start_date = None
+        self.assertFalse(new_round.is_open)
+        new_round.end_date = None
+        self.assertFalse(new_round.is_open)
+
     def test_end_before_start(self):
         yesterday = date.today() - timedelta(days=1)
         with self.assertRaises(ValidationError):

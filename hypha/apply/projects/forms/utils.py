@@ -1,6 +1,7 @@
 from typing import List, Tuple
 
 from django.conf import settings
+from django.utils.functional import Promise
 
 from hypha.apply.projects.models.project import (
     INTERNAL_APPROVAL,
@@ -8,7 +9,7 @@ from hypha.apply.projects.models.project import (
 )
 
 
-def get_project_status_options() -> List[Tuple[str, str]]:
+def get_project_status_options() -> List[Tuple[str, str | Promise]]:
     """Gets settable project status options
 
     Filters out complete & internal approval statuses as there isn't value in
@@ -19,7 +20,7 @@ def get_project_status_options() -> List[Tuple[str, str]]:
     ]
 
 
-def get_project_default_status() -> Tuple[str, str]:
+def get_project_default_status() -> Tuple[str, str | Promise]:
     """Gets the default project status based off the settings
 
     If the `PROJECTS_DEFAULT_STATUS` setting is invalid, status will fall back

@@ -9,7 +9,7 @@ from django.contrib.auth.models import Group
 from django.db.models import Case, IntegerField, Value, When
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -185,7 +185,7 @@ class CoApplicantInviteAcceptView(View):
             return HttpResponseClientRedirect(self.get_success_url())
         self.invite.respond(CoApplicantInviteStatus.REJECTED)
         if self.request.user.is_authenticated:
-            return HttpResponseClientRedirect(reverse_lazy("dashboard:dashboard"))
+            return HttpResponseClientRedirect(reverse("dashboard:dashboard"))
         return HttpResponseClientRedirect("/")
 
     def get_success_url(self):

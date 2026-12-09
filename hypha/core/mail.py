@@ -28,7 +28,11 @@ def language(lang):
         translation.activate(lang)
         yield
     finally:
-        translation.activate(old_language)
+        if old_language is None:
+            # Translations were deactivated, activate(None) does nothing.
+            translation.deactivate_all()
+        else:
+            translation.activate(old_language)
 
 
 class MarkdownMail:

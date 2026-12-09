@@ -92,7 +92,7 @@ def bulk_delete_submissions(
 
 def bulk_anonymize_submissions(
     submissions: QuerySet, user, request: HttpRequest
-) -> QuerySet:
+) -> list:
     """Anonymizes submissions, deletes draft submissions and generates action log.
 
     Args:
@@ -101,7 +101,7 @@ def bulk_anonymize_submissions(
         request: django request object
 
     Returns:
-        QuerySet of submissions that have been anonymized
+        List of the anonymized submissions that have been created
     """
     ApplicationSubmission = apps.get_model("funds", "ApplicationSubmission")
     AnonymizedSubmission = apps.get_model("funds", "AnonymizedSubmission")
@@ -227,7 +227,9 @@ def bulk_update_reviewers(
             ]
         )
     else:
-        reviewers_text = ", ".join([str(user) for user in external_reviewers if user])
+        reviewers_text = ", ".join(
+            [str(user) for user in (external_reviewers or []) if user]
+        )
 
     base_message = _("Batch reviewers updated: {reviewers_text} on ").format(
         reviewers_text=reviewers_text

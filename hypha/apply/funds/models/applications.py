@@ -444,11 +444,14 @@ class RoundBase(WorkflowStreamForm, SubmittableStreamForm):
 
         The application is considered open if the current date is between the start and end dates (inclusive).
         If the end date is not set, the application is considered open if the current date is on or after the start date.
+        If the start date is not set, the application is not considered open.
 
         Returns:
             bool: True if the application is open, False otherwise.
         """
-        if self.start_date and self.end_date:
+        if not self.start_date:
+            return False
+        if self.end_date:
             return self.start_date <= date.today() <= self.end_date
         return self.start_date <= date.today()
 

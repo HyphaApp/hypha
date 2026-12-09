@@ -73,7 +73,7 @@ class PasswordlessAuthService:
     def __init__(
         self,
         request: HttpRequest,
-        redirect_field_name: Optional[str] = "next",
+        redirect_field_name: str = "next",
         extended_session: Optional[bool] = False,
     ) -> None:
         """The service utilized to handle passwordless auth requests.
