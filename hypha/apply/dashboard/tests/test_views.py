@@ -228,6 +228,26 @@ class TestReviewerDashboard(BaseViewTestCase):
         self.assertNotContains(response, submission.title)
         self.assertEqual(response.context["in_review_count"], 0)
 
+    def test_draft_review_not_in_previous_reviews(self):
+        submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+        ReviewFactory(submission=submission, author__reviewer=self.user, is_draft=True)
+        response = self.get_page()
+        self.assertEqual(response.context["in_review_count"], 1)
+        self.assertEqual(response.context["my_reviewed"]["count"], 0)
+        self.assertNotContains(response, "Your previous reviews")
+
+    def test_submitted_review_in_previous_reviews(self):
+        submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+        ReviewFactory(submission=submission, author__reviewer=self.user)
+        response = self.get_page()
+        self.assertEqual(response.context["in_review_count"], 0)
+        self.assertEqual(response.context["my_reviewed"]["count"], 1)
+        self.assertContains(response, "Your previous reviews")
+
     def test_review_draft_task_shown(self):
         review = ReviewFactory(author__reviewer=self.user, is_draft=True)
         add_task_to_user(code=REVIEW_DRAFT, user=self.user, related_obj=review)
