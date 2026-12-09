@@ -33,7 +33,14 @@ from ..filters import date_filter_tokens_to_q_obj
         (
             [">", 2023, 12],
             "date_field",
-            Q(date_field__month__gt=12) & Q(date_field__year__gt=2023),
+            Q(date_field__year__gt=2023)
+            | Q(date_field__month__gt=12, date_field__year=2023),
+        ),
+        (
+            ["<=", 2023, 12],
+            "date_field",
+            Q(date_field__year__lt=2023)
+            | Q(date_field__month__lte=12, date_field__year=2023),
         ),
         ([">", 2023], "date_field", Q(date_field__year__gt=2023)),
         (["<", 2023], "date_field", Q(date_field__year__lt=2023)),

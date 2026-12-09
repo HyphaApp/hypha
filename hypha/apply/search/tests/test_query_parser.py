@@ -45,6 +45,8 @@ def test_parse_search_query(query, expected):
         ("1111-12-89", []),
         ("2023", [None, 2023]),
         (">2023", [">", 2023]),
+        ("0000", []),
+        ("hello", []),
     ],
 )
 def test_tokenize_date_filter_value(date_str, expected):

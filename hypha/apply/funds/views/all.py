@@ -144,7 +144,9 @@ def submissions_all(
 
     if "updated" in search_filters:
         qs, selected_updated_date = apply_date_filter(
-            qs=qs, field="last_update", values=search_filters["updated"]
+            qs=qs.with_latest_update(),
+            field="last_update",
+            values=search_filters["updated"],
         )
 
     if "flagged" in search_filters:
