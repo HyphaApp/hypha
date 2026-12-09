@@ -80,7 +80,7 @@ def prepare_and_send_activity_digest_email(to, subject, slack_messages):
     comments = [m for m in slack_messages if m.event.type == MESSAGES.COMMENT]
     reviews = [m for m in slack_messages if m.event.type == MESSAGES.NEW_REVIEW]
 
-    exclude_ids = [m.id for m in submissions + comments + reviews]  # type: ignore
+    exclude_ids = [m.id for m in submissions + comments + reviews]
     messages = [m for m in slack_messages if m.id not in exclude_ids]
     total_count = len(slack_messages)
     ctx = {

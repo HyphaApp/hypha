@@ -80,7 +80,7 @@ def partial_comments(request, pk: int):
     editable = not submission.is_archive
 
     qs = services.get_related_activities_for_user(submission, request.user)
-    page = Paginator(qs, per_page=10, orphans=5).page(request.GET.get("page", 1))  # type: ignore[var-annotated]
+    page = Paginator(qs, per_page=10, orphans=5).page(request.GET.get("page", 1))
 
     ctx = {
         "page": page,

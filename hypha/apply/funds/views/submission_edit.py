@@ -115,7 +115,7 @@ class BaseSubmissionEditView(UpdateView):
         )
         return super().dispatch(request, *args, **kwargs)
 
-    def buttons(  # type: ignore[return]
+    def buttons(
         self,
     ) -> Generator[Tuple[str, str, str], Tuple[str, str, str], Tuple[str, str, str]]:
         """The buttons to be presented to the in the EditView
@@ -304,7 +304,7 @@ class BaseSubmissionEditView(UpdateView):
 
 @method_decorator(staff_required, name="dispatch")
 class AdminSubmissionEditView(BaseSubmissionEditView):
-    def buttons(  # type: ignore[return]
+    def buttons(
         self,
     ) -> Generator[Tuple[str, str, str], Tuple[str, str, str], Tuple[str, str, str]]:
         """The buttons to be presented in the `AdminSubmissionEditView`

@@ -98,7 +98,7 @@ class SubmittableStreamForm(AbstractStreamForm):
         return kwargs
 
 
-class WorkflowStreamForm(WorkflowHelpers, AbstractStreamForm):  # type: ignore
+class WorkflowStreamForm(WorkflowHelpers, AbstractStreamForm):
     """
     Defines the common methods and fields for working with Workflows within Wagtail pages
     """
