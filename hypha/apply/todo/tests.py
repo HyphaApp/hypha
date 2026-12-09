@@ -11,7 +11,12 @@ from hypha.apply.projects.tests.factories import (
 )
 from hypha.apply.review.tests.factories import ReviewFactory
 from hypha.apply.users.roles import CONTRACTING_GROUP_NAME, STAFF_GROUP_NAME
-from hypha.apply.users.tests.factories import ContractingFactory, StaffFactory
+from hypha.apply.users.tests.factories import (
+    ApplicantFactory,
+    ContractingFactory,
+    ReviewerFactory,
+    StaffFactory,
+)
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 
 from .models import Task
@@ -389,6 +394,21 @@ class TestTaskListView(BaseViewTestCase):
             Task.objects.filter(id=task_data["id"]).delete()
         self.assertEqual(Task.objects.all().count(), 0)
 
+    def test_reviewer_sees_own_review_draft_task(self):
+        reviewer = ReviewerFactory()
+        review = ReviewFactory(author__reviewer=reviewer, is_draft=True)
+        task = add_task_to_user(code=REVIEW_DRAFT, user=reviewer, related_obj=review)
+        self.client.force_login(user=reviewer)
+        response = self.get_page()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["my_tasks"]["data"]), 1)
+        self.assertEqual(response.context["my_tasks"]["data"][0]["id"], task.id)
+
+    def test_applicant_cant_access_task_list(self):
+        self.client.force_login(user=ApplicantFactory())
+        response = self.get_page()
+        self.assertEqual(response.status_code, 403)
+
 
 class TestTaskManualRemovalView(BaseViewTestCase):
     base_view_name = "delete"
@@ -444,3 +464,27 @@ class TestTaskManualRemovalView(BaseViewTestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(Task.objects.filter(user=self.staff_user).count(), 0)
         self.assertEqual(Task.objects.filter(user=self.contracting_user).count(), 1)
+
+    def test_reviewer_can_remove_own_task(self):
+        reviewer = ReviewerFactory()
+        review = ReviewFactory(author__reviewer=reviewer, is_draft=True)
+        task = add_task_to_user(code=REVIEW_DRAFT, user=reviewer, related_obj=review)
+        self.client.force_login(user=reviewer)
+        response = self.client.delete(
+            self.url(instance=task), data="", secure=True, follow=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Task.objects.filter(id=task.id).exists())
+
+    def test_reviewer_cant_remove_others_task(self):
+        reviewer = ReviewerFactory()
+        review = ReviewFactory(author__reviewer=self.staff_user, is_draft=True)
+        task = add_task_to_user(
+            code=REVIEW_DRAFT, user=self.staff_user, related_obj=review
+        )
+        self.client.force_login(user=reviewer)
+        response = self.client.delete(
+            self.url(instance=task), data="", secure=True, follow=True
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Task.objects.filter(id=task.id).exists())

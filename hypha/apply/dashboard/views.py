@@ -46,6 +46,15 @@ class MyFlaggedMixin:
         )
 
 
+class MyTasksMixin:
+    def my_tasks(self):
+        tasks = render_task_templates_for_user(self.request, self.request.user)
+        return {
+            "count": len(tasks),
+            "data": tasks,
+        }
+
+
 class PAFReviewMixin:
     paf_reviewer_role = None  # set to a user attribute e.g. "is_apply_staff"
 
@@ -81,7 +90,7 @@ class HistoricalSubmissionMixin:
         }
 
 
-class AdminDashboardView(PAFReviewMixin, MyFlaggedMixin, TemplateView):
+class AdminDashboardView(PAFReviewMixin, MyFlaggedMixin, MyTasksMixin, TemplateView):
     template_name = "dashboard/staff_dashboard.html"
     paf_reviewer_role = "is_apply_staff"
 
@@ -107,13 +116,6 @@ class AdminDashboardView(PAFReviewMixin, MyFlaggedMixin, TemplateView):
             context["paf_for_review"] = self.paf_for_review()
 
         return context
-
-    def my_tasks(self):
-        tasks = render_task_templates_for_user(self.request, self.request.user)
-        return {
-            "count": len(tasks),
-            "data": tasks,
-        }
 
     def awaiting_reviews(self, submissions):
         limit = 5
@@ -172,7 +174,7 @@ class AdminDashboardView(PAFReviewMixin, MyFlaggedMixin, TemplateView):
         }
 
 
-class FinanceDashboardView(PAFReviewMixin, MyFlaggedMixin, TemplateView):
+class FinanceDashboardView(PAFReviewMixin, MyFlaggedMixin, MyTasksMixin, TemplateView):
     template_name = "dashboard/finance_dashboard.html"
     paf_reviewer_role = "is_finance"
 
@@ -190,13 +192,6 @@ class FinanceDashboardView(PAFReviewMixin, MyFlaggedMixin, TemplateView):
         )
 
         return context
-
-    def my_tasks(self):
-        tasks = render_task_templates_for_user(self.request, self.request.user)
-        return {
-            "count": len(tasks),
-            "data": tasks,
-        }
 
     def active_invoices(self):
         qs = Invoice.objects.for_finance_1().select_related("project")
@@ -217,7 +212,9 @@ class FinanceDashboardView(PAFReviewMixin, MyFlaggedMixin, TemplateView):
         }
 
 
-class ReviewerDashboardView(HistoricalSubmissionMixin, MyFlaggedMixin, TemplateView):
+class ReviewerDashboardView(
+    HistoricalSubmissionMixin, MyFlaggedMixin, MyTasksMixin, TemplateView
+):
     template_name = "dashboard/reviewer_dashboard.html"
 
     def get(self, request, *args, **kwargs):
@@ -261,6 +258,7 @@ class ReviewerDashboardView(HistoricalSubmissionMixin, MyFlaggedMixin, TemplateV
                     submissions.reviewed_by(self.request.user).order_by("-submit_time")
                 ),
                 "my_flagged": self.my_flagged(submissions),
+                "my_tasks": self.my_tasks(),
             }
         )
 
@@ -280,7 +278,9 @@ class ReviewerDashboardView(HistoricalSubmissionMixin, MyFlaggedMixin, TemplateV
         }
 
 
-class ContractingDashboardView(PAFReviewMixin, MyFlaggedMixin, TemplateView):
+class ContractingDashboardView(
+    PAFReviewMixin, MyFlaggedMixin, MyTasksMixin, TemplateView
+):
     template_name = "dashboard/contracting_dashboard.html"
     paf_reviewer_role = "is_contracting"
 
@@ -295,13 +295,6 @@ class ContractingDashboardView(PAFReviewMixin, MyFlaggedMixin, TemplateView):
         )
 
         return context
-
-    def my_tasks(self):
-        tasks = render_task_templates_for_user(self.request, self.request.user)
-        return {
-            "count": len(tasks),
-            "data": tasks,
-        }
 
     def projects_in_contracting(self):
         if not self.request.user.is_contracting:
@@ -381,7 +374,7 @@ class CommunityDashboardView(HistoricalSubmissionMixin, TemplateView):
         return my_community_review, my_community_review_table
 
 
-class ApplicantDashboardView(HistoricalSubmissionMixin, TemplateView):
+class ApplicantDashboardView(HistoricalSubmissionMixin, MyTasksMixin, TemplateView):
     template_name = "dashboard/applicant_dashboard.html"
 
     def get_context_data(self, **kwargs):
@@ -401,13 +394,6 @@ class ApplicantDashboardView(HistoricalSubmissionMixin, TemplateView):
         context["historical_submissions"] = self.historical_submission_data()
         context["my_tasks"] = self.my_tasks()
         return context
-
-    def my_tasks(self):
-        tasks = render_task_templates_for_user(self.request, self.request.user)
-        return {
-            "count": len(tasks),
-            "data": tasks,
-        }
 
     def active_invoices(self):
         qs = (

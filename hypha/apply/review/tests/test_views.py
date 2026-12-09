@@ -8,6 +8,8 @@ from hypha.apply.funds.tests.factories.models import (
     AssignedReviewersFactory,
 )
 from hypha.apply.funds.workflows import INITIAL_STATE
+from hypha.apply.todo.models import Task
+from hypha.apply.todo.options import REVIEW_DRAFT
 from hypha.apply.users.tests.factories import ReviewerFactory, StaffFactory, UserFactory
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 from hypha.home.factories import ApplySiteFactory
@@ -141,6 +143,57 @@ class StaffReviewFormTestCase(BaseViewTestCase):
         review = self.submission.reviews.first()
         self.assertTrue(review.is_draft)
         self.assertIsNone(review.revision)
+
+    def test_draft_review_creates_task(self):
+        form = self.submission.round.review_forms.first()
+
+        data = ReviewFormFieldsFactory.form_response(form.fields)
+        data["save_draft"] = True
+        self.post_page(self.submission, data, "form")
+        review = self.submission.reviews.first()
+        task = Task.objects.get(code=REVIEW_DRAFT, user=self.user)
+        self.assertEqual(task.related_object, review)
+
+
+class ReviewerReviewFormTestCase(BaseViewTestCase):
+    user_factory = ReviewerFactory
+    url_name = "funds:submissions:reviews:{}"
+    base_view_name = "review"
+    submission = None
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+
+    def get_kwargs(self, instance):
+        return {"submission_pk": instance.id}
+
+    def review_data(self):
+        fields = get_fields_for_stage(self.submission, user=self.user)
+        return ReviewFormFieldsFactory.form_response(fields)
+
+    def test_draft_review_creates_task(self):
+        data = self.review_data()
+        data["save_draft"] = True
+        self.post_page(self.submission, data, "form")
+        review = self.submission.reviews.get()
+        self.assertTrue(review.is_draft)
+        task = Task.objects.get(code=REVIEW_DRAFT, user=self.user)
+        self.assertEqual(task.related_object, review)
+
+    def test_submitting_draft_review_removes_task(self):
+        data = self.review_data()
+        self.post_page(self.submission, {**data, "save_draft": True}, "form")
+        self.assertTrue(Task.objects.filter(code=REVIEW_DRAFT, user=self.user).exists())
+
+        self.post_page(self.submission, data, "form")
+        review = self.submission.reviews.get()
+        self.assertFalse(review.is_draft)
+        self.assertFalse(
+            Task.objects.filter(code=REVIEW_DRAFT, user=self.user).exists()
+        )
 
 
 class TestReviewScore(BaseViewTestCase):

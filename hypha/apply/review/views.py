@@ -199,16 +199,15 @@ class ReviewCreateOrUpdateView(BaseStreamForm, CreateOrUpdateView):
         response = super().form_valid(form)
 
         if self.object.is_draft:
-            if self.request.user.is_apply_staff:
+            if self.request.user.is_apply_staff or self.request.user.is_reviewer:
                 add_task_to_user(
                     code=REVIEW_DRAFT, user=self.request.user, related_obj=self.object
                 )
 
         if not self.object.is_draft:
-            if self.request.user.is_apply_staff:
-                remove_tasks_for_user(
-                    code=REVIEW_DRAFT, user=self.request.user, related_obj=self.object
-                )
+            remove_tasks_for_user(
+                code=REVIEW_DRAFT, user=self.request.user, related_obj=self.object
+            )
             messenger(
                 MESSAGES.NEW_REVIEW,
                 request=self.request,
