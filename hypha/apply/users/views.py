@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import (
     get_user_model,
     login,
+    logout,
     update_session_auth_hash,
 )
 from django.contrib.auth.decorators import login_required, permission_required
@@ -569,6 +570,13 @@ class PasswordResetView(DjPasswordResetView):
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(login_required, name="dispatch")
 class TWOFASetupView(TwoFactorSetupView):
+    def post(self, request, *args, **kwargs):
+        # The parent view only checks this on GET. Finishing the setup verifies
+        # the session, so a second device would bypass the existing one.
+        if default_device(request.user):
+            return redirect(self.get_success_url())
+        return super().post(request, *args, **kwargs)
+
     def get_issuer(self):
         return get_current_site(self.request).name
 
@@ -672,6 +680,26 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
         if next_path := get_redirect_url(self.request, self.redirect_field_name):
             return next_path
         return super().get_success_url()
+
+    def form_valid(self, form):
+        if not default_device(self.user):
+            return super().form_valid(form)
+
+        # The emailed link does not replace the 2FA code. Save the password but
+        # have the user log in with it, the login view asks for the code.
+        self.post_reset_login = False
+        super().form_valid(form)
+
+        # The login view redirects users that are already logged in, possibly
+        # to another account.
+        logout(self.request)
+        messages.success(
+            self.request,
+            _("Your password has been changed. Log in with your new password."),
+        )
+        if next_path := get_redirect_url(self.request, self.redirect_field_name):
+            return redirect_to_login(next_path, login_url="users:login")
+        return redirect("users:login")
 
     def get_context_data(self, **kwargs: Any) -> Any:
         context = super().get_context_data(**kwargs)
