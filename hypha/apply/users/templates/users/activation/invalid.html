@@ -15,13 +15,13 @@
                 <h1 class="mb-4 font-semibold text-h0">{% trans "The one time link has expired" %}</h1>
 
                 <div class="prose">
-                    {% url 'users:password_reset' as password_reset %}
+                    {% url 'users:passwordless_login_signup' as login_url %}
 
                     <p>{% trans "This usually happens because your one time link has expired, or your account is already activated." %}</p>
 
                     <p>
                         {% blocktrans trimmed %}
-                            Try <a href="{{ password_reset }}">resetting your password</a> first.
+                            Go to the <a href="{{ login_url }}">login page</a> to get a new link by email.
                             If you're still having trouble, contact us at {{ ORG_SHORT_NAME }}:
                             <a href="mailto:{{ ORG_EMAIL }}">{{ ORG_EMAIL }}</a>.
                         {% endblocktrans %}
