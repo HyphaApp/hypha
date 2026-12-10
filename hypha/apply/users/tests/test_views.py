@@ -1,3 +1,5 @@
+import re
+
 from django.conf import settings
 from django.core import mail
 from django.shortcuts import resolve_url
@@ -13,6 +15,7 @@ from ..tokens import (
     ActivationTokenGenerator,
     PasswordlessLoginTokenGenerator,
     PasswordlessSignupTokenGenerator,
+    PasswordResetLinkTokenGenerator,
 )
 from ..views import login_redirect_view
 from .factories import (
@@ -26,6 +29,14 @@ from .factories import (
 
 def make_uid(obj):
     return urlsafe_base64_encode(force_bytes(obj.pk))
+
+
+def get_emailed_path(email, prefix):
+    """Return the path and query of the link in `email` that starts with `prefix`."""
+    return re.search(rf"https?://[^/\s]+({re.escape(prefix)}\S*)", email.body)[1]
+
+
+NEW_PASSWORD = "correct-horse-battery-staple"
 
 
 class BaseTestProfielView(TestCase):
@@ -102,6 +113,138 @@ class TestPasswordReset(BaseViewTestCase):
         email_body = mail.outbox[0].body
         self.assertIn("Dear Anna O'Brien,", email_body)
         self.assertIn("?next=/apply/?a=1&b=2", email_body)
+
+
+class TestPasswordResetWithoutPassword(TestCase):
+    """Password reset is only for users that have a password.
+
+    Everyone else logs in without one and uses "Set Password" on the account
+    page.
+    """
+
+    def assert_no_reset_email(self, user):
+        response = self.client.post(
+            reverse("users:password_reset"), {"email": user.email}
+        )
+        # Same response as when an email is sent, to not reveal anything.
+        self.assertRedirects(response, reverse("users:password_reset_done"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_not_sent_to_user_with_empty_password(self):
+        """Users created in the Wagtail admin are saved with an empty password."""
+        user = UserFactory()
+        user.password = ""
+        user.save()
+        self.assert_no_reset_email(user)
+
+    def test_not_sent_to_user_with_unusable_password(self):
+        self.assert_no_reset_email(OAuthUserFactory())
+
+
+class TestPasswordResetConfirmInvalidLink(TestCase):
+    def setUp(self):
+        self.user = UserFactory()
+        self.url = reverse(
+            "users:password_reset_confirm",
+            kwargs=PasswordResetLinkTokenGenerator().make_url_kwargs(self.user),
+        )
+
+    def assert_invalid_link_page(self, url):
+        response = self.client.get(url)
+        self.assertContains(response, "The password reset link was invalid")
+        self.assertNotContains(response, "new_password1")
+
+    def test_invalid_token(self):
+        self.assert_invalid_link_page(
+            reverse(
+                "users:password_reset_confirm",
+                kwargs={"uidb64": make_uid(self.user), "token": "invalid-token"},
+            )
+        )
+
+    def test_unknown_user(self):
+        self.assert_invalid_link_page(
+            reverse(
+                "users:password_reset_confirm",
+                kwargs={"uidb64": "aaaaaa", "token": "invalid-token"},
+            )
+        )
+
+    @override_settings(PASSWORD_RESET_TIMEOUT=-1)
+    def test_expired_link(self):
+        self.assert_invalid_link_page(self.url)
+
+    def test_used_link(self):
+        form_url = self.client.get(self.url)["Location"]
+        self.client.post(
+            form_url, {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD}
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(NEW_PASSWORD))
+
+        self.assert_invalid_link_page(self.url)
+
+
+class TestSetPassword(TestCase):
+    """Users without a password set one through a link sent by email."""
+
+    send_url = reverse("users:set_user_password")
+    form_url = reverse("users:activate_password")
+    form_data = {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD}
+
+    def login(self, user):
+        # force_login() sets no elevate cookie, so the session is not elevated.
+        self.client.force_login(user, backend=settings.CUSTOM_AUTH_BACKEND)
+        return user
+
+    def test_emailed_link_leads_to_form_and_sets_password(self):
+        user = self.login(OAuthUserFactory())
+        self.assertContains(self.client.get(reverse("users:account")), self.send_url)
+        self.assertEqual(self.client.post(self.send_url).status_code, 200)
+        link = get_emailed_path(mail.outbox[0], "/account/activate/")
+
+        # Opening the link logs the user in, which also elevates the session.
+        self.client.logout()
+        response = self.client.post(link)
+        self.assertRedirects(response, self.form_url)
+
+        response = self.client.post(self.form_url, self.form_data)
+        self.assertRedirects(response, reverse("users:account"))
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(NEW_PASSWORD))
+
+    def test_form_requires_elevated_session(self):
+        user = self.login(OAuthUserFactory())
+        for method in (self.client.get, self.client.post):
+            with self.subTest(method=method.__name__):
+                response = method(self.form_url, self.form_data)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn(reverse("users:elevate"), response["Location"])
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+
+    def test_user_with_password_must_use_change_form(self):
+        user = self.login(UserFactory())
+        response = self.client.post(self.form_url, self.form_data)
+        self.assertRedirects(response, reverse("users:password_change"))
+        user.refresh_from_db()
+        self.assertFalse(user.check_password(NEW_PASSWORD))
+
+        self.assertEqual(self.client.post(self.send_url).status_code, 400)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_oauth_user_can_not_set_password(self):
+        user = self.login(OAuthUserFactory())
+        user.social_auth.create(provider="google-oauth2", uid=user.email)
+        self.assertNotContains(self.client.get(reverse("users:account")), self.send_url)
+
+        response = self.client.post(self.form_url, self.form_data)
+        self.assertRedirects(response, reverse("users:account"))
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+
+        self.assertEqual(self.client.post(self.send_url).status_code, 400)
+        self.assertEqual(len(mail.outbox), 0)
 
 
 class TestBecome(TestCase):

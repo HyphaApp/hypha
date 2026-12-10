@@ -1,13 +1,15 @@
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from ..tokens import PasswordlessLoginTokenGenerator
-from .factories import UserFactory
+from .factories import OAuthUserFactory, UserFactory
 
 LOGIN_URL = reverse("users:login")
 PASSWORD_RESET_URL = reverse("users:password_reset")
+SET_PASSWORD_URL = reverse("users:set_user_password")
 
 # Default rate limit is 5/m — one more request than the limit triggers a 403.
 RATE_LIMIT = 5
@@ -120,3 +122,15 @@ class TestPasswordResetRateLimit(TestCase):
             self._post_reset(email=user.email)
         response = self._post_reset(email=user.email)
         self.assertEqual(response.status_code, 403)
+
+
+class TestSetPasswordEmailRateLimit(TestCase):
+    """Every POST sends an email, so the view is rate-limited by user."""
+
+    def test_blocked_after_user_limit_exceeded(self):
+        self.client.force_login(OAuthUserFactory())
+        for _ in range(RATE_LIMIT):
+            self.assertEqual(self.client.post(SET_PASSWORD_URL).status_code, 200)
+        response = self.client.post(SET_PASSWORD_URL)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(len(mail.outbox), RATE_LIMIT)

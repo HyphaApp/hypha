@@ -205,6 +205,36 @@ class TestUserModel(TestCase):
         self.assertFalse(AssignedReviewers.objects.exists())
 
 
+class TestHasUsablePassword(TestCase):
+    def test_true_with_password(self):
+        self.assertTrue(UserFactory().has_usable_password())
+
+    def test_false_with_empty_password(self):
+        """Users created in the Wagtail admin are saved with an empty password."""
+        self.assertFalse(User(email="a@example.com", password="").has_usable_password())
+
+    def test_false_with_unusable_password(self):
+        user = User(email="a@example.com")
+        user.set_unusable_password()
+        self.assertFalse(user.has_usable_password())
+
+
+class TestGetOrCreateAndNotify(TestCase):
+    def test_new_user_has_no_usable_password(self):
+        user, created = User.objects.get_or_create_and_notify(email="new@example.com")
+        self.assertTrue(created)
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+
+    def test_supplied_password_is_used(self):
+        user, created = User.objects.get_or_create_and_notify(
+            email="new@example.com", password="a-supplied-password"
+        )
+        self.assertTrue(created)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("a-supplied-password"))
+
+
 class TestUserManagerCreateUser(TestCase):
     def test_create_user_sets_defaults(self):
         user = User.objects.create_user(email="new@example.com", password="pass")

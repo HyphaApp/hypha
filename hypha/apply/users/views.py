@@ -485,6 +485,11 @@ def create_password(request):
     if request.user.social_auth.exists():
         return redirect("users:account")
 
+    # An open session is not enough to set a password. Logging in elevates the
+    # session, so users coming from the emailed link go straight to the form.
+    if not request.is_elevated():
+        return redirect_to_elevate(request.get_full_path())
+
     if request.method == "POST":
         form = SetPasswordForm(request.user, request.POST)
 
@@ -703,6 +708,9 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
                         redirect_url = f"{redirect_url}?next={next_path}"
 
                     return HttpResponseRedirect(redirect_url)
+
+        # Display the "Password reset unsuccessful" page.
+        return self.render_to_response(self.get_context_data())
 
 
 @method_decorator(
@@ -949,6 +957,7 @@ def elevate_check_code_view(request):
 
 @login_required
 @require_POST
+@ratelimit(key="user", rate=settings.DEFAULT_RATE_LIMIT, method="POST")
 def set_password_view(request):
     """Email a link that leads to the set password form.
 
