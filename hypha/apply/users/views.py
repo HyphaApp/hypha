@@ -434,12 +434,17 @@ class ActivationView(TemplateView):
         if user:
             # Token valid — show confirmation page before consuming it.
             # Prevents link-preview bots from activating the account on GET.
+            next_url = request.GET.get(self.redirect_field_name, "")
+            # Set password links, see set_password_view, are for users that
+            # already have an account.
+            is_set_password = next_url == reverse("users:activate_password")
             return render(
                 request,
                 "users/activation/confirm.html",
                 {
-                    "is_activation": True,
-                    "next": request.GET.get(self.redirect_field_name, ""),
+                    "is_activation": not is_set_password,
+                    "is_set_password": is_set_password,
+                    "next": next_url,
                 },
             )
 
@@ -510,6 +515,7 @@ def create_password(request):
         "users/change_password.html",
         {
             "form": form,
+            "is_set_password": True,
             "redirect_url": redirect_url,
         },
     )
