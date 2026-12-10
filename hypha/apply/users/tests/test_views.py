@@ -118,7 +118,7 @@ class TestPasswordReset(BaseViewTestCase):
 class TestPasswordResetWithoutPassword(TestCase):
     """Password reset is only for users that have a password.
 
-    Everyone else logs in without one and uses "Set Password" on the account
+    Everyone else logs in without one and uses "Set password" on the account
     page.
     """
 
@@ -203,15 +203,32 @@ class TestSetPassword(TestCase):
         self.assertEqual(self.client.post(self.send_url).status_code, 200)
         link = get_emailed_path(mail.outbox[0], "/account/activate/")
 
-        # Opening the link logs the user in, which also elevates the session.
+        # The user already has an account, so the page is not about creating one.
         self.client.logout()
+        response = self.client.get(link)
+        self.assertContains(response, "Set your password")
+        self.assertNotContains(response, "Create my account")
+
+        # Confirming logs the user in, which also elevates the session.
         response = self.client.post(link)
         self.assertRedirects(response, self.form_url)
+        response = self.client.get(self.form_url)
+        # In the browser title and in the heading.
+        self.assertContains(response, "Set password", count=2)
+        self.assertNotContains(response, "Change password")
+        self.assertNotContains(response, "Change password")
 
         response = self.client.post(self.form_url, self.form_data)
         self.assertRedirects(response, reverse("users:account"))
         user.refresh_from_db()
         self.assertTrue(user.check_password(NEW_PASSWORD))
+
+    def test_change_form_is_not_about_setting_a_password(self):
+        self.login(UserFactory())
+        response = self.client.get(reverse("users:password_change"))
+        self.assertContains(response, "Change password")
+        self.assertContains(response, "Change password")
+        self.assertNotContains(response, "Set password")
 
     def test_form_requires_elevated_session(self):
         user = self.login(OAuthUserFactory())
@@ -305,7 +322,8 @@ class TestActivationView(TestCase):
 
     def test_get_valid_token_shows_confirmation_page(self):
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Create my account")
+        self.assertNotContains(response, "Set your password")
         self.assertTemplateUsed(response, "users/activation/confirm.html")
 
     def test_get_invalid_token_shows_invalid_page(self):
