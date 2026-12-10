@@ -11,7 +11,8 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from hypha.apply.activity.models import TEAM, Activity
+from hypha.apply.activity.models import TEAM, Activity, Event
+from hypha.apply.activity.options import MESSAGES
 from hypha.apply.determinations.tests.factories import DeterminationFactory
 from hypha.apply.funds.tests.factories import (
     ApplicationRevisionFactory,
@@ -1586,6 +1587,72 @@ class TestRevisionsView(BaseSubmissionViewTestCase):
         self.assertEqual(submission.revisions.count(), 2)
 
         self.assertEqual(submission.title, newer_title)
+
+
+class TestSubmitEditNotifications(BaseSubmissionViewTestCase):
+    """Submitting an edit sends one notification, not one per thing that happened."""
+
+    user_factory = ApplicantFactory
+
+    def submit_edit(self, submission, data):
+        """Submit the edit form and return the types of the messages it triggered."""
+        existing = list(Event.objects.values_list("pk", flat=True))
+        self.post_page(submission, {"submit": True, **data}, "edit")
+        return list(
+            Event.objects.exclude(pk__in=existing)
+            .order_by("pk")
+            .values_list("type", flat=True)
+        )
+
+    def test_changed_submission_only_sends_edit(self):
+        submission = ApplicationSubmissionFactory(user=self.user, status="more_info")
+
+        data = prepare_form_data(submission, title="New title")
+        sent = self.submit_edit(submission, data)
+
+        self.assertEqual(self.refresh(submission).status, INITIAL_STATE)
+        self.assertEqual(sent, [MESSAGES.APPLICANT_EDIT])
+
+    def test_unchanged_submission_only_sends_transition(self):
+        submission = ApplicationSubmissionFactory(user=self.user, status="more_info")
+        data = prepare_form_data(submission)
+        for field_id in submission.file_field_ids:
+            # Uploading a file is a change, leave the existing ones in place.
+            data.pop(field_id, None)
+        # Store the data as the form cleans it, so the next submit is identical.
+        self.post_page(submission, {"submit": True, **data}, "edit")
+        ApplicationSubmission.objects.filter(pk=submission.pk).update(
+            status="more_info"
+        )
+        submission = self.refresh(submission)
+        before = submission.form_data
+        revisions = submission.revisions.count()
+
+        sent = self.submit_edit(submission, data)
+
+        submission = self.refresh(submission)
+        self.assertEqual(submission.form_data, before)
+        self.assertEqual(submission.revisions.count(), revisions)
+        self.assertEqual(submission.status, INITIAL_STATE)
+        self.assertEqual(sent, [MESSAGES.TRANSITION])
+
+    def test_proposal_only_sends_proposal_submitted(self):
+        submission = InvitedToProposalFactory(user=self.user, draft=True)
+
+        data = prepare_form_data(submission, title="New title")
+        sent = self.submit_edit(submission, data)
+
+        self.assertEqual(self.refresh(submission).status, "proposal_discussion")
+        self.assertEqual(sent, [MESSAGES.PROPOSAL_SUBMITTED])
+
+    def test_draft_only_sends_new_submission(self):
+        submission = ApplicationSubmissionFactory(user=self.user, status=DRAFT_STATE)
+
+        data = prepare_form_data(submission, title="New title")
+        sent = self.submit_edit(submission, data)
+
+        self.assertEqual(self.refresh(submission).status, INITIAL_STATE)
+        self.assertEqual(sent, [MESSAGES.NEW_SUBMISSION])
 
 
 class TestRevisionCompare(BaseSubmissionViewTestCase):

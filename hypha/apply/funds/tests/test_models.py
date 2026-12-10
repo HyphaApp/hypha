@@ -553,7 +553,7 @@ class TestApplicationSubmission(TestCase):
 
     def test_dont_create_revision_on_data_same(self):
         submission = ApplicationSubmissionFactory()
-        submission.create_revision()
+        self.assertIsNone(submission.create_revision())
         self.assertEqual(submission.revisions.count(), 1)
         self.assertDictEqual(submission.live_revision.form_data, submission.form_data)
 
