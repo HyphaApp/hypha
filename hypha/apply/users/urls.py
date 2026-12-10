@@ -197,7 +197,9 @@ account_urls = [
     ),
     path(
         "sessions/trusted-device/",
-        elevate_view,
+        ratelimit(key="user_or_ip", rate=settings.DEFAULT_RATE_LIMIT, method="POST")(
+            elevate_view
+        ),
         {"template_name": "elevate/elevate.html"},
         name="elevate",
     ),

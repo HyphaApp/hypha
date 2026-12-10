@@ -83,6 +83,7 @@ from .utils import (
     get_redirect_url,
     get_users_by_email,
     get_zoneinfo,
+    has_passed_two_factor,
     humanize_timeout,
     login_ratelimit_key,
     send_activation_email,
@@ -97,6 +98,8 @@ User = get_user_model()
 EMAIL_CHANGE_REQUEST_SALT = "hypha.users.email_change.request"
 # Session key holding the last email change request that mails were sent for.
 EMAIL_CHANGE_SENT_SESSION_KEY = "email_change_sent"
+# Session key set when a started 2FA setup is interrupted by the elevate page.
+TWOFA_SETUP_RESUME_SESSION_KEY = "twofa_setup_resume"
 
 
 @method_decorator(
@@ -448,6 +451,16 @@ class ActivationView(TemplateView):
         )
 
         if user:
+            if request.user != user and default_device(user):
+                # The emailed link does not replace the 2FA code, the
+                # passwordless login view asks for it. That view redirects
+                # users that are already logged in, so log out any other user.
+                logout(request)
+                service = PasswordlessAuthService(
+                    request, redirect_field_name=self.redirect_field_name
+                )
+                return redirect(service._get_login_path(user))
+
             user.backend = settings.CUSTOM_AUTH_BACKEND
             login(request, user)
 
@@ -561,12 +574,46 @@ class PasswordResetView(DjPasswordResetView):
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(login_required, name="dispatch")
 class TWOFASetupView(TwoFactorSetupView):
-    def post(self, request, *args, **kwargs):
+    def dispatch(self, request, *args, **kwargs):
         # The parent view only checks this on GET. Finishing the setup verifies
         # the session, so a second device would bypass the existing one.
         if default_device(request.user):
+            return self.redirect_user_with_device()
+
+        # An open session is not enough to add a device, it would lock out the
+        # owner of the account. Logging in elevates the session.
+        if not request.is_elevated():
+            if request.method == "POST":
+                request.session[TWOFA_SETUP_RESUME_SESSION_KEY] = True
+            return redirect_to_elevate(request.get_full_path())
+
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request, *args, **kwargs):
+        # The elevate page returns here with a GET, which normally starts over
+        # with a new secret. The one the user already scanned must keep working.
+        if request.session.pop(TWOFA_SETUP_RESUME_SESSION_KEY, False):
+            return self.render_goto_step(self.steps.current)
+        return super().get(request, *args, **kwargs)
+
+    def redirect_user_with_device(self):
+        if self.request.user.is_verified():
             return redirect(self.get_success_url())
-        return super().post(request, *args, **kwargs)
+
+        # The default success page is only for verified sessions.
+        if has_passed_two_factor(self.request):
+            return redirect(self.get_redirect_url() or "users:account")
+
+        # The session predates the device, only logging in again verifies it.
+        # Any other page may send the user back here if 2FA is enforced.
+        logout(self.request)
+        messages.info(
+            self.request,
+            _(
+                "Two-factor authentication is already enabled for your account. Log in again with your verification code."
+            ),
+        )
+        return login_redirect_view(self.request)
 
     def get_issuer(self):
         return get_current_site(self.request).name
@@ -656,7 +703,7 @@ def mfa_failure_view(
 
 
 class BackupTokensView(ElevateMixin, TwoFactorBackupTokensView):
-    pass
+    success_url = "users:backup_tokens"
 
 
 class PasswordResetConfirmView(DjPasswordResetConfirmView):
@@ -925,10 +972,14 @@ class PasswordlessSignupView(TemplateView):
 
 
 @login_required
+@require_POST
+@ratelimit(key="user", rate=settings.DEFAULT_RATE_LIMIT)
 def send_confirm_access_email_view(request):
     """Sends email with link to login in an elevated mode."""
-    token_obj, created = ConfirmAccessToken.objects.update_or_create(
-        user=request.user, token=generate_numeric_token
+    # Only the code sent last is valid, more of them are easier to guess.
+    ConfirmAccessToken.objects.filter(user=request.user).delete()
+    token_obj = ConfirmAccessToken.objects.create(
+        user=request.user, token=generate_numeric_token()
     )
     email_context = {
         "token": token_obj.token,

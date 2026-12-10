@@ -4,7 +4,9 @@ After an account is created, the user must activate their account by clicking th
 
 2FA is implemented using `django-two-factor-auth` version `1.14.0`, which is built on top of the one-time password framework `django-otp` and Django’s built-in authentication framework `django.contrib.auth`.
 
-Resetting a password does not replace the 2FA code. Users with 2FA enabled are sent to the login page after a reset, where they log in with their new password and a verification code or backup code.
+Resetting a password does not replace the 2FA code. Users with 2FA enabled are sent to the login page after a reset, where they log in with their new password and a verification code or backup code. The same goes for account activation and set password links, which ask users with 2FA enabled for a code before logging them in.
+
+Enabling 2FA, disabling it and viewing or regenerating backup codes require that the user logged in or confirmed their access recently (`ELEVATE_COOKIE_AGE`, 15 minutes by default). Otherwise they are asked to confirm it with their password or a code sent by email.
 
 2FA is required to view certain pages — without 2FA enabled, a user will only be able to view their own profile and log out. 
 
