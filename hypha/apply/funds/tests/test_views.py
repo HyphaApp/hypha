@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import wagtail.blocks
@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from hypha.apply.activity.models import TEAM, Activity
+from hypha.apply.activity.tests.factories import ActivityFactory
 from hypha.apply.determinations.tests.factories import DeterminationFactory
 from hypha.apply.funds.tests.factories import (
     ApplicationRevisionFactory,
@@ -1925,6 +1926,76 @@ class TestSubmissionsAll(TestCase):
             secure=True,
         )
         self.assertEqual(response.status_code, 200)
+
+
+class TestSubmissionsAllDateSearch(TestCase):
+    months = ["2022-12", "2023-01", "2023-06", "2024-01", "2024-02"]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = StaffFactory()
+        cls.submissions = {}
+        for month in cls.months:
+            date = timezone.make_aware(datetime.strptime(month, "%Y-%m"))
+            submission = ApplicationSubmissionFactory()
+            # Set directly in the database, submit_time is set on creation.
+            ApplicationSubmission.objects.filter(pk=submission.pk).update(
+                submit_time=date + timedelta(days=14)
+            )
+            submission.activities.all().delete()
+            # Only the latest activity counts as the last update.
+            ActivityFactory(source=submission, timestamp=date - timedelta(days=900))
+            ActivityFactory(source=submission, timestamp=date + timedelta(days=14))
+            cls.submissions[submission.pk] = month
+
+    def search(self, query):
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("funds:submissions:list"), {"query": query}, secure=True
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.context
+
+    def test_finds_submissions(self):
+        cases = {
+            "2023-06-15": ["2023-06"],
+            ">2023-06-15": ["2024-01", "2024-02"],
+            "2023-06": ["2023-06"],
+            ">2023-01": ["2023-06", "2024-01", "2024-02"],
+            ">=2023-01": ["2023-01", "2023-06", "2024-01", "2024-02"],
+            "<2023-06": ["2022-12", "2023-01"],
+            "<=2023-06": ["2022-12", "2023-01", "2023-06"],
+            "2023": ["2023-01", "2023-06"],
+            ">2023": ["2024-01", "2024-02"],
+            "<=2023": ["2022-12", "2023-01", "2023-06"],
+            "hello": [],
+            "2023-13": [],
+            "0000": [],
+        }
+        for name in ("submitted", "updated"):
+            for value, expected in cases.items():
+                with self.subTest(query=f"{name}:{value}"):
+                    context = self.search(f"{name}:{value}")
+                    found = [self.submissions[pk] for pk in context["submission_ids"]]
+                    self.assertEqual(sorted(found), expected)
+                    self.assertEqual(
+                        [status["count"] for status in context["status_counts"]],
+                        [len(expected)] if expected else [],
+                    )
+
+    def test_date_picker_value(self):
+        cases = {
+            "{0}:>=2023-01-05 {0}:<=2023-06-20": "2023-01-05/2023-06-20",
+            "{0}:>=2023-01-05 {0}:<=2023": "",
+            "{0}:2023-01": "",
+            "{0}:2023": "",
+            "{0}:hello": "",
+        }
+        for name in ("submitted", "updated"):
+            for query, expected in cases.items():
+                with self.subTest(query=query.format(name)):
+                    context = self.search(query.format(name))
+                    self.assertEqual(context[f"selected_{name}_date"], expected)
 
 
 class TestUpdateReviewersMixin(BaseSubmissionViewTestCase):
