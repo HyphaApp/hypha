@@ -80,6 +80,7 @@ from .utils import (
     get_other_sessions,
     get_redirect_url,
     get_zoneinfo,
+    has_passed_two_factor,
     humanize_timeout,
     login_ratelimit_key,
     send_activation_email,
@@ -457,6 +458,16 @@ class ActivationView(TemplateView):
         )
 
         if user:
+            if request.user != user and default_device(user):
+                # The emailed link does not replace the 2FA code, the
+                # passwordless login view asks for it. That view redirects
+                # users that are already logged in, so log out any other user.
+                logout(request)
+                service = PasswordlessAuthService(
+                    request, redirect_field_name=self.redirect_field_name
+                )
+                return redirect(service._get_login_path(user))
+
             user.backend = settings.CUSTOM_AUTH_BACKEND
             login(request, user)
 
@@ -570,12 +581,37 @@ class PasswordResetView(DjPasswordResetView):
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(login_required, name="dispatch")
 class TWOFASetupView(TwoFactorSetupView):
-    def post(self, request, *args, **kwargs):
+    def dispatch(self, request, *args, **kwargs):
         # The parent view only checks this on GET. Finishing the setup verifies
         # the session, so a second device would bypass the existing one.
         if default_device(request.user):
+            return self.redirect_user_with_device()
+
+        # An open session is not enough to add a device, it would lock out the
+        # owner of the account. Logging in elevates the session.
+        if not request.is_elevated():
+            return redirect_to_elevate(request.get_full_path())
+
+        return super().dispatch(request, *args, **kwargs)
+
+    def redirect_user_with_device(self):
+        if self.request.user.is_verified():
             return redirect(self.get_success_url())
-        return super().post(request, *args, **kwargs)
+
+        # The default success page is only for verified sessions.
+        if has_passed_two_factor(self.request):
+            return redirect(self.get_redirect_url() or "users:account")
+
+        # The session predates the device, only logging in again verifies it.
+        # Any other page may send the user back here if 2FA is enforced.
+        logout(self.request)
+        messages.info(
+            self.request,
+            _(
+                "Two-factor authentication is already enabled for your account. Log in again with your verification code."
+            ),
+        )
+        return login_redirect_view(self.request)
 
     def get_issuer(self):
         return get_current_site(self.request).name
@@ -665,7 +701,7 @@ def mfa_failure_view(
 
 
 class BackupTokensView(ElevateMixin, TwoFactorBackupTokensView):
-    pass
+    success_url = "users:backup_tokens"
 
 
 class PasswordResetConfirmView(DjPasswordResetConfirmView):

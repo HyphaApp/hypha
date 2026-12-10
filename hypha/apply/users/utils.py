@@ -214,6 +214,20 @@ def get_redirect_url(
     return redirect_to if url_is_safe else ""
 
 
+def has_passed_two_factor(request) -> bool:
+    """
+    Whether the session of a logged in user satisfies ENFORCE_TWO_FACTOR.
+
+    Passkeys and OAuth providers count as a second factor of their own, so those
+    sessions pass without a verification code from a 2FA device.
+    """
+    return bool(
+        request.user.social_auth.exists()
+        or request.user.is_verified()
+        or request.session.get("passkey_authenticated")
+    )
+
+
 def generate_numeric_token(length=6):
     """
     Generate a random 6 digit string of numbers.
