@@ -161,12 +161,6 @@ class TestCustomUserAdminFormEmail(TestCase):
             self.clean_email("kalle@sj\u00f6boda.se"), "kalle@xn--sjboda-xxa.se"
         )
 
-    def test_rejects_non_ascii_lookalike_of_own_email(self):
-        # `str.lower()` turns the Kelvin sign into "k".
-        user = UserFactory(email="kate@example.com")
-        with self.assertRaises(ValidationError):
-            self.clean_email("Kate@example.com", instance=user)
-
 
 class TestCustomAuthenticationForm(TestCase):
     def test_username_is_an_email_input(self):

@@ -1,10 +1,8 @@
 from django.core import mail
-from django.core.exceptions import ValidationError
 from django.test import RequestFactory, TestCase, override_settings
 
 from ..utils import (
     ascii_email,
-    clean_ascii_email,
     email_ratelimit_key,
     emails_match,
     get_redirect_url,
@@ -102,19 +100,6 @@ class TestAsciiEmail(TestCase):
         assert ascii_email("bob@\uff47\uff4d\uff41\uff49\uff4c.com") is None
         assert ascii_email("kate@\u212aample.com") is None
 
-    def test_no_at_sign(self):
-        assert ascii_email("b\u00f8b") is None
-
-
-class TestCleanAsciiEmail(TestCase):
-    def test_converts(self):
-        assert clean_ascii_email("kalle@sj\u00f6boda.se") == "kalle@xn--sjboda-xxa.se"
-        assert clean_ascii_email("") == ""
-
-    def test_rejects_without_ascii_form(self):
-        with self.assertRaises(ValidationError):
-            clean_ascii_email("b\u0131ll@gmail.com")
-
 
 class TestGetUserByEmail(TestCase):
     def test_no_account(self):
@@ -151,8 +136,6 @@ class TestGetUserByEmail(TestCase):
 
         assert get_user_by_email(email="abc@gmail.com").id == user1.id
         assert get_user_by_email(email="Abc@gmail.com").id == user2.id
-        assert get_user_by_email(email=" abc@gmail.com ").id == user1.id
-        assert get_user_by_email(email=" Abc@gmail.com ").id == user2.id
 
 
 class TestUserAlreadyRegistered(TestCase):

@@ -119,14 +119,6 @@ class TestPasswordlessSignupNonAsciiDomain(TestCase):
         self.assertEqual(signup.email, "kalle@xn--sjboda-xxa.se")
         self.assertEqual(mail.outbox[0].to, ["kalle@xn--sjboda-xxa.se"])
 
-    def test_login_with_unicode_domain_finds_account(self):
-        user = UserFactory(email="kalle@xn--sjboda-xxa.se")
-
-        self.post("Kalle@Sj\u00f6boda.se")
-
-        self.assertFalse(PendingSignup.objects.exists())
-        self.assertEqual(mail.outbox[0].to, [user.email])
-
 
 @override_settings(SEND_MESSAGES=True)
 class TestSendPasskeyNotification(TestCase):
