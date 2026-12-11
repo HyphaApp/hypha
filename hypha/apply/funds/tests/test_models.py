@@ -374,6 +374,18 @@ class TestFormSubmission(TestCase):
         response = self.submit_form(email=email, ignore_errors=True)
         self.assertContains(response, "Enter a valid email address")
 
+    def test_non_ascii_domain_saved_as_punycode(self):
+        self.submit_form(email="kalle@sj\u00f6boda.se")
+
+        submission = ApplicationSubmission.objects.get()
+        self.assertEqual(submission.user.email, "kalle@xn--sjboda-xxa.se")
+        self.assertEqual(submission.form_data["email"], "kalle@xn--sjboda-xxa.se")
+
+    def test_non_ascii_local_part_rejected(self):
+        response = self.submit_form(email="b\u0131ll@example.com", ignore_errors=True)
+        self.assertContains(response, "Enter a valid email address")
+        self.assertEqual(ApplicationSubmission.objects.count(), 0)
+
     def test_inactive_account_found_with_surrounding_whitespace(self):
         UserFactory(email=self.email, is_active=False)
         response = self.submit_form(email=f" {self.email.upper()} ", ignore_errors=True)
@@ -1076,13 +1088,28 @@ class TestAssignedReviewersDeletion(TestCase):
 
 
 class TestEnsureUserHasAccountSkipNotification(TestCase):
-    def make_submission(self, email):
+    def make_submission(self, email, full_name="Bob"):
         return ApplicationSubmission(
             form_data={
                 "email": email,
-                "full_name": "Bob",
+                "full_name": full_name,
                 "skip_account_creation_notification": True,
             }
+        )
+
+    def test_creates_account_like_get_or_create_and_notify(self):
+        submission = self.make_submission(
+            " New@example.com ", full_name="<b>Bob</b> https://example.com"
+        )
+        submission.ensure_user_has_account()
+
+        self.assertEqual(submission.user.email, "New@example.com")
+        self.assertEqual(submission.user.full_name, "Bob httpsexample.com")
+        # Found again on the next submission.
+        submission = self.make_submission(" New@example.com ")
+        submission.ensure_user_has_account()
+        self.assertEqual(
+            get_user_model().objects.filter(email__iexact="new@example.com").count(), 1
         )
 
     def test_attaches_existing_active_account(self):

@@ -74,6 +74,7 @@ from .tokens import (
     PasswordResetLinkTokenGenerator,
 )
 from .utils import (
+    email_ratelimit_key,
     emails_match,
     generate_numeric_token,
     get_email_context,
@@ -82,7 +83,6 @@ from .utils import (
     get_zoneinfo,
     humanize_timeout,
     is_user_already_registered,
-    login_ratelimit_key,
     send_activation_email,
     send_confirmation_email,
     send_email_in_use_email,
@@ -101,8 +101,16 @@ EMAIL_CHANGE_SENT_SESSION_KEY = "email_change_sent"
     ratelimit(key="ip", rate=settings.DEFAULT_RATE_LIMIT, method="POST"),
     name="dispatch",
 )
+# The two-factor login wizard prefixes its fields, so the address arrives as
+# `auth-username`. The later steps (OTP, backup token) post no username at all,
+# and neither do the passwordless views that share this decorated `dispatch`,
+# those fall back to the client IP.
 @method_decorator(
-    ratelimit(key=login_ratelimit_key, rate=settings.DEFAULT_RATE_LIMIT, method="POST"),
+    ratelimit(
+        key=email_ratelimit_key("auth-username"),
+        rate=settings.DEFAULT_RATE_LIMIT,
+        method="POST",
+    ),
     name="dispatch",
 )
 class LoginView(TwoFactorLoginView):
@@ -301,17 +309,15 @@ def _send_email_change_mails(request, updated_email):
         from_email=settings.DEFAULT_FROM_EMAIL,
     )
 
-    other_user = (
+    if (
         User.objects.filter(email__iexact=updated_email)
         .exclude(pk=request.user.pk)
-        .first()
-    )
-    if other_user:
+        .exists()
+    ):
         # Tell the owner of the address rather than the requesting user, so the
         # response looks the same whether or not the address is registered.
-        # Sent to the account's own address, not the typed one, like invites.
         send_email_in_use_email(
-            updated_email=other_user.email, site=Site.find_for_request(request)
+            updated_email=updated_email, site=Site.find_for_request(request)
         )
     else:
         send_confirmation_email(
@@ -526,7 +532,11 @@ def create_password(request):
 
 
 @method_decorator(
-    ratelimit(key="post:email", rate=settings.DEFAULT_RATE_LIMIT, method="POST"),
+    ratelimit(
+        key=email_ratelimit_key("email"),
+        rate=settings.DEFAULT_RATE_LIMIT,
+        method="POST",
+    ),
     name="dispatch",
 )
 @method_decorator(
@@ -728,7 +738,11 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
     name="dispatch",
 )
 @method_decorator(
-    ratelimit(key="post:email", rate=settings.DEFAULT_RATE_LIMIT, method="POST"),
+    ratelimit(
+        key=email_ratelimit_key("email"),
+        rate=settings.DEFAULT_RATE_LIMIT,
+        method="POST",
+    ),
     name="dispatch",
 )
 class PasswordLessLoginSignupView(FormView):

@@ -56,7 +56,7 @@ from hypha.apply.stream_forms.models import BaseStreamForm
 from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
-from hypha.apply.users.utils import get_user_by_email, is_user_already_registered
+from hypha.apply.users.utils import get_user_by_email, strip_html_and_nerf_urls
 
 from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
 from ..workflows import (
@@ -651,26 +651,17 @@ class ApplicationSubmission(
             User = get_user_model()
             if "skip_account_creation_notification" in self.form_data:
                 self.form_data.pop("skip_account_creation_notification", None)
+                # Stripped like the lookups do, else the next lookup would miss it.
+                email = (email or "").strip()
+                # Case-insensitive, like in get_or_create_and_notify().
                 self.user = get_user_by_email(email)
-                if self.user and not self.user.is_active:
-                    # Like in get_or_create_and_notify().
-                    raise IntegrityError("Found an inactive account")
                 if self.user is None:
-                    # Already handled in PageStreamBaseForm, like in
-                    # get_or_create_and_notify().
-                    is_registered, reason = is_user_already_registered(email)
-                    if is_registered:
-                        raise IntegrityError(reason)
-                    try:
-                        with transaction.atomic():
-                            self.user = User.objects.create(
-                                email=email, full_name=full_name
-                            )
-                    except IntegrityError:
-                        # A concurrent request created it after the lookup above.
-                        self.user = get_user_by_email(email)
-                        if self.user is None:
-                            raise
+                    self.user = User.objects.create(
+                        email=email,
+                        full_name=strip_html_and_nerf_urls(full_name or ""),
+                    )
+                elif not self.user.is_active:
+                    raise IntegrityError("Found an inactive account")
             else:
                 self.user, _ = User.objects.get_or_create_and_notify(
                     email=email,

@@ -30,7 +30,7 @@ from hypha.apply.users.roles import (
     STAFF_GROUP_NAME,
 )
 from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
-from hypha.apply.users.utils import humanize_timeout
+from hypha.apply.users.utils import get_user_by_email, humanize_timeout
 from hypha.core.mail import (
     language,
     remove_extra_empty_lines,
@@ -203,14 +203,14 @@ class EmailAdapter(AdapterBase):
             )
 
     def handle_co_applicant_invite(self, source, related, **kwargs):
-        from hypha.apply.funds.utils import generate_invite_path, get_invite_recipient
+        from hypha.apply.funds.utils import generate_invite_path
 
-        invited_user, recipient_email = get_invite_recipient(related)
+        invited_user = get_user_by_email(related.invited_user_email)
         can_accept = True
         if invited_user and (invited_user.is_org_faculty):
             can_accept = False
 
-        accept_link = generate_invite_path(related, recipient_email)
+        accept_link = generate_invite_path(invite=related)
         return self.render_message(
             "messages/email/invite_co_applicant.html",
             source=source,
@@ -352,10 +352,13 @@ class EmailAdapter(AdapterBase):
             return [assignee.email]
 
         if message_type == MESSAGES.INVITE_COAPPLICANT:
-            from hypha.apply.funds.utils import get_invite_recipient
-
-            _invited_user, recipient_email = get_invite_recipient(kwargs["related"])
-            return [recipient_email]
+            related = kwargs["related"]
+            # Accepting the invite logs the matching account in, so like other
+            # login links it goes to that account's own address.
+            invited_user = get_user_by_email(related.invited_user_email)
+            if invited_user:
+                return [invited_user.email]
+            return [related.invited_user_email]
 
         if message_type == MESSAGES.APPROVE_PAF:
             from hypha.apply.projects.models.project import ProjectSettings

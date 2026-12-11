@@ -2,7 +2,6 @@ from typing import Optional
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.crypto import get_random_string
@@ -17,7 +16,6 @@ from .utils import (
     get_redirect_url,
     get_user_by_email,
     humanize_timeout,
-    is_user_already_registered,
     local_event_time,
 )
 
@@ -209,24 +207,11 @@ class PasswordlessAuthService:
         if not settings.ENABLE_PUBLIC_SIGNUP:
             return
 
-        # No account has exactly this address, but several have it in another
-        # case. A new account would be yet another duplicate, do nothing.
-        if is_user_already_registered(email)[0]:
-            return
-
         # Self registration is enabled
-        token = get_random_string(32, "abcdefghijklmnopqrstuvwxyz0123456789")
-        signup_obj = PendingSignup.objects.filter(email__iexact=email).first()
-        if signup_obj is None:
-            try:
-                with transaction.atomic():
-                    signup_obj = PendingSignup.objects.create(email=email, token=token)
-            except IntegrityError:
-                # A concurrent request created it after the lookup above.
-                signup_obj = PendingSignup.objects.filter(email__iexact=email).first()
-                if signup_obj is None:
-                    raise
-        if signup_obj.token != token:
-            signup_obj.token = token
-            signup_obj.save(update_fields=["token", "modified"])
+        signup_obj, _ = PendingSignup.objects.update_or_create(
+            email=email,
+            defaults={
+                "token": get_random_string(32, "abcdefghijklmnopqrstuvwxyz0123456789")
+            },
+        )
         self.send_new_account_login_email(signup_obj)

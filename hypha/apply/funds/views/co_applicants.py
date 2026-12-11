@@ -23,13 +23,12 @@ from hypha.apply.users.models import User
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
 from hypha.apply.users.services import PasswordlessAuthService
 from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
-from hypha.apply.users.utils import humanize_timeout, is_user_already_registered
+from hypha.apply.users.utils import get_user_by_email, humanize_timeout
 
 from ..forms import EditCoApplicantForm, InviteCoApplicantForm
 from ..models import ApplicationSubmission, CoApplicant, CoApplicantInvite
 from ..models.co_applicants import CoApplicantInviteStatus
 from ..permissions import has_permission
-from ..utils import get_invite_recipient
 
 
 @method_decorator(login_required, name="dispatch")
@@ -105,32 +104,18 @@ class CoApplicantInviteView(View):
 
 class CoApplicantInviteAcceptView(View):
     def dispatch(self, request, *args, **kwargs):
-        self.invite = CoApplicantInviteTokenGenerator().get_object(kwargs.get("uidb64"))
+        self.invite = CoApplicantInviteTokenGenerator().resolve(
+            kwargs.get("uidb64"), kwargs.get("token")
+        )
         if not self.invite:
-            return self.render_invalid()
-
-        # The token only validates for the address the invite was sent to, the
-        # matching account's own address. So if the account that matches now
-        # isn't the one the invite reached, the link is invalid.
-        self.invited_user, recipient_email = get_invite_recipient(self.invite)
-        token_generator = CoApplicantInviteTokenGenerator(recipient_email)
-        if not token_generator.check_token(self.invite, kwargs.get("token")):
             return self.render_invalid()
 
         if self.invite.status != CoApplicantInviteStatus.PENDING:
             return self.render_invalid()
 
+        self.invited_user = get_user_by_email(self.invite.invited_user_email)
         if self.invited_user and not self.invited_user.is_active:
             return self.render_invalid(account_inactive=True)
-
-        # Without a matching account, accepting creates one for the invited
-        # address. Not when several accounts have it in another case, that
-        # would be yet another duplicate.
-        if (
-            not self.invited_user
-            and is_user_already_registered(self.invite.invited_user_email)[0]
-        ):
-            return self.render_invalid()
 
         return super().dispatch(request, *args, **kwargs)
 

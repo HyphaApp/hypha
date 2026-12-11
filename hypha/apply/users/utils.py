@@ -31,35 +31,62 @@ def humanize_timeout(seconds):
     return timesince(now - timedelta(seconds=seconds), now).replace("\xa0", " ")
 
 
-def validate_ascii_email(value):
-    """Reject an email address with characters outside ASCII.
+def ascii_email(email):
+    """Return `email` with a non-ASCII domain in punycode, or None if it has no ASCII form.
 
-    Browsers only submit ASCII addresses: `<input type="email">` converts a
-    non-ASCII domain to punycode and refuses a non-ASCII local part. So only a
-    crafted request has one, and it could be a lookalike that `iexact` treats
-    as another address: PostgreSQL compares with UPPER(), and with a UTF-8
-    locale UPPER('ı') is 'I', so "bob@gmaıl.com" matches "bob@gmail.com"
-    (CVE-2019-19844). Keeping every address ASCII is what makes the plain
-    `iexact` lookups safe.
+    Addresses are stored and looked up in ASCII. A non-ASCII one could be a
+    lookalike that `iexact` treats as another address: PostgreSQL compares with
+    UPPER(), and with a UTF-8 locale UPPER('ı') is 'I', so "bob@gmaıl.com"
+    matches "bob@gmail.com" (CVE-2019-19844). Keeping every address ASCII is
+    what makes the plain `iexact` lookups safe. `manage.py
+    check_email_addresses` reports any stored before.
+
+    A non-ASCII domain has an ASCII form, its punycode ("kalle@sjöboda.se" is
+    "kalle@xn--sjboda-xxa.se"), which is also what browsers submit for
+    `<input type="email">`. A non-ASCII local part has none.
     """
-    if value and not value.isascii():
+    if email.isascii():
+        return email
+    local_part, at, domain = email.rpartition("@")
+    if not at or not local_part.isascii():
+        return None
+    labels = []
+    for label in domain.split("."):
+        if not label.isascii():
+            try:
+                label = label.encode("idna").decode("ascii")
+            except UnicodeError:
+                return None
+            # IDNA folds some letters to plain ASCII, e.g. fullwidth "ｇｍａｉｌ" to
+            # "gmail", which would turn a lookalike into the address it imitates.
+            if not label.startswith("xn--"):
+                return None
+        labels.append(label)
+    return f"{local_part}@{'.'.join(labels)}"
+
+
+def clean_ascii_email(value):
+    """Return the form value `value` in ASCII, see ascii_email(), or raise ValidationError."""
+    if not value:
+        return value
+    email = ascii_email(value)
+    if email is None:
         raise ValidationError(EmailValidator.message, code="invalid")
+    return email
 
 
 def emails_match(email_a, email_b) -> bool:
     """Return True if two email addresses are the same address.
 
     Case and surrounding whitespace are ignored. Addresses are ASCII, see
-    `validate_ascii_email`, so `lower()` is all the normalisation needed.
+    ascii_email(), so `lower()` is all the normalisation needed.
     """
     return (email_a or "").strip().lower() == (email_b or "").strip().lower()
 
 
 def get_user_by_email(email):
-    email = email.strip() if email else ""
-    # Only ASCII addresses are accepted, see validate_ascii_email(). A
-    # non-ASCII one could be a lookalike that `iexact` matches with an account.
-    if not email or not email.isascii():
+    email = ascii_email(email.strip()) if email else None
+    if not email:
         return None
     UserModel = get_user_model()
     qs = UserModel.objects.filter(email__iexact=email)  # case insensitive matching
@@ -81,7 +108,7 @@ def is_user_already_registered(email: str) -> tuple[bool, str]:
     Returns a tuple containing a boolean value that indicates if the user exists
     and in case he does whats the duplicated attribute
     """
-    email = email.strip() if email else ""
+    email = ascii_email(email.strip()) if email else None
     user_model = get_user_model()
     if email and user_model.objects.filter(email__iexact=email).exists():
         return (True, _("Email is already in use."))
@@ -253,20 +280,23 @@ def generate_numeric_token(length=6):
     return get_random_string(length, allowed_chars=string.digits)
 
 
-def login_ratelimit_key(group, request):
-    """Per-account rate-limit key for the two-factor login wizard.
+def email_ratelimit_key(field):
+    """Return a django-ratelimit key function for the email address posted in `field`.
 
-    The wizard prefixes its fields, so the account identifier arrives as
-    `auth-username`, not `email`. The later steps (OTP, backup token) post no
-    username at all, and neither do the passwordless views that share this
-    decorated `dispatch` — those fall back to the client IP.
+    Case and whitespace variants of an address share one bucket, like the
+    account lookups treat them as one address.
 
     Never return a constant for the missing-field case: django-ratelimit hashes
     whatever it is given, so every such request would land in a single bucket
-    and any one client could exhaust login for everybody.
+    and any one client could exhaust it for everybody. Fall back to the client
+    IP instead.
     """
-    username = request.POST.get("auth-username", "").strip().lower()
-    return username or f"ip:{_get_ip(request)}"
+
+    def key(group, request):
+        email = request.POST.get(field, "").strip().lower()
+        return email or f"ip:{_get_ip(request)}"
+
+    return key
 
 
 def update_is_staff(request, user):
