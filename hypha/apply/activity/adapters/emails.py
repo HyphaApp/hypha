@@ -352,7 +352,12 @@ class EmailAdapter(AdapterBase):
             return [assignee.email]
 
         if message_type == MESSAGES.INVITE_COAPPLICANT:
-            related = kwargs.get("related", None)
+            related = kwargs["related"]
+            # Accepting the invite logs the matching account in, so like other
+            # login links it goes to that account's own address.
+            invited_user = get_user_by_email(related.invited_user_email)
+            if invited_user:
+                return [invited_user.email]
             return [related.invited_user_email]
 
         if message_type == MESSAGES.APPROVE_PAF:

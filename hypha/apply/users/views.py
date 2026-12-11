@@ -74,13 +74,15 @@ from .tokens import (
     PasswordResetLinkTokenGenerator,
 )
 from .utils import (
+    email_ratelimit_key,
+    emails_match,
     generate_numeric_token,
     get_email_context,
     get_other_sessions,
     get_redirect_url,
     get_zoneinfo,
     humanize_timeout,
-    login_ratelimit_key,
+    is_user_already_registered,
     send_activation_email,
     send_confirmation_email,
     send_email_in_use_email,
@@ -99,8 +101,16 @@ EMAIL_CHANGE_SENT_SESSION_KEY = "email_change_sent"
     ratelimit(key="ip", rate=settings.DEFAULT_RATE_LIMIT, method="POST"),
     name="dispatch",
 )
+# The two-factor login wizard prefixes its fields, so the address arrives as
+# `auth-username`. The later steps (OTP, backup token) post no username at all,
+# and neither do the passwordless views that share this decorated `dispatch`,
+# those fall back to the client IP.
 @method_decorator(
-    ratelimit(key=login_ratelimit_key, rate=settings.DEFAULT_RATE_LIMIT, method="POST"),
+    ratelimit(
+        key=email_ratelimit_key("auth-username"),
+        rate=settings.DEFAULT_RATE_LIMIT,
+        method="POST",
+    ),
     name="dispatch",
 )
 class LoginView(TwoFactorLoginView):
@@ -171,7 +181,7 @@ class AccountView(SuccessMessageMixin, UpdateView):
         # form.initial is populated from the instance before validation copies
         # the submitted values onto it, so it still holds the stored email.
         current_email = form.initial["email"]
-        if current_email != updated_email:
+        if not emails_match(current_email, updated_email):
             # Check if other profile fields are changed and if so save them.
             if set(form.changed_data) - {"email"}:
                 # Keep the stored email, the new one only takes effect after confirmation.
@@ -258,7 +268,7 @@ def account_email_change(request):
 
     current_email = request.user.email
     updated_email = value["updated_email"]
-    if updated_email == current_email:
+    if emails_match(updated_email, current_email):
         return redirect("users:account")
 
     # Reloading, or going back through the elevate page, must not send the same
@@ -522,7 +532,11 @@ def create_password(request):
 
 
 @method_decorator(
-    ratelimit(key="post:email", rate=settings.DEFAULT_RATE_LIMIT, method="POST"),
+    ratelimit(
+        key=email_ratelimit_key("email"),
+        rate=settings.DEFAULT_RATE_LIMIT,
+        method="POST",
+    ),
     name="dispatch",
 )
 @method_decorator(
@@ -724,7 +738,11 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
     name="dispatch",
 )
 @method_decorator(
-    ratelimit(key="post:email", rate=settings.DEFAULT_RATE_LIMIT, method="POST"),
+    ratelimit(
+        key=email_ratelimit_key("email"),
+        rate=settings.DEFAULT_RATE_LIMIT,
+        method="POST",
+    ),
     name="dispatch",
 )
 class PasswordLessLoginSignupView(FormView):
@@ -854,10 +872,21 @@ class PasswordlessSignupView(TemplateView):
 
     redirect_field_name = "next"
 
+    def get_pending_signup(self):
+        """Return the pending signup the link is for, or None if it is invalid.
+
+        The address may have been registered, in any case, since the link was
+        sent. Then a new account can't get it.
+        """
+        pending_signup = PasswordlessSignupTokenGenerator().resolve(
+            self.kwargs.get("uidb64"), self.kwargs.get("token")
+        )
+        if pending_signup and is_user_already_registered(pending_signup.email)[0]:
+            return None
+        return pending_signup
+
     def get(self, request, *args, **kwargs):
-        if PasswordlessSignupTokenGenerator().resolve(
-            kwargs.get("uidb64"), kwargs.get("token")
-        ):
+        if self.get_pending_signup():
             return render(
                 request,
                 "users/activation/confirm.html",
@@ -871,9 +900,7 @@ class PasswordlessSignupView(TemplateView):
         return render(request, "users/activation/invalid.html")
 
     def post(self, request, *args, **kwargs):
-        pending_signup = PasswordlessSignupTokenGenerator().resolve(
-            kwargs.get("uidb64"), kwargs.get("token")
-        )
+        pending_signup = self.get_pending_signup()
 
         if pending_signup:
             user = User.objects.create(email=pending_signup.email, is_active=True)

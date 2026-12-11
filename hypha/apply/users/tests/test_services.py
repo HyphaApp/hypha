@@ -2,6 +2,7 @@
 
 from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
 
 from ..models import PendingSignup
 from ..services import PasswordlessAuthService, send_passkey_notification
@@ -75,6 +76,15 @@ class TestPasswordlessAuthServiceInitiateLoginSignup(TestCase):
             PendingSignup.objects.filter(email="newuser@example.com").exists()
         )
 
+    def test_existing_user_found_with_other_case(self):
+        user = UserFactory(email="existing@example.com")
+        service = self._make_service()
+        service.initiate_login_signup(email="EXISTING@example.com")
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [user.email])
+        self.assertFalse(PendingSignup.objects.exists())
+
     @override_settings(ENABLE_PUBLIC_SIGNUP=True)
     def test_nonexistent_user_signup_enabled_sends_new_account_email(self):
         service = self._make_service()
@@ -90,6 +100,24 @@ class TestPasswordlessAuthServiceInitiateLoginSignup(TestCase):
         service.initiate_login_signup(email=user.email)
 
         self.assertIn("/account/auth/", mail.outbox[0].body)
+
+
+@override_settings(ENABLE_PUBLIC_SIGNUP=True)
+class TestPasswordlessSignupNonAsciiDomain(TestCase):
+    """Some browsers submit a non-ASCII domain as typed."""
+
+    def post(self, email):
+        return self.client.post(
+            reverse("users:passwordless_login_signup"), {"email": email}
+        )
+
+    def test_signup_with_unicode_domain(self):
+        response = self.post("kalle@sj\u00f6boda.se")
+
+        self.assertTemplateUsed(response, "users/passwordless_login_signup_sent.html")
+        signup = PendingSignup.objects.get()
+        self.assertEqual(signup.email, "kalle@xn--sjboda-xxa.se")
+        self.assertEqual(mail.outbox[0].to, ["kalle@xn--sjboda-xxa.se"])
 
 
 @override_settings(SEND_MESSAGES=True)

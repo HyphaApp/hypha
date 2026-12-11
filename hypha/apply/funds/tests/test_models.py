@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core import mail
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.shortcuts import resolve_url
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -24,7 +25,7 @@ from hypha.apply.funds.workflows.constants import DRAFT_STATE
 from hypha.apply.funds.workflows.registry import Request
 from hypha.apply.review.options import AGREE, MAYBE, NO
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
-from hypha.apply.users.tests.factories import StaffFactory
+from hypha.apply.users.tests.factories import StaffFactory, UserFactory
 from hypha.apply.utils.testing import make_request
 
 from .factories import (
@@ -372,6 +373,24 @@ class TestFormSubmission(TestCase):
         email = "not_a_valid_email@"
         response = self.submit_form(email=email, ignore_errors=True)
         self.assertContains(response, "Enter a valid email address")
+
+    def test_non_ascii_domain_saved_as_punycode(self):
+        self.submit_form(email="kalle@sj\u00f6boda.se")
+
+        submission = ApplicationSubmission.objects.get()
+        self.assertEqual(submission.user.email, "kalle@xn--sjboda-xxa.se")
+        self.assertEqual(submission.form_data["email"], "kalle@xn--sjboda-xxa.se")
+
+    def test_non_ascii_local_part_rejected(self):
+        response = self.submit_form(email="b\u0131ll@example.com", ignore_errors=True)
+        self.assertContains(response, "Enter a valid email address")
+        self.assertEqual(ApplicationSubmission.objects.count(), 0)
+
+    def test_inactive_account_found_with_surrounding_whitespace(self):
+        UserFactory(email=self.email, is_active=False)
+        response = self.submit_form(email=f" {self.email.upper()} ", ignore_errors=True)
+        self.assertContains(response, "Found an inactive account")
+        self.assertEqual(ApplicationSubmission.objects.count(), 0)
 
     @override_settings(SEND_MESSAGES=True)
     @patch("hypha.apply.activity.tasks.send_mail")
@@ -1066,3 +1085,41 @@ class TestAssignedReviewersDeletion(TestCase):
         ).delete()
 
         self.assertFalse(AssignedReviewers.objects.exists())
+
+
+class TestEnsureUserHasAccountSkipNotification(TestCase):
+    def make_submission(self, email, full_name="Bob"):
+        return ApplicationSubmission(
+            form_data={
+                "email": email,
+                "full_name": full_name,
+                "skip_account_creation_notification": True,
+            }
+        )
+
+    def test_creates_account_like_get_or_create_and_notify(self):
+        submission = self.make_submission(
+            " New@example.com ", full_name="<b>Bob</b> https://example.com"
+        )
+        submission.ensure_user_has_account()
+
+        self.assertEqual(submission.user.email, "New@example.com")
+        self.assertEqual(submission.user.full_name, "Bob httpsexample.com")
+        # Found again on the next submission.
+        submission = self.make_submission(" New@example.com ")
+        submission.ensure_user_has_account()
+        self.assertEqual(
+            get_user_model().objects.filter(email__iexact="new@example.com").count(), 1
+        )
+
+    def test_attaches_existing_active_account(self):
+        user = UserFactory(email="bob@example.com")
+        submission = self.make_submission("Bob@example.com")
+        submission.ensure_user_has_account()
+        self.assertEqual(submission.user, user)
+
+    def test_rejects_inactive_account(self):
+        UserFactory(email="bob@example.com", is_active=False)
+        submission = self.make_submission("Bob@example.com")
+        with self.assertRaisesMessage(IntegrityError, "Found an inactive account"):
+            submission.ensure_user_has_account()

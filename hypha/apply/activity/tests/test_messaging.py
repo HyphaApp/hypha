@@ -8,6 +8,7 @@ from django.contrib.messages import get_messages
 from django.test import TestCase, override_settings
 from django_slack.utils import get_backend
 
+from hypha.apply.funds.models import CoApplicantInvite
 from hypha.apply.funds.tests.factories import (
     ApplicationSubmissionFactory,
     AssignedReviewersFactory,
@@ -517,6 +518,25 @@ class TestSlackAdapter(AdapterMixin, TestCase):
 class TestEmailAdapter(AdapterMixin, TestCase):
     source_factory = ApplicationSubmissionFactory
     adapter = EmailAdapter()
+
+    def invite_recipients(self, invited_user_email):
+        invite = CoApplicantInvite.objects.create(
+            submission=ApplicationSubmissionFactory(),
+            invited_user_email=invited_user_email,
+        )
+        return self.adapter.recipients(
+            MESSAGES.INVITE_COAPPLICANT,
+            source=invite.submission,
+            user=None,
+            related=invite,
+        )
+
+    def test_invite_sent_to_matching_accounts_own_address(self):
+        ApplicantFactory(email="bob@example.com")
+        assert self.invite_recipients("Bob@Example.com") == ["bob@example.com"]
+
+    def test_invite_sent_to_invited_address_without_account(self):
+        assert self.invite_recipients("New@Example.com") == ["New@Example.com"]
 
     def setUp(self):
         patched_send_mail = patch("hypha.apply.activity.tasks.send_mail")

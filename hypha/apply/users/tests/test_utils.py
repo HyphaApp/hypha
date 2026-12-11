@@ -2,6 +2,9 @@ from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
 
 from ..utils import (
+    ascii_email,
+    email_ratelimit_key,
+    emails_match,
     get_redirect_url,
     get_user_by_email,
     humanize_timeout,
@@ -64,6 +67,40 @@ class TestActivationEmail(TestCase):
         assert "?next=/apply/?a=1&b=2" in email_body
 
 
+class TestEmailsMatch(TestCase):
+    def test_ignores_case(self):
+        assert emails_match("Bob@Example.com", "bob@EXAMPLE.com")
+
+    def test_ignores_surrounding_whitespace(self):
+        assert emails_match(" bill@gmail.com\n", "bill@gmail.com")
+
+    def test_different_addresses(self):
+        assert not emails_match("bob@example.com", "bill@example.com")
+        assert not emails_match("bob@example.com", None)
+
+
+class TestAsciiEmail(TestCase):
+    def test_ascii_unchanged(self):
+        assert ascii_email("Bob@Gmail.com") == "Bob@Gmail.com"
+        assert ascii_email("bob@xn--gmal-nza.com") == "bob@xn--gmal-nza.com"
+
+    def test_non_ascii_domain_to_punycode(self):
+        assert ascii_email("kalle@sj\u00f6boda.se") == "kalle@xn--sjboda-xxa.se"
+        assert (
+            ascii_email("kalle@mail.SJ\u00d6BODA.se") == "kalle@mail.xn--sjboda-xxa.se"
+        )
+        # A lookalike domain gets its own punycode, not the one it imitates.
+        assert ascii_email("bob@gma\u0131l.com") == "bob@xn--gmal-nza.com"
+
+    def test_non_ascii_local_part(self):
+        assert ascii_email("b\u0131ll@gmail.com") is None
+
+    def test_domain_that_folds_to_ascii(self):
+        # Fullwidth "gmail" and the Kelvin sign become plain ASCII in IDNA.
+        assert ascii_email("bob@\uff47\uff4d\uff41\uff49\uff4c.com") is None
+        assert ascii_email("kate@\u212aample.com") is None
+
+
 class TestGetUserByEmail(TestCase):
     def test_no_account(self):
         assert get_user_by_email(email="abc@gmail.com") is None
@@ -74,6 +111,24 @@ class TestGetUserByEmail(TestCase):
         assert get_user_by_email(email="abc@gmail.com").id == user1.id
         assert get_user_by_email(email="ABC@gmail.com").id == user1.id
         assert get_user_by_email(email="ABC@GMAIL.COM").id == user1.id
+
+    def test_surrounding_whitespace(self):
+        user1 = UserFactory(email="bill@gmail.com")
+
+        assert get_user_by_email(email=" bill@gmail.com").id == user1.id
+
+    def test_non_ascii_matches_nothing(self):
+        # Even where `iexact` treats "\u0131" as "i", see ascii_email().
+        UserFactory(email="bob@gmail.com")
+
+        assert get_user_by_email(email="bob@gma\u0131l.com") is None
+        assert get_user_by_email(email="b\u0131b@gmail.com") is None
+
+    def test_non_ascii_domain_finds_punycode_account(self):
+        user = UserFactory(email="kalle@xn--sjboda-xxa.se")
+
+        assert get_user_by_email(email="Kalle@Sj\u00f6boda.se").id == user.id
+        assert is_user_already_registered(email="kalle@sj\u00f6boda.se")[0]
 
     def test_multiple_accounts_same_email(self):
         user1 = UserFactory(email="abc@gmail.com")
@@ -98,6 +153,27 @@ class TestUserAlreadyRegistered(TestCase):
             True,
             "Email is already in use.",
         )
+
+    def test_surrounding_whitespace(self):
+        UserFactory(email="bill@gmail.com")
+
+        assert is_user_already_registered(email=" bill@gmail.com")[0]
+
+
+class TestEmailRatelimitKey(TestCase):
+    def test_case_and_whitespace_variants_share_a_key(self):
+        factory = RequestFactory()
+        keys = {
+            email_ratelimit_key("email")(None, factory.post("/", {"email": email}))
+            for email in ("bob@example.com", " Bob@Example.com", "BOB@EXAMPLE.COM\n")
+        }
+
+        assert keys == {"bob@example.com"}
+
+    def test_falls_back_to_ip(self):
+        request = RequestFactory().post("/", {}, REMOTE_ADDR="10.0.0.1")
+
+        assert email_ratelimit_key("email")(None, request) == "ip:10.0.0.1"
 
 
 class TestSendConfirmationEmail(TestCase):
