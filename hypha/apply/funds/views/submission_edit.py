@@ -213,15 +213,16 @@ class BaseSubmissionEditView(UpdateView):
 
         if "submit" in self.request.POST:
             if transition := self.get_on_submit_transition(self.request.user):
+                # Skip the transition notification if one was already sent above.
                 notify = (
                     not (revision or submitting_proposal)
-                    or self.object.status == DRAFT_STATE,
+                    or self.object.status == DRAFT_STATE
                 )
                 self.object.perform_transition(
                     transition.target,
                     self.request.user,
                     request=self.request,
-                    notify=notify,  # Use the other notification
+                    notify=notify,
                 )
 
         # Required for django-file-form: delete temporary files for the new files

@@ -812,7 +812,7 @@ class ApplicationSubmission(
                 self.save(skip_custom=True)
 
                 return revision
-            return True
+            return None
 
     def clean_submission(self):
         self.process_form_data()
