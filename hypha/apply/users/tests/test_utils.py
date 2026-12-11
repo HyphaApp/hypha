@@ -3,8 +3,6 @@ from django.core.exceptions import ValidationError
 from django.test import RequestFactory, TestCase, override_settings
 
 from ..utils import (
-    ascii_email,
-    clean_ascii_email,
     email_ratelimit_key,
     emails_match,
     get_redirect_url,
@@ -15,6 +13,7 @@ from ..utils import (
     send_confirmation_email,
     strip_html_and_nerf_urls,
     update_is_staff,
+    validate_ascii_email,
 )
 from .factories import StaffFactory, UserFactory
 
@@ -81,39 +80,15 @@ class TestEmailsMatch(TestCase):
         assert not emails_match("bob@example.com", None)
 
 
-class TestAsciiEmail(TestCase):
-    def test_ascii_unchanged(self):
-        assert ascii_email("Bob@Gmail.com") == "Bob@Gmail.com"
-        assert ascii_email("bob@xn--gmal-nza.com") == "bob@xn--gmal-nza.com"
+class TestValidateAsciiEmail(TestCase):
+    def test_accepts_ascii_and_punycode(self):
+        validate_ascii_email("bob@gmail.com")
+        validate_ascii_email("bob@xn--gmal-nza.com")
 
-    def test_non_ascii_domain_to_punycode(self):
-        assert ascii_email("kalle@sj\u00f6boda.se") == "kalle@xn--sjboda-xxa.se"
-        assert (
-            ascii_email("kalle@mail.SJ\u00d6BODA.se") == "kalle@mail.xn--sjboda-xxa.se"
-        )
-        # A lookalike domain gets its own punycode, not the one it imitates.
-        assert ascii_email("bob@gma\u0131l.com") == "bob@xn--gmal-nza.com"
-
-    def test_non_ascii_local_part(self):
-        assert ascii_email("b\u0131ll@gmail.com") is None
-
-    def test_domain_that_folds_to_ascii(self):
-        # Fullwidth "gmail" and the Kelvin sign become plain ASCII in IDNA.
-        assert ascii_email("bob@\uff47\uff4d\uff41\uff49\uff4c.com") is None
-        assert ascii_email("kate@\u212aample.com") is None
-
-    def test_no_at_sign(self):
-        assert ascii_email("b\u00f8b") is None
-
-
-class TestCleanAsciiEmail(TestCase):
-    def test_converts(self):
-        assert clean_ascii_email("kalle@sj\u00f6boda.se") == "kalle@xn--sjboda-xxa.se"
-        assert clean_ascii_email("") == ""
-
-    def test_rejects_without_ascii_form(self):
-        with self.assertRaises(ValidationError):
-            clean_ascii_email("b\u0131ll@gmail.com")
+    def test_rejects_non_ascii(self):
+        for email in ("bob@gma\u0131l.com", "b\u0131ll@gmail.com"):
+            with self.assertRaises(ValidationError):
+                validate_ascii_email(email)
 
 
 class TestGetUserByEmail(TestCase):
@@ -133,17 +108,10 @@ class TestGetUserByEmail(TestCase):
         assert get_user_by_email(email=" bill@gmail.com").id == user1.id
 
     def test_non_ascii_matches_nothing(self):
-        # Even where `iexact` treats "\u0131" as "i", see ascii_email().
+        # Even where `iexact` treats "\u0131" as "i", see validate_ascii_email().
         UserFactory(email="bob@gmail.com")
 
         assert get_user_by_email(email="bob@gma\u0131l.com") is None
-        assert get_user_by_email(email="b\u0131b@gmail.com") is None
-
-    def test_non_ascii_domain_finds_punycode_account(self):
-        user = UserFactory(email="kalle@xn--sjboda-xxa.se")
-
-        assert get_user_by_email(email="Kalle@Sj\u00f6boda.se").id == user.id
-        assert is_user_already_registered(email="kalle@sj\u00f6boda.se")[0]
 
     def test_multiple_accounts_same_email(self):
         user1 = UserFactory(email="abc@gmail.com")

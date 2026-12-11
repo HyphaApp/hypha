@@ -4,7 +4,12 @@ from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
 from django.test import RequestFactory, TestCase
 
-from ..forms import BecomeUserForm, CustomUserEditForm, ProfileForm
+from ..forms import (
+    BecomeUserForm,
+    CustomAuthenticationForm,
+    CustomUserEditForm,
+    ProfileForm,
+)
 from .factories import StaffFactory, UserFactory
 
 User = get_user_model()
@@ -147,17 +152,22 @@ class TestCustomUserAdminFormEmail(TestCase):
             self.clean_email("Mine@example.com", instance=user), "Mine@example.com"
         )
 
-    def test_rejects_non_ascii_local_part(self):
+    def test_rejects_non_ascii(self):
         with self.assertRaises(ValidationError):
-            self.clean_email("b\u0131ll@gmail.com")
-
-    def test_non_ascii_domain_to_punycode(self):
-        self.assertEqual(
-            self.clean_email("kalle@sj\u00f6boda.se"), "kalle@xn--sjboda-xxa.se"
-        )
+            self.clean_email("bob@gmaıl.com")
 
     def test_rejects_non_ascii_lookalike_of_own_email(self):
         # `str.lower()` turns the Kelvin sign into "k".
         user = UserFactory(email="kate@example.com")
         with self.assertRaises(ValidationError):
             self.clean_email("Kate@example.com", instance=user)
+
+
+class TestCustomAuthenticationForm(TestCase):
+    def test_username_is_an_email_input(self):
+        form = CustomAuthenticationForm(request=RequestFactory().get("/"))
+        html = str(form["username"])
+        assert 'type="email"' in html
+        assert 'autocomplete="username webauthn"' in html
+        assert "autofocus" in html
+        assert 'maxlength="254"' in html

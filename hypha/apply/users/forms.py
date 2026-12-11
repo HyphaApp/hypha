@@ -1,14 +1,14 @@
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, UsernameField
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from rolepermissions import roles
 from wagtail.users.forms import UserCreationForm, UserEditForm
 
 from .models import AuthSettings
-from .utils import clean_ascii_email, emails_match, strip_html_and_nerf_urls
+from .utils import emails_match, strip_html_and_nerf_urls, validate_ascii_email
 
 User = get_user_model()
 
@@ -21,6 +21,10 @@ class CustomAuthenticationForm(AuthenticationForm):
     Adds login extra text and user content to the form, if configured in the
     wagtail auth settings.
     """
+
+    # An email input, not Django's text input, so the browser converts a
+    # non-ASCII domain to punycode like in every other email field.
+    username = UsernameField(widget=forms.EmailInput(attrs={"autofocus": True}))
 
     if settings.SESSION_COOKIE_AGE <= settings.SESSION_COOKIE_AGE_LONG:
         remember_me = forms.BooleanField(
@@ -57,6 +61,7 @@ class PasswordlessAuthForm(forms.Form):
         label=_("Email address"),
         required=True,
         max_length=254,
+        validators=[validate_ascii_email],
         widget=forms.EmailInput(
             attrs={"autofocus": True, "autocomplete": "username webauthn"}
         ),
@@ -71,9 +76,6 @@ class PasswordlessAuthForm(forms.Form):
             required=False,
             widget=forms.CheckboxInput(),
         )
-
-    def clean_email(self):
-        return clean_ascii_email(self.cleaned_data["email"])
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -114,7 +116,8 @@ class CustomUserAdminFormBase:
                 self.fields[field_name].widget.attrs["data_plain"] = True
 
     def clean_email(self):
-        email = clean_ascii_email(self.cleaned_data["email"])
+        email = self.cleaned_data["email"]
+        validate_ascii_email(email)
         # Wagtail's own check only refuses an exact match, this one any case.
         if (
             User.objects.filter(email__iexact=email)
@@ -241,14 +244,13 @@ class ProfileForm(forms.ModelForm):
         return strip_html_and_nerf_urls(self.cleaned_data["full_name"])
 
     def clean_email(self):
-        email = clean_ascii_email(
-            User.objects.normalize_email(self.cleaned_data["email"])
-        )
+        email = User.objects.normalize_email(self.cleaned_data["email"])
         # Keep the stored address when the new one is the same address, e.g.
         # only differs in case, so that edit does not start the change flow.
         current_email = self.initial.get("email")
         if emails_match(email, current_email):
             return current_email
+        validate_ascii_email(email)
         return email
 
     def validate_unique(self):

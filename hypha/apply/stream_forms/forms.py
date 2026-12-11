@@ -9,9 +9,9 @@ from django_file_form.forms import FileFormMixin
 from wagtail.contrib.forms.forms import BaseForm
 
 from hypha.apply.users.utils import (
-    clean_ascii_email,
     get_user_by_email,
     is_user_already_registered,
+    validate_ascii_email,
 )
 
 
@@ -137,11 +137,10 @@ class PageStreamBaseForm(BaseForm, StreamBaseForm):
                 email = cleaned_data.get(field)
                 if email:
                     try:
-                        email = clean_ascii_email(email)
+                        validate_ascii_email(email)
                     except ValidationError as error:
                         self.add_error(field, error)
                         continue
-                    cleaned_data[field] = email
                     is_registered, _reason = is_user_already_registered(email=email)
                     if is_registered:
                         user = get_user_by_email(email=email)
