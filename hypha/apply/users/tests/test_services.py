@@ -2,6 +2,7 @@
 
 from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
 
 from ..models import PendingSignup
 from ..services import PasswordlessAuthService, send_passkey_notification
@@ -99,6 +100,32 @@ class TestPasswordlessAuthServiceInitiateLoginSignup(TestCase):
         service.initiate_login_signup(email=user.email)
 
         self.assertIn("/account/auth/", mail.outbox[0].body)
+
+
+@override_settings(ENABLE_PUBLIC_SIGNUP=True)
+class TestPasswordlessSignupNonAsciiDomain(TestCase):
+    """Some browsers submit a non-ASCII domain as typed."""
+
+    def post(self, email):
+        return self.client.post(
+            reverse("users:passwordless_login_signup"), {"email": email}
+        )
+
+    def test_signup_with_unicode_domain(self):
+        response = self.post("kalle@sj\u00f6boda.se")
+
+        self.assertTemplateUsed(response, "users/passwordless_login_signup_sent.html")
+        signup = PendingSignup.objects.get()
+        self.assertEqual(signup.email, "kalle@xn--sjboda-xxa.se")
+        self.assertEqual(mail.outbox[0].to, ["kalle@xn--sjboda-xxa.se"])
+
+    def test_login_with_unicode_domain_finds_account(self):
+        user = UserFactory(email="kalle@xn--sjboda-xxa.se")
+
+        self.post("Kalle@Sj\u00f6boda.se")
+
+        self.assertFalse(PendingSignup.objects.exists())
+        self.assertEqual(mail.outbox[0].to, [user.email])
 
 
 @override_settings(SEND_MESSAGES=True)

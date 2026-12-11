@@ -374,6 +374,18 @@ class TestFormSubmission(TestCase):
         response = self.submit_form(email=email, ignore_errors=True)
         self.assertContains(response, "Enter a valid email address")
 
+    def test_non_ascii_domain_saved_as_punycode(self):
+        self.submit_form(email="kalle@sj\u00f6boda.se")
+
+        submission = ApplicationSubmission.objects.get()
+        self.assertEqual(submission.user.email, "kalle@xn--sjboda-xxa.se")
+        self.assertEqual(submission.form_data["email"], "kalle@xn--sjboda-xxa.se")
+
+    def test_non_ascii_local_part_rejected(self):
+        response = self.submit_form(email="b\u0131ll@example.com", ignore_errors=True)
+        self.assertContains(response, "Enter a valid email address")
+        self.assertEqual(ApplicationSubmission.objects.count(), 0)
+
     def test_inactive_account_found_with_surrounding_whitespace(self):
         UserFactory(email=self.email, is_active=False)
         response = self.submit_form(email=f" {self.email.upper()} ", ignore_errors=True)

@@ -11,7 +11,7 @@ from wagtail.signal_handlers import disable_reference_index_auto_update
 
 from hypha.apply.categories.models import MetaTerm
 from hypha.apply.users.models import User
-from hypha.apply.users.utils import emails_match, validate_ascii_email
+from hypha.apply.users.utils import clean_ascii_email, emails_match
 
 from .models import (
     ApplicationSubmission,
@@ -440,9 +440,7 @@ class CreateReminderForm(forms.ModelForm):
 
 
 class InviteCoApplicantForm(forms.ModelForm):
-    invited_user_email = forms.EmailField(
-        required=True, label=_("Email"), validators=[validate_ascii_email]
-    )
+    invited_user_email = forms.EmailField(required=True, label=_("Email"))
     role = forms.ChoiceField(
         choices=CoApplicantRole.choices, label=_("Role"), required=False
     )
@@ -472,7 +470,7 @@ class InviteCoApplicantForm(forms.ModelForm):
                 self.fields.pop("project_permission", None)
 
     def clean_invited_user_email(self):
-        email = self.cleaned_data["invited_user_email"]
+        email = clean_ascii_email(self.cleaned_data["invited_user_email"])
         if (
             self.submission
             and self.submission.user

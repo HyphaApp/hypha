@@ -674,3 +674,21 @@ class TestThirdPartyLoginViewsRedirect(TestCase):
                 response = self.client.get(url, follow=True)
                 self.assertEqual(response.redirect_chain[-1][0], dashboard_url)
                 self.assertEqual(response.status_code, 200)
+
+
+class TestPasswordLoginNonAsciiDomain(TestCase):
+    """Some browsers submit a non-ASCII domain as typed."""
+
+    def test_login_with_unicode_domain(self):
+        user = UserFactory(email="kalle@xn--sjboda-xxa.se")
+
+        self.client.post(
+            reverse("users:login"),
+            {
+                "login_view-current_step": "auth",
+                "auth-username": "Kalle@Sjöboda.se",
+                "auth-password": "defaultpassword",
+            },
+        )
+
+        self.assertEqual(self.client.session.get("_auth_user_id"), str(user.pk))

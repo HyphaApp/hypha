@@ -8,6 +8,7 @@ from django.db.models.functions import Lower
 
 from hypha.apply.funds.models import CoApplicantInvite
 from hypha.apply.users.models import PendingSignup
+from hypha.apply.users.utils import ascii_email
 
 # Matches any character outside ASCII, in a PostgreSQL regex.
 NON_ASCII_REGEX = r"[^\x01-\x7f]"
@@ -23,9 +24,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         sections = (
             (
-                "Non-ASCII email addresses. Browsers can't submit these, so they come "
-                "from a crafted request or an import, and can be lookalikes of other "
-                "addresses. Change or remove them:",
+                "Non-ASCII email addresses. Lookups only handle ASCII, and a "
+                "non-ASCII address can be a lookalike of another one. Change a "
+                "non-ASCII domain to its punycode form (shown where there is one), "
+                "change or remove the rest:",
                 self.non_ascii(),
             ),
             (
@@ -74,18 +76,23 @@ class Command(BaseCommand):
             invited_user_email__regex=NON_ASCII_REGEX
         )
         return [
-            *(self.describe_user(user) for user in users),
+            *(self.describe_user(user) + self.punycode(user.email) for user in users),
             *(
                 f"PendingSignup {signup.pk} {ascii(signup.email)}: "
-                f"created {signup.created:%Y-%m-%d}"
+                f"created {signup.created:%Y-%m-%d}" + self.punycode(signup.email)
                 for signup in signups.order_by("pk")
             ),
             *(
                 f"CoApplicantInvite {invite.pk} {ascii(invite.invited_user_email)}: "
                 f"{invite.status}, submission {invite.submission_id}"
+                + self.punycode(invite.invited_user_email)
                 for invite in invites.order_by("pk")
             ),
         ]
+
+    def punycode(self, email):
+        email = ascii_email(email)
+        return f", punycode {email}" if email else ""
 
     def surrounding_whitespace(self):
         User = get_user_model()

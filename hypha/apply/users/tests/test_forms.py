@@ -152,9 +152,14 @@ class TestCustomUserAdminFormEmail(TestCase):
             self.clean_email("Mine@example.com", instance=user), "Mine@example.com"
         )
 
-    def test_rejects_non_ascii(self):
+    def test_rejects_non_ascii_local_part(self):
         with self.assertRaises(ValidationError):
-            self.clean_email("bob@gmaıl.com")
+            self.clean_email("b\u0131ll@gmail.com")
+
+    def test_non_ascii_domain_to_punycode(self):
+        self.assertEqual(
+            self.clean_email("kalle@sj\u00f6boda.se"), "kalle@xn--sjboda-xxa.se"
+        )
 
     def test_rejects_non_ascii_lookalike_of_own_email(self):
         # `str.lower()` turns the Kelvin sign into "k".
