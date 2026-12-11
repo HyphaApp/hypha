@@ -116,7 +116,7 @@ You should see the home page of the server. That's great. You can stop the serve
 
 Make sure gunicorn is installed (it should be). Do a test run with gunicorn: `gunicorn --bind 0.0.0.0:<some port> hypha.wsgi:application` This might not work. It's OK if it doesn't work - you can go on anyway.
 
-To make gunicorn start automatically with systemd see [https://docs.gunicorn.org/en/stable/deploy.html\#systemd](https://docs.gunicorn.org/en/stable/deploy.html#systemd).
+To make gunicorn start automatically with systemd see [https://docs.gunicorn.org/en/stable/deploy.html\#systemd](https://gunicorn.org/deploy/#systemd).
 
 Set up DNS so that apply.server.domain points to the server you've installed the application. Install nginx if you haven't already (`sudo apt-get install nginx`). You'll need to add a new config file for nginx in /etc/nginx/sites-available:
 
