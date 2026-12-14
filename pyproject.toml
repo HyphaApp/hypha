@@ -124,6 +124,8 @@ filterwarnings = [
 
 [tool.coverage.run]
 parallel = true
+# django_coverage_plugin needs the C tracer; on Python 3.14+ coverage defaults to sysmon.
+core = 'ctrace'
 plugins = ['django_coverage_plugin']
 omit = ['*migrations*', '*test*', 'hypa/public/*']
 

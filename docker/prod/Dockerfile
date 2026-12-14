@@ -1,7 +1,7 @@
 #
 # Builder stage.
 #
-FROM python:3.12-bookworm AS builder
+FROM python:3.14-bookworm AS builder
 
 # Add venv/bin to PATH.
 ENV PATH="/opt/app/.venv/bin:/usr/local/bin:$PATH"
@@ -55,7 +55,7 @@ RUN npm run build && python manage.py collectstatic --noinput --verbosity=0
 #
 # Production stage.
 #
-FROM python:3.12-slim-bookworm AS app
+FROM python:3.14-slim-bookworm AS app
 
 # Add venv/bin to PATH.
 ENV PATH="/opt/app/.venv/bin:/usr/local/bin:$PATH"
