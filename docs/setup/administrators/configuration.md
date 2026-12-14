@@ -325,7 +325,7 @@ Show the total (sum) of a review's scored answers instead of their average. Affe
 
 Boolean, default `false`.
 
-Hide other people's reviews, opinions, scores and recommendations on a submission from reviewers, community reviewers and partners until they have submitted their own review of it. Draft reviews do not count. This overrides the visibility set on each review, so even reviews shared with "Reviewers and Staff" are hidden until then. It affects the "Reviews & assignees" block, the review pages and adding opinions. The reviews column is removed from all submission lists for reviewers and community reviewers, also on submissions they have reviewed. Staff always see all reviews.
+Hide other people's reviews, opinions, scores and recommendations on a submission from reviewers and community reviewers until they have submitted their own review of it. Draft reviews do not count. This overrides the visibility set on each review, so even reviews shared with "Reviewers and Staff" are hidden until then. It affects the "Reviews & assignees" block, the review pages and adding opinions. The reviews column is removed from all submission lists for reviewers and community reviewers, also on submissions they have reviewed. Staff always see all reviews.
 
 ### `REVIEW_RATE_CHOICES`
 
