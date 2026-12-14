@@ -61,6 +61,12 @@ class TestProfileForm(BaseTestProfileForm):
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "Bob@example.com")
 
+    def test_unchanged_legacy_non_ascii_email_can_save(self):
+        self.user.email = "b\u0131ll@example.com"
+        self.user.save()
+        form = self.submit_form(instance=self.user, email="b\u0131ll@example.com")
+        self.assertTrue(form.is_valid(), form.errors)
+
     def test_cant_set_slack_name(self):
         slack_name = "@foobar"
         self.submit_form(instance=self.user, slack=slack_name)
@@ -150,6 +156,13 @@ class TestCustomUserAdminFormEmail(TestCase):
         user = UserFactory(email="mine@example.com")
         self.assertEqual(
             self.clean_email("Mine@example.com", instance=user), "Mine@example.com"
+        )
+
+    def test_unchanged_email_of_case_duplicate_is_allowed(self):
+        UserFactory(email="Bob@example.com")
+        user = UserFactory(email="bob@example.com")
+        self.assertEqual(
+            self.clean_email("bob@example.com", instance=user), "bob@example.com"
         )
 
     def test_rejects_non_ascii_local_part(self):

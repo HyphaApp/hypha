@@ -117,7 +117,13 @@ class CustomUserAdminFormBase:
                 self.fields[field_name].widget.attrs["data_plain"] = True
 
     def clean_email(self):
-        email = clean_ascii_email(self.cleaned_data["email"])
+        email = self.cleaned_data["email"]
+        # An unchanged address is kept as is, so an account with a legacy
+        # address (non-ASCII or a case duplicate, see check_email_addresses)
+        # can still be edited, e.g. deactivated.
+        if self.instance.pk and email == self.instance.email:
+            return email
+        email = clean_ascii_email(email)
         # Wagtail's own check only refuses an exact match, this one any case.
         if (
             User.objects.filter(email__iexact=email)
@@ -244,12 +250,15 @@ class ProfileForm(forms.ModelForm):
         return strip_html_and_nerf_urls(self.cleaned_data["full_name"])
 
     def clean_email(self):
-        email = clean_ascii_email(
-            User.objects.normalize_email(self.cleaned_data["email"])
-        )
+        email = User.objects.normalize_email(self.cleaned_data["email"])
         # Keep the stored address when the new one is the same address, e.g.
         # only differs in case, so that edit does not start the change flow.
+        # Checked before the ASCII check too, so a legacy non-ASCII address
+        # (see check_email_addresses) doesn't block saving the profile.
         current_email = self.initial.get("email")
+        if emails_match(email, current_email):
+            return current_email
+        email = clean_ascii_email(email)
         if emails_match(email, current_email):
             return current_email
         return email

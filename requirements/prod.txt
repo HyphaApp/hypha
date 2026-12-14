@@ -615,6 +615,7 @@ idna==3.20 \
     #   anyio
     #   django-anymail
     #   httpx
+    #   hypha
     #   requests
 jmespath==1.1.0 \
     --hash=sha256:472c87d80f36026ae83c6ddd0f1d05d4e510134ed462851fd5f754c8c3cbb88d \

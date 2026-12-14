@@ -92,6 +92,10 @@ class TestAsciiEmail(TestCase):
         # A lookalike domain gets its own punycode, not the one it imitates.
         assert ascii_email("bob@gma\u0131l.com") == "bob@xn--gmal-nza.com"
 
+    def test_idna_2008(self):
+        # Like browsers, not "strasse.de" as IDNA 2003 would make it.
+        assert ascii_email("kalle@stra\u00dfe.de") == "kalle@xn--strae-oqa.de"
+
     def test_non_ascii_local_part(self):
         assert ascii_email("b\u0131ll@gmail.com") is None
 
@@ -99,6 +103,8 @@ class TestAsciiEmail(TestCase):
         # Fullwidth "gmail" and the Kelvin sign become plain ASCII in IDNA.
         assert ascii_email("bob@\uff47\uff4d\uff41\uff49\uff4c.com") is None
         assert ascii_email("kate@\u212aample.com") is None
+        # A fullwidth full stop would hide a second label inside this one.
+        assert ascii_email("kalle@sj\u00f6boda\uff0ese") is None
 
 
 class TestGetUserByEmail(TestCase):
@@ -169,6 +175,19 @@ class TestEmailRatelimitKey(TestCase):
         }
 
         assert keys == {"bob@example.com"}
+
+    def test_unicode_domain_variants_share_a_key(self):
+        factory = RequestFactory()
+        keys = {
+            email_ratelimit_key("email")(None, factory.post("/", {"email": email}))
+            for email in (
+                "kalle@sj\u00f6boda.se",
+                "kalle@sjo\u0308boda.se",
+                "KALLE@xn--sjboda-xxa.se",
+            )
+        }
+
+        assert keys == {"kalle@xn--sjboda-xxa.se"}
 
     def test_falls_back_to_ip(self):
         request = RequestFactory().post("/", {}, REMOTE_ADDR="10.0.0.1")

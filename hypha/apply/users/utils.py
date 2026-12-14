@@ -2,6 +2,7 @@ import string
 import zoneinfo
 from datetime import timedelta
 
+import idna
 import nh3
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY, get_user_model
@@ -45,6 +46,10 @@ def ascii_email(email):
     "kalle@xn--sjboda-xxa.se"). Chromium-based browsers submit that for
     `<input type="email">`, other browsers may submit the address as typed. A
     non-ASCII local part has no ASCII form.
+
+    The conversion is UTS #46 non-transitional (IDNA 2008), like browsers do,
+    so "straße.de" is "xn--strae-oqa.de" and not "strasse.de" as Python's
+    built-in IDNA 2003 codec would make it.
     """
     if email.isascii():
         return email
@@ -55,12 +60,15 @@ def ascii_email(email):
     for label in domain.split("."):
         if not label.isascii():
             try:
-                label = label.encode("idna").decode("ascii")
+                label = idna.encode(label, uts46=True, transitional=False).decode(
+                    "ascii"
+                )
             except UnicodeError:
                 return None
-            # IDNA folds some letters to plain ASCII, e.g. fullwidth "ｇｍａｉｌ" to
-            # "gmail", which would turn a lookalike into the address it imitates.
-            if not label.startswith("xn--"):
+            # UTS #46 maps some characters to plain ASCII, e.g. fullwidth
+            # "ｇｍａｉｌ" to "gmail" and "．" to ".", which could turn a lookalike
+            # into the address it imitates.
+            if not label.startswith("xn--") or "." in label:
                 return None
         labels.append(label)
     return f"{local_part}@{'.'.join(labels)}"
@@ -284,8 +292,8 @@ def generate_numeric_token(length=6):
 def email_ratelimit_key(field):
     """Return a django-ratelimit key function for the email address posted in `field`.
 
-    Case and whitespace variants of an address share one bucket, like the
-    account lookups treat them as one address.
+    Case, whitespace and Unicode domain variants of an address share one
+    bucket, like the account lookups treat them as one address.
 
     Never return a constant for the missing-field case: django-ratelimit hashes
     whatever it is given, so every such request would land in a single bucket
@@ -294,8 +302,10 @@ def email_ratelimit_key(field):
     """
 
     def key(group, request):
-        email = request.POST.get(field, "").strip().lower()
-        return email or f"ip:{_get_ip(request)}"
+        email = request.POST.get(field, "").strip()
+        if not email:
+            return f"ip:{_get_ip(request)}"
+        return (ascii_email(email) or email).lower()
 
     return key
 

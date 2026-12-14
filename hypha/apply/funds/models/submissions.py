@@ -56,7 +56,11 @@ from hypha.apply.stream_forms.models import BaseStreamForm
 from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
-from hypha.apply.users.utils import get_user_by_email, strip_html_and_nerf_urls
+from hypha.apply.users.utils import (
+    ascii_email,
+    get_user_by_email,
+    strip_html_and_nerf_urls,
+)
 
 from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
 from ..workflows import (
@@ -651,8 +655,11 @@ class ApplicationSubmission(
             User = get_user_model()
             if "skip_account_creation_notification" in self.form_data:
                 self.form_data.pop("skip_account_creation_notification", None)
-                # Stripped like the lookups do, else the next lookup would miss it.
-                email = (email or "").strip()
+                # Stripped and in ASCII like the lookups expect, else the next
+                # lookup would miss it. The form already rejects the rest.
+                email = ascii_email((email or "").strip())
+                if not email:
+                    raise ValueError("The given email has no ASCII form")
                 # Case-insensitive, like in get_or_create_and_notify().
                 self.user = get_user_by_email(email)
                 if self.user is None:

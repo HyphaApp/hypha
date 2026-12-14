@@ -25,6 +25,7 @@ from .roles import (
     TEAMADMIN_GROUP_NAME,
 )
 from .utils import (
+    ascii_email,
     get_user_by_email,
     is_user_already_registered,
     send_activation_email,
@@ -104,7 +105,10 @@ class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
         """
         if not email:
             raise ValueError("The given email must be set")
-        email = self.normalize_email(email)
+        # Stored in ASCII like the lookups expect, see ascii_email().
+        email = ascii_email(self.normalize_email(email.strip()))
+        if not email:
+            raise ValueError("The given email has no ASCII form")
         is_registered, reason = is_user_already_registered(email)
         if is_registered:
             raise ValueError(reason)
@@ -177,7 +181,12 @@ class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
         if defaults is None:
             defaults = {}
 
-        email = kwargs.get("email")
+        # Stored in ASCII like the lookups expect, see ascii_email(). The forms
+        # already reject addresses without an ASCII form.
+        email = ascii_email((kwargs.get("email") or "").strip())
+        if not email:
+            raise ValueError("The given email has no ASCII form")
+        kwargs["email"] = email
         redirect_url = ""
         if "redirect_url" in kwargs:
             redirect_url = kwargs.pop("redirect_url")

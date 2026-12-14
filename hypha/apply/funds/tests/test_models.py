@@ -1123,3 +1123,8 @@ class TestEnsureUserHasAccountSkipNotification(TestCase):
         submission = self.make_submission("Bob@example.com")
         with self.assertRaisesMessage(IntegrityError, "Found an inactive account"):
             submission.ensure_user_has_account()
+
+    def test_unicode_domain_stored_as_punycode(self):
+        submission = self.make_submission("kalle@sjöboda.se")
+        submission.ensure_user_has_account()
+        self.assertEqual(submission.user.email, "kalle@xn--sjboda-xxa.se")
