@@ -296,7 +296,11 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
 @user_passes_test(is_apply_staff_or_reviewer_required)
 @require_http_methods(["GET"])
 def partial_reviews_decisions(request: HttpRequest) -> HttpResponse:
-    if settings.REVIEW_HIDE_UNTIL_OWN_REVIEW and request.user.is_reviewer:
+    if (
+        settings.REVIEW_HIDE_UNTIL_OWN_REVIEW
+        and request.user.is_reviewer
+        and not request.user.is_apply_staff
+    ):
         # The reviews column is not shown to reviewers, see
         # hypha.core.context_processors.submissions_table_excluded_fields.
         return HttpResponse()

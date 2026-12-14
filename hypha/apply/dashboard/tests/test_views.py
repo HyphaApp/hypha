@@ -28,12 +28,14 @@ from hypha.apply.projects.tests.factories import (
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
 from hypha.apply.todo.options import REVIEW_DRAFT
 from hypha.apply.todo.views import add_task_to_user
+from hypha.apply.users.roles import REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
     AdminFactory,
     ApplicantFactory,
     CommunityReviewerFactory,
     ContractingFactory,
     FinanceFactory,
+    GroupFactory,
     ReviewerFactory,
     StaffFactory,
     StaffWithoutWagtailAdminAccessFactory,
@@ -355,21 +357,41 @@ class TestCommunityDashboardReviewsColumn(BaseViewTestCase):
         # Listed under "Your previous reviews".
         ReviewFactory(submission=self.submission, author__reviewer=self.user)
 
-    def reviews_card_url(self):
-        return reverse(
-            "funds:submissions:partial-reviews-card", args=[self.submission.id]
+    def test_reviews_column_hidden(self):
+        # Community reviewers can't load the column, see partial_reviews_decisions,
+        # so it is hidden also with REVIEW_HIDE_UNTIL_OWN_REVIEW off.
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertNotContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "funds:submissions:partial-reviews-card", args=[self.submission.id]
+            ),
+        )
+
+
+class TestStaffReviewerDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = StaffFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.user.groups.add(GroupFactory(name=REVIEWER_GROUP_NAME))
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
         )
 
     @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
-    def test_reviews_column_hidden(self):
-        response = self.get_page()
-        self.assertContains(response, self.submission.title)
-        self.assertNotContains(response, self.reviews_card_url())
-
-    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=False)
     def test_reviews_column_shown(self):
         response = self.get_page()
-        self.assertContains(response, self.reviews_card_url())
+        self.assertContains(response, self.submission.title)
+        self.assertContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
 
 
 class TestReviewerDashboardRedirect(BaseViewTestCase):
