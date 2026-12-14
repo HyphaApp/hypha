@@ -216,7 +216,9 @@ How submission titles are shown, e.g. in lists, e-mails and project titles. Avai
 
 String, default `{full_name}`.
 
-Template for the application title when the "Hide and set auto value" option is checked on an application form's title field. The field is then hidden from applicants and the title is set from this template every time the application is saved, so it follows e.g. changes to the applicant's name. Available placeholders are `{full_name}`, `{fund_name}` and `{round}`. An invalid template falls back to `{full_name}`.
+Template for the application title when the "Hide and set auto value" option is checked on an application form's title field. The field is then hidden from applicants and the title is set from this template when the application is submitted or edited. A change to the applicant's name in their account shows up in the title the next time the application is edited. Available placeholders are `{full_name}`, `{fund_name}` and `{round}`. An invalid template falls back to `{full_name}`. The title is cut to the title field's "Max length", if one is set.
+
+Note that the title is shown to everyone who can see the application, including reviewers and partners, on dashboards, in notifications and as the project title. With `{full_name}` in the template the applicant's identity is revealed, even when `HIDE_IDENTITY_FROM_REVIEWERS` is on.
 
 ### `SUBMISSIONS_COAPPLICANT_INVITES_LIMIT`
 

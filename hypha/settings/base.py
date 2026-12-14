@@ -87,6 +87,9 @@ SUBMISSION_TITLE_TEXT_TEMPLATE = env(
 
 # Used as the title when the title field is set to "Hide and set auto value".
 # Available placeholders: {full_name}, {fund_name} and {round}
+# The title is shown to everyone who can see the application, including
+# reviewers and partners. With {full_name} the applicant's identity is
+# revealed, even when HIDE_IDENTITY_FROM_REVIEWERS is on.
 SUBMISSION_AUTO_TITLE_TEMPLATE = env(
     "SUBMISSION_AUTO_TITLE_TEMPLATE", default="{full_name}"
 )

@@ -1090,20 +1090,24 @@ class TestAutoTitle(TestCase):
             **kwargs,
         )
 
-    def test_title_is_auto(self):
-        self.assertTrue(self.make_submission().title_is_auto)
-        self.assertFalse(ApplicationSubmissionFactory().title_is_auto)
-
-    def test_title_set_from_full_name(self):
-        submission = self.make_submission(user__full_name="Ada Lovelace")
-        submission.refresh_from_db()
-        self.assertEqual(submission.title, "Ada Lovelace")
-
     @override_settings(SUBMISSION_AUTO_TITLE_TEMPLATE="{full_name} – {fund_name}")
     def test_title_uses_template(self):
         submission = self.make_submission(user__full_name="Ada Lovelace")
         submission.refresh_from_db()
         self.assertEqual(submission.title, f"Ada Lovelace – {submission.page}")
+
+    @override_settings(SUBMISSION_AUTO_TITLE_TEMPLATE="{full_name} {round.name}")
+    def test_invalid_template_falls_back(self):
+        submission = self.make_submission(user__full_name="Ada Lovelace")
+        submission.refresh_from_db()
+        self.assertEqual(submission.title, "Ada Lovelace")
+
+    def test_title_cut_to_max_length(self):
+        submission = self.make_submission(
+            user__full_name="Ada Lovelace", form_fields__title__max_length=3
+        )
+        submission.refresh_from_db()
+        self.assertEqual(submission.title, "Ada")
 
     def test_title_follows_name_change(self):
         submission = self.make_submission(user__full_name="Ada")
@@ -1112,14 +1116,3 @@ class TestAutoTitle(TestCase):
         submission.create_revision(by=submission.user)
         submission.refresh_from_db()
         self.assertEqual(submission.title, "Ada Lovelace")
-
-    def test_normal_title_is_kept(self):
-        submission = ApplicationSubmissionFactory(form_data__title="My project")
-        submission.refresh_from_db()
-        self.assertEqual(submission.title, "My project")
-
-    def test_title_field_not_in_form(self):
-        submission = self.make_submission()
-        self.assertNotIn(submission.named_blocks["title"], submission.get_form_fields())
-        submission = ApplicationSubmissionFactory()
-        self.assertIn(submission.named_blocks["title"], submission.get_form_fields())

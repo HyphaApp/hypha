@@ -582,19 +582,25 @@ class ApplicationSubmission(
     def _get_object_status(self):
         return self.status
 
+    def _get_title_field(self):
+        """Return the form's title field (stream child), or None."""
+        for field in self.form_fields:
+            if isinstance(field.block, TitleBlock):
+                return field
+        return None
+
     @property
     def title_is_auto(self):
         """True if the form's title field is set to "Hide and set auto value"."""
-        for field in self.form_fields:
-            if isinstance(field.block, TitleBlock):
-                return field.block.is_hidden(field.value)
-        return False
+        field = self._get_title_field()
+        return bool(field and field.block.is_hidden(field.value))
 
     def get_auto_title(self):
         """Return a title built from the SUBMISSION_AUTO_TITLE_TEMPLATE setting.
 
         Falls back to the applicant's full name if the template is invalid, so
-        a misconfigured setting can not break saving submissions.
+        a misconfigured setting can not break saving submissions. The title is
+        cut to the title field's max length, if one is set.
         """
         full_name = self.form_data.get("full_name", "")
         ctx = {
@@ -604,9 +610,15 @@ class ApplicationSubmission(
         }
         try:
             title = settings.SUBMISSION_AUTO_TITLE_TEMPLATE.format(**ctx)
-        except (KeyError, IndexError, ValueError):
+        except Exception:
+            # Any template error, e.g. KeyError, AttributeError or TypeError.
             title = full_name
-        return strip_tags(title)
+        title = strip_tags(title)
+        field = self._get_title_field()
+        max_length = field.value.get("max_length") if field else None
+        if max_length:
+            title = title[:max_length]
+        return title
 
     @property
     def title_text_display(self):
