@@ -2265,3 +2265,53 @@ class TestPartialReviewsCardVisibility(TestCase):
         self.assertContains(response, "Community Own-Reviewer")
         self.assertContains(response, "Visible Shared-Reviewer")
         self.assertContains(response, "Hidden Private-Reviewer")
+
+
+@override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+class TestReviewsCardHiddenUntilOwnReview(TestCase):
+    def setUp(self):
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2
+        )
+        self.reviewer = ReviewerFactory()
+        AssignedReviewersFactory(submission=self.submission, reviewer=self.reviewer)
+        ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(full_name="Other Shared-Reviewer"),
+            visibility_reviewer=True,
+        )
+        self.card_url = reverse(
+            "funds:submissions:partial-reviews-card", args=[self.submission.id]
+        )
+        self.detail_url = self.submission.get_absolute_url()
+        self.client.force_login(self.reviewer)
+
+    def test_card_not_loaded_without_own_review(self):
+        response = self.client.get(self.detail_url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, self.card_url)
+
+    def test_card_empty_without_own_review(self):
+        response = self.client.get(self.card_url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"")
+
+    def test_card_shown_with_own_review(self):
+        ReviewFactory(submission=self.submission, author__reviewer=self.reviewer)
+        response = self.client.get(self.detail_url, secure=True)
+        self.assertContains(response, self.card_url)
+        response = self.client.get(self.card_url, secure=True)
+        self.assertContains(response, "Other Shared-Reviewer")
+
+    def test_community_card_not_loaded_without_own_review(self):
+        submission = ApplicationSubmissionFactory(
+            status="com_community_review",
+            workflow_name=RequestCommunity.admin_name,
+        )
+        self.client.force_login(CommunityReviewerFactory())
+        response = self.client.get(submission.get_absolute_url(), secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(
+            response,
+            reverse("funds:submissions:partial-reviews-card", args=[submission.id]),
+        )
