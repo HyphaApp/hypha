@@ -31,6 +31,7 @@ from hypha.apply.funds.tests.factories import (
 from hypha.apply.funds.views.submission_detail import SubmissionDetailView
 from hypha.apply.funds.views.submission_edit import BaseSubmissionEditView
 from hypha.apply.funds.workflows import DRAFT_STATE, INITIAL_STATE
+from hypha.apply.funds.workflows.registry import RequestCommunity
 from hypha.apply.projects.models import Project
 from hypha.apply.projects.models.project import CONTRACTING
 from hypha.apply.projects.tests.factories import ProjectFactory
@@ -2219,3 +2220,48 @@ class TestSubmissionExportStatus(BaseViewTestCase):
 
     def test_without_current_url_header(self):
         self.assertEqual(self.get_start_export_url(), "?format=csv")
+
+
+class TestPartialReviewsCardVisibility(TestCase):
+    def setUp(self):
+        self.submission = ApplicationSubmissionFactory(
+            status="com_community_review",
+            workflow_name=RequestCommunity.admin_name,
+        )
+        self.community_reviewer = CommunityReviewerFactory(
+            full_name="Community Own-Reviewer"
+        )
+        ReviewFactory(
+            submission=self.submission,
+            author__reviewer=self.community_reviewer,
+            visibility_reviewer=True,
+        )
+        ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(full_name="Visible Shared-Reviewer"),
+            visibility_reviewer=True,
+        )
+        ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(full_name="Hidden Private-Reviewer"),
+            visibility_private=True,
+        )
+        self.url = reverse(
+            "funds:submissions:partial-reviews-card", args=[self.submission.id]
+        )
+
+    def test_community_reviewer_does_not_see_private_reviews(self):
+        self.client.force_login(self.community_reviewer)
+        response = self.client.get(self.url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Community Own-Reviewer")
+        self.assertContains(response, "Visible Shared-Reviewer")
+        self.assertNotContains(response, "Hidden Private-Reviewer")
+
+    def test_staff_sees_all_reviews(self):
+        self.client.force_login(StaffFactory())
+        response = self.client.get(self.url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Community Own-Reviewer")
+        self.assertContains(response, "Visible Shared-Reviewer")
+        self.assertContains(response, "Hidden Private-Reviewer")
