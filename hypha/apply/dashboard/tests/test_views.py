@@ -6,6 +6,7 @@ from hypha.apply.funds.tests.factories import (
     ApplicationSubmissionFactory,
     InvitedToProposalFactory,
 )
+from hypha.apply.funds.workflows.registry import RequestCommunity
 from hypha.apply.projects.models.invoice import (
     APPROVED_BY_STAFF,
     CHANGES_REQUESTED_BY_STAFF,
@@ -28,6 +29,7 @@ from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFacto
 from hypha.apply.users.tests.factories import (
     AdminFactory,
     ApplicantFactory,
+    CommunityReviewerFactory,
     ContractingFactory,
     FinanceFactory,
     ReviewerFactory,
@@ -322,6 +324,37 @@ class TestReviewerDashboardReviewsColumn(BaseViewTestCase):
         self.assertContains(
             response, reverse("funds:submissions:partial-reviews-decisions")
         )
+
+
+class TestCommunityDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = CommunityReviewerFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="com_community_review",
+            workflow_name=RequestCommunity.admin_name,
+        )
+        # Listed under "Your previous reviews".
+        ReviewFactory(submission=self.submission, author__reviewer=self.user)
+
+    def reviews_card_url(self):
+        return reverse(
+            "funds:submissions:partial-reviews-card", args=[self.submission.id]
+        )
+
+    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+    def test_reviews_column_hidden(self):
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertNotContains(response, self.reviews_card_url())
+
+    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=False)
+    def test_reviews_column_shown(self):
+        response = self.get_page()
+        self.assertContains(response, self.reviews_card_url())
 
 
 class TestReviewerDashboardRedirect(BaseViewTestCase):

@@ -7,12 +7,14 @@ from hypha.home.models import ApplyHomePage
 def submissions_table_excluded_fields(request):
     """The submission table columns to hide from the user.
 
-    With REVIEW_HIDE_UNTIL_OWN_REVIEW reviewers never see the reviews column,
-    it would show them other people's reviews.
+    With REVIEW_HIDE_UNTIL_OWN_REVIEW reviewers and community reviewers never
+    see the reviews column, it would show them other people's reviews.
     """
     excluded_fields = settings.SUBMISSIONS_TABLE_EXCLUDED_FIELDS
-    if settings.REVIEW_HIDE_UNTIL_OWN_REVIEW and getattr(
-        request.user, "is_reviewer", False
+    user = request.user
+    if settings.REVIEW_HIDE_UNTIL_OWN_REVIEW and (
+        getattr(user, "is_reviewer", False)
+        or getattr(user, "is_community_reviewer", False)
     ):
         excluded_fields = [*excluded_fields, "reviews"]
     return excluded_fields

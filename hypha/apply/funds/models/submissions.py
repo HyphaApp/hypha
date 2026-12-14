@@ -137,11 +137,12 @@ class ApplicationSubmissionQueryset(JSONOrderable):
         qs = self.filter(
             Q(status__in=COMMUNITY_REVIEW_PHASES),
             ~Q(user=user),
-            ~Q(reviews__author=user)
-            | (Q(reviews__author=user) & Q(reviews__is_draft=True)),
+            ~Q(reviews__author__reviewer=user)
+            | (Q(reviews__author__reviewer=user) & Q(reviews__is_draft=True)),
         )
         qs = qs.exclude(
-            reviews__opinions__opinion=AGREE, reviews__opinions__author=user
+            reviews__opinions__opinion=AGREE,
+            reviews__opinions__author__reviewer=user,
         )
         return qs.distinct()
 

@@ -268,8 +268,9 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
 
     assigned_reviewers = submission.assigned.review_order()
 
-    if not request.user.is_org_faculty and request.user.is_reviewer:
-        # Only show external reviewers info on reviews that have visibility set to REVIEWER
+    if not request.user.is_org_faculty:
+        # Only show reviewers, community reviewers and others outside the
+        # organisation info on reviews that have visibility set to REVIEWER
         assigned_reviewers = assigned_reviewers.filter(
             Q(review__visibility=REVIEWER) | Q(reviewer=request.user)
         )
