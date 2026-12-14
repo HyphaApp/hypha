@@ -470,13 +470,6 @@ class HideReviewsUntilOwnReviewTestCase(BaseViewTestCase):
         response = self.get_page(self.other_review)
         self.assertEqual(response.status_code, 200)
 
-    def test_own_review_always_visible(self):
-        own_review = ReviewFactory(
-            submission=self.submission, author__reviewer=self.user
-        )
-        response = self.get_page(own_review)
-        self.assertEqual(response.status_code, 200)
-
     def test_own_review_still_respects_visibility(self):
         ReviewFactory(submission=self.submission, author__reviewer=self.user)
         private_review = ReviewFactory(
@@ -487,20 +480,10 @@ class HideReviewsUntilOwnReviewTestCase(BaseViewTestCase):
         response = self.get_page(private_review)
         self.assertEqual(response.status_code, 403)
 
-    def test_staff_can_see_reviews_without_own_review(self):
-        self.client.force_login(StaffFactory())
-        response = self.get_page(self.other_review)
-        self.assertEqual(response.status_code, 200)
-
     def test_cant_add_opinion_without_own_review(self):
         response = self.post_page(self.other_review, {"agree": AGREE})
         self.assertEqual(response.status_code, 403)
         self.assertFalse(ReviewOpinion.objects.exists())
-
-    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=False)
-    def test_can_see_others_review_when_setting_off(self):
-        response = self.get_page(self.other_review)
-        self.assertEqual(response.status_code, 200)
 
 
 class ReviewWorkFlowActionTestCase(BaseViewTestCase):

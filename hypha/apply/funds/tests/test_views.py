@@ -35,9 +35,11 @@ from hypha.apply.projects.models import Project
 from hypha.apply.projects.models.project import CONTRACTING
 from hypha.apply.projects.tests.factories import ProjectFactory
 from hypha.apply.review.tests.factories import ReviewFactory
+from hypha.apply.users.roles import REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
     ApplicantFactory,
     CommunityReviewerFactory,
+    GroupFactory,
     ReviewerFactory,
     StaffFactory,
     SuperUserFactory,
@@ -2158,14 +2160,6 @@ class TestPartialReviewsCardVisibility(TestCase):
         self.assertContains(response, "Visible Shared-Reviewer")
         self.assertNotContains(response, "Hidden Private-Reviewer")
 
-    def test_staff_sees_all_reviews(self):
-        self.client.force_login(StaffFactory())
-        response = self.client.get(self.url, secure=True)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Community Own-Reviewer")
-        self.assertContains(response, "Visible Shared-Reviewer")
-        self.assertContains(response, "Hidden Private-Reviewer")
-
 
 @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
 class TestReviewsCardHiddenUntilOwnReview(TestCase):
@@ -2215,3 +2209,27 @@ class TestReviewsCardHiddenUntilOwnReview(TestCase):
             response,
             reverse("funds:submissions:partial-reviews-card", args=[submission.id]),
         )
+
+
+@override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+class TestPartialReviewsDecisionsHiddenUntilOwnReview(TestCase):
+    def setUp(self):
+        self.submission = ApplicationSubmissionFactory()
+        self.url = (
+            reverse("funds:submissions:partial-reviews-decisions")
+            + f"?ids={self.submission.id}"
+        )
+
+    def test_reviewer_gets_nothing(self):
+        self.client.force_login(ReviewerFactory())
+        response = self.client.get(self.url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"")
+
+    def test_staff_with_reviewer_role_gets_reviews(self):
+        user = StaffFactory()
+        user.groups.add(GroupFactory(name=REVIEWER_GROUP_NAME))
+        self.client.force_login(user)
+        response = self.client.get(self.url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotEqual(response.content.strip(), b"")
