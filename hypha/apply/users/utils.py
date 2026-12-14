@@ -32,6 +32,10 @@ def humanize_timeout(seconds):
     return timesince(now - timedelta(seconds=seconds), now).replace("\xa0", " ")
 
 
+# RFC 5321 path limit, and the max_length of User.email.
+EMAIL_MAX_LENGTH = 254
+
+
 def ascii_email(email):
     """Return `email` with a non-ASCII domain in punycode, or None if it has no ASCII form.
 
@@ -51,6 +55,11 @@ def ascii_email(email):
     so "straße.de" is "xn--strae-oqa.de" and not "strasse.de" as Python's
     built-in IDNA 2003 codec would make it.
     """
+    # No valid address is longer, and punycode only makes a domain longer. The
+    # cap also keeps the IDNA work small for unvalidated input, e.g. in
+    # email_ratelimit_key() which runs before any form validation.
+    if len(email) > EMAIL_MAX_LENGTH:
+        return None
     if email.isascii():
         return email
     local_part, at, domain = email.rpartition("@")

@@ -189,6 +189,13 @@ class TestEmailRatelimitKey(TestCase):
 
         assert keys == {"kalle@xn--sjboda-xxa.se"}
 
+    def test_long_input_is_cheap(self):
+        # Many short non-ASCII labels would each go through IDNA.
+        email = "a@" + ".".join(["\u00f6"] * 100_000)
+        request = RequestFactory().post("/", {"email": email})
+
+        assert email_ratelimit_key("email")(None, request) == email
+
     def test_falls_back_to_ip(self):
         request = RequestFactory().post("/", {}, REMOTE_ADDR="10.0.0.1")
 
