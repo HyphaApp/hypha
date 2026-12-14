@@ -86,7 +86,7 @@ SUBMISSION_TITLE_TEXT_TEMPLATE = env(
 )
 
 # Used as the title when the title field is set to "Hide and set auto value".
-# Possible values are: "full_name", "fund_name" and "round"
+# Available placeholders: {full_name}, {fund_name} and {round}
 SUBMISSION_AUTO_TITLE_TEMPLATE = env(
     "SUBMISSION_AUTO_TITLE_TEMPLATE", default="{full_name}"
 )

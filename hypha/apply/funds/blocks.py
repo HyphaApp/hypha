@@ -122,9 +122,8 @@ class TitleBlock(ApplicationMustIncludeFieldBlock):
         default=False,
         label=_("Hide and set auto value"),
         help_text=_(
-            "Hide this field from the applicant and set the title automatically, "
-            "by default to the applicant's name. The format is set with the "
-            "SUBMISSION_AUTO_TITLE_TEMPLATE setting."
+            "Hide this field from applicants and set the title automatically, "
+            "by default to the applicant's name."
         ),
     )
 

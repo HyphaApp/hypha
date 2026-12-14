@@ -7,7 +7,7 @@ from django.db import migrations
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("funds", "0141_applicationsubmission_form_data_gin"),
+        ("funds", "0142_applicationbase_allow_copying_to_clipboard_and_more"),
     ]
 
     operations = [
@@ -376,7 +376,7 @@ class Migration(migrations.Migration):
                         (),
                         {
                             "default": False,
-                            "help_text": "Hide this field from the applicant and set the title automatically, by default to the applicant's name. The format is set with the SUBMISSION_AUTO_TITLE_TEMPLATE setting.",
+                            "help_text": "Hide this field from applicants and set the title automatically, by default to the applicant's name.",
                             "label": "Hide and set auto value",
                             "required": False,
                         },
@@ -841,7 +841,7 @@ class Migration(migrations.Migration):
                         (),
                         {
                             "default": False,
-                            "help_text": "Hide this field from the applicant and set the title automatically, by default to the applicant's name. The format is set with the SUBMISSION_AUTO_TITLE_TEMPLATE setting.",
+                            "help_text": "Hide this field from applicants and set the title automatically, by default to the applicant's name.",
                             "label": "Hide and set auto value",
                             "required": False,
                         },

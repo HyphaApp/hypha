@@ -57,7 +57,7 @@ from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
 
-from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
+from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock, TitleBlock
 from ..workflows import (
     PHASES,
     WORKFLOWS,
@@ -586,18 +586,27 @@ class ApplicationSubmission(
     def title_is_auto(self):
         """True if the form's title field is set to "Hide and set auto value"."""
         for field in self.form_fields:
-            if field.block.name == "title":
+            if isinstance(field.block, TitleBlock):
                 return field.block.is_hidden(field.value)
         return False
 
     def get_auto_title(self):
-        """Return a title built from the SUBMISSION_AUTO_TITLE_TEMPLATE setting."""
+        """Return a title built from the SUBMISSION_AUTO_TITLE_TEMPLATE setting.
+
+        Falls back to the applicant's full name if the template is invalid, so
+        a misconfigured setting can not break saving submissions.
+        """
+        full_name = self.form_data.get("full_name", "")
         ctx = {
-            "full_name": self.form_data.get("full_name", ""),
+            "full_name": full_name,
             "fund_name": self.fund_name,
             "round": self.round if self.round else self.page,
         }
-        return strip_tags(settings.SUBMISSION_AUTO_TITLE_TEMPLATE.format(**ctx))
+        try:
+            title = settings.SUBMISSION_AUTO_TITLE_TEMPLATE.format(**ctx)
+        except (KeyError, IndexError, ValueError):
+            title = full_name
+        return strip_tags(title)
 
     @property
     def title_text_display(self):
