@@ -251,11 +251,29 @@ template_map = {
 }
 
 
+def user_can_act_on_task(user, task, related_obj):
+    """Hide tasks the user can no longer act on, e.g. a review draft on a
+    submission that has left the review phase. The task itself is kept so it
+    shows up again if the user regains access.
+    """
+    if task.code == REVIEW_DRAFT:
+        # Imported here as review.views imports this module.
+        from hypha.apply.review.views import can_review_submission
+
+        return related_obj.is_draft and can_review_submission(
+            user, related_obj.submission
+        )
+    return True
+
+
 def get_task_template(request, task, **kwargs):
     related_obj = task.related_object
     code = task.code
     # if related_object is none/deleted and task remain there(edge case, avoiding 500)
     if not related_obj:
+        return None
+
+    if not user_can_act_on_task(request.user, task, related_obj):
         return None
 
     templates = copy.deepcopy(template_map)

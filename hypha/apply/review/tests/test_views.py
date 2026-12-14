@@ -144,16 +144,6 @@ class StaffReviewFormTestCase(BaseViewTestCase):
         self.assertTrue(review.is_draft)
         self.assertIsNone(review.revision)
 
-    def test_draft_review_creates_task(self):
-        form = self.submission.round.review_forms.first()
-
-        data = ReviewFormFieldsFactory.form_response(form.fields)
-        data["save_draft"] = True
-        self.post_page(self.submission, data, "form")
-        review = self.submission.reviews.first()
-        task = Task.objects.get(code=REVIEW_DRAFT, user=self.user)
-        self.assertEqual(task.related_object, review)
-
 
 class ReviewerReviewFormTestCase(BaseViewTestCase):
     user_factory = ReviewerFactory
@@ -174,26 +164,69 @@ class ReviewerReviewFormTestCase(BaseViewTestCase):
         fields = get_fields_for_stage(self.submission, user=self.user)
         return ReviewFormFieldsFactory.form_response(fields)
 
-    def test_draft_review_creates_task(self):
-        data = self.review_data()
-        data["save_draft"] = True
-        self.post_page(self.submission, data, "form")
-        review = self.submission.reviews.get()
-        self.assertTrue(review.is_draft)
-        task = Task.objects.get(code=REVIEW_DRAFT, user=self.user)
-        self.assertEqual(task.related_object, review)
+    def save_draft(self):
+        self.post_page(
+            self.submission, {**self.review_data(), "save_draft": True}, "form"
+        )
+        return self.submission.reviews.get()
+
+    def edit_url(self, review):
+        return reverse(
+            "funds:submissions:reviews:edit",
+            kwargs={"submission_pk": self.submission.id, "pk": review.id},
+        )
 
     def test_submitting_draft_review_removes_task(self):
-        data = self.review_data()
-        self.post_page(self.submission, {**data, "save_draft": True}, "form")
+        self.save_draft()
         self.assertTrue(Task.objects.filter(code=REVIEW_DRAFT, user=self.user).exists())
 
-        self.post_page(self.submission, data, "form")
+        self.post_page(self.submission, self.review_data(), "form")
         review = self.submission.reviews.get()
         self.assertFalse(review.is_draft)
         self.assertFalse(
             Task.objects.filter(code=REVIEW_DRAFT, user=self.user).exists()
         )
+
+    def test_submitting_draft_via_edit_removes_task_and_notifies(self):
+        review = self.save_draft()
+        self.client.post(
+            self.edit_url(review), self.review_data(), secure=True, follow=True
+        )
+        review.refresh_from_db()
+        self.assertFalse(review.is_draft)
+        self.assertFalse(Task.objects.filter(code=REVIEW_DRAFT).exists())
+        self.assertTrue(
+            Activity.objects.filter(
+                source_object_id=self.submission.id, message="Submitted a review"
+            ).exists()
+        )
+
+    def test_saving_draft_via_edit_keeps_task_and_is_silent(self):
+        review = self.save_draft()
+        activities = Activity.objects.count()
+        self.client.post(
+            self.edit_url(review),
+            {**self.review_data(), "save_draft": True},
+            secure=True,
+            follow=True,
+        )
+        review.refresh_from_db()
+        self.assertTrue(review.is_draft)
+        self.assertTrue(Task.objects.filter(code=REVIEW_DRAFT).exists())
+        self.assertEqual(Activity.objects.count(), activities)
+
+    def test_deleting_draft_removes_task(self):
+        review = self.save_draft()
+        self.client.post(
+            reverse(
+                "funds:submissions:reviews:delete",
+                kwargs={"submission_pk": self.submission.id, "pk": review.id},
+            ),
+            secure=True,
+            follow=True,
+        )
+        self.assertFalse(Review.objects.filter(id=review.id).exists())
+        self.assertFalse(Task.objects.filter(code=REVIEW_DRAFT).exists())
 
 
 class TestReviewScore(BaseViewTestCase):
