@@ -1,11 +1,13 @@
 import copy
 import math
+from typing import Any
 
 from django import forms, template
 from django.utils.translation import gettext as _
 from django_filters.fields import DateRangeField
 
 from hypha.apply.categories.models import MetaTerm
+from hypha.apply.search.constants import CONSTANTS_TRANSLATE_MAP
 from hypha.apply.users.models import User
 
 register = template.Library()
@@ -105,3 +107,18 @@ def get_display_name_from_id(user_id: int) -> str:
 @register.filter
 def get_meta_term_from_id(meta_term_id: int) -> str:
     return MetaTerm.objects.get(id=meta_term_id).name
+
+
+@register.simple_tag
+def get_filter_and_value_string(qualifier: str, value: Any) -> str:
+    """With the provided qualifier (in all caps), pulls the corresponding value from the translated querybar map.
+    Appends a colon & attempts to get the provided value from the translation map as well.
+
+    Args:
+        qualifier: An existing key from `CONSTANTS_TRANSLATE_MAP`
+        value: Either an existing key from `CONSTANTS_TRANSLATE_MAP` or any value to be appended after the `<qualifier>:`
+
+    Returns:
+        str: the concatenated filter/value string with translated values.
+    """
+    return f"{CONSTANTS_TRANSLATE_MAP.get(qualifier)}:{CONSTANTS_TRANSLATE_MAP.get(value, value)}"
