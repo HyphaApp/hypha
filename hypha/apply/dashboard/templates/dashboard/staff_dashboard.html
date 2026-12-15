@@ -1,6 +1,6 @@
 {% extends "base-apply.html" %}
 {% load render_table from django_tables2 %}
-{% load i18n static nh3_tags markdown_tags heroicons %}
+{% load i18n static nh3_tags markdown_tags heroicons table_tags %}
 
 {% block title %}{% trans "Dashboard" %}{% endblock %}
 
@@ -77,14 +77,15 @@
         </section>
 
         {% if my_flagged.count %}
+            {% get_filter_and_value_string "FLAGGED" "AT_ME" as flag_me_str %}
             <section id="submissions-flagged">
                 <h2 class="section-header">
-                    <a href="{% url "apply:submissions:list" %}?query=flagged:@me">
+                    <a href="{% url 'apply:submissions:list' %}?query={{ flag_me_str }}">
                         Your flagged submissions <span class="badge badge-soft badge-secondary">{{ my_flagged.count }}</span>
                     </a>
                 </h2>
                 <c-submission-list
-                    show_more_link="{% url 'apply:submissions:list' %}?query=flagged:@me"
+                    show_more_link="{% url 'apply:submissions:list' %}?query={{ flag_me_str }}"
                     variant="table"
                     rounded-top
                     :submissions="my_flagged.objects"
@@ -134,14 +135,15 @@
 
         {% if my_reviewed.count %}
             <section>
+                {% get_filter_and_value_string "REVIEWED_BY" "AT_ME" as reviewed_by_me_str %}
                 <h2 class="section-header">
-                    <a href="{% url "apply:submissions:list" %}?query=reviewed-by:@me">
+                    <a href="{% url 'apply:submissions:list' %}?query={{ reviewed_by_me_str}}">
                         {% trans "Your previous reviews" %} <span class="badge badge-soft badge-secondary">{{ my_reviewed.count }}</span>
                     </a>
                 </h2>
 
                 <c-submission-list
-                    show_more_link="{% url 'apply:submissions:list' %}?query=reviewed-by:@me"
+                    show_more_link="{% url 'apply:submissions:list' %}?query={{ reviewed_by_me_str}}"
                     variant="table"
                     rounded-top
                     :submissions="my_reviewed.objects"

@@ -1,7 +1,9 @@
-{% load i18n %}
+{% load i18n table_tags %}
 
+
+{% get_filter_and_value_string "REVIEWER" "AT_ME" as reviewer_me_str %}
 <h2 class="section-header">
-    <a href="{% url "apply:submissions:list" %}?query=reviewer:@me">
+    <a href="{% url 'apply:submissions:list' %}?query={{ reviewer_me_str }}">
         {% trans "Submissions waiting for your review" %}
         <span class="badge badge-soft badge-secondary">{{ in_review_count }}</span>
     </a>
@@ -9,7 +11,7 @@
 
 {% if my_review %}
     <c-submission-list
-        show_more_link="{% url 'apply:submissions:list' %}?query=reviewer:@me"
+        show_more_link="{% url 'apply:submissions:list' %}?query={{ reviewer_me_str }}"
         variant="table"
         rounded-top
         :submissions="my_review"
