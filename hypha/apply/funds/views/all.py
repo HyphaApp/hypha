@@ -92,7 +92,7 @@ def submissions_all(
     selected_funds = filter_non_digits(request.GET.getlist("fund", []))
     selected_rounds = filter_non_digits(request.GET.getlist("round", []))
     selected_leads = filter_non_digits(request.GET.getlist("lead", []))
-    selected_applicants = filter_non_digits(request.GET.getlist("applicant", []))
+    selected_applicants = filter_non_digits(request.GET.getlist("applicants", []))
     selected_statuses = request.GET.getlist("status")
     selected_screening_statuses = filter_non_digits(
         request.GET.getlist("screening_statuses", [])
@@ -177,7 +177,9 @@ def submissions_all(
     if filter_is := search_filters.get(search_constants.IS):
         if search_constants.ARCHIVED in filter_is:
             qs = qs.filter(is_archive=True)
-        if search_constants.ACTIVE in filter_is:
+        if (
+            search_constants.ACTIVE in filter_is or "open" in filter_is
+        ):  # Open included for legacy link support, active used to be `open`
             qs = qs.active().current()
 
     if search_term:

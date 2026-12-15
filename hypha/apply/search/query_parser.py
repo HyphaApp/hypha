@@ -73,7 +73,7 @@ class QueryTransformer(Transformer):
             return clean_func(value, **kwargs)
         return value
 
-    def clean_email_field(self, value: str, qs: None | QuerySet = None) -> list[int]:
+    def clean_email_field(self, value: str, qs: None | QuerySet = None) -> int:
         """Takes a list of user emails & returns a list of the user's IDs (if they exist)
 
         Args:
