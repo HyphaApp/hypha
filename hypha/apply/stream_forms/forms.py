@@ -8,7 +8,11 @@ from django.utils.translation import gettext as _
 from django_file_form.forms import FileFormMixin
 from wagtail.contrib.forms.forms import BaseForm
 
-from hypha.apply.users.utils import get_user_by_email, is_user_already_registered
+from hypha.apply.users.utils import (
+    clean_ascii_email,
+    get_user_by_email,
+    is_user_already_registered,
+)
 
 
 class MixedFieldMetaclass(DeclarativeFieldsMetaclass):
@@ -129,12 +133,16 @@ class PageStreamBaseForm(BaseForm, StreamBaseForm):
         for field, value in self.fields.items():
             # email validation of submission form
             if isinstance(value, EmailField):
-                email = self.data.get(field)
+                # The cleaned value, stripped like the one that gets saved.
+                email = cleaned_data.get(field)
                 if email:
-                    # Double __ to avoid shadowing gettext alias _:
-                    is_registered, __ = is_user_already_registered(
-                        email=self.data.get(field)
-                    )
+                    try:
+                        email = clean_ascii_email(email)
+                    except ValidationError as error:
+                        self.add_error(field, error)
+                        continue
+                    cleaned_data[field] = email
+                    is_registered, _reason = is_user_already_registered(email=email)
                     if is_registered:
                         user = get_user_by_email(email=email)
                         if not user:

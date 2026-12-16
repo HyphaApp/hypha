@@ -11,6 +11,7 @@ from wagtail.signal_handlers import disable_reference_index_auto_update
 
 from hypha.apply.categories.models import MetaTerm
 from hypha.apply.users.models import User
+from hypha.apply.users.utils import clean_ascii_email, emails_match
 
 from .models import (
     ApplicationSubmission,
@@ -469,11 +470,11 @@ class InviteCoApplicantForm(forms.ModelForm):
                 self.fields.pop("project_permission", None)
 
     def clean_invited_user_email(self):
-        email = self.cleaned_data["invited_user_email"]
+        email = clean_ascii_email(self.cleaned_data["invited_user_email"])
         if (
             self.submission
             and self.submission.user
-            and self.submission.user.email.lower() == email.lower()
+            and emails_match(self.submission.user.email, email)
         ):
             raise forms.ValidationError(
                 _("The submission owner can not be invited as a co-applicant.")

@@ -234,6 +234,10 @@ class TestGetOrCreateAndNotify(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password("a-supplied-password"))
 
+    def test_non_ascii_local_part_raises(self):
+        with self.assertRaises(ValueError):
+            User.objects.get_or_create_and_notify(email="b\u0131ll@example.com")
+
 
 class TestUserManagerCreateUser(TestCase):
     def test_create_user_sets_defaults(self):
@@ -249,6 +253,10 @@ class TestUserManagerCreateUser(TestCase):
         UserFactory(email="dup@example.com")
         with self.assertRaises(ValueError):
             User.objects.create_user(email="dup@example.com", password="pass")
+
+    def test_create_user_non_ascii_local_part_raises(self):
+        with self.assertRaises(ValueError):
+            User.objects.create_user(email="b\u0131ll@example.com")
 
     def test_create_superuser_requires_is_staff_true(self):
         with self.assertRaises(ValueError):
