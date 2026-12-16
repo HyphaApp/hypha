@@ -709,6 +709,7 @@ class UpdateAuthorView(View):
         )
 
 
+@method_decorator(staff_required, name="dispatch")
 class UpdateMetaTermsView(View):
     template = "funds/modals/update_meta_terms_form.html"
 

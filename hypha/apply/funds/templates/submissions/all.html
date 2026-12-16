@@ -418,7 +418,7 @@
                     </c-dropdown-menu>
                 {% endif %}
 
-                {% if "tags" not in SUBMISSIONS_TABLE_EXCLUDED_FIELDS %}
+                {% if "tags" not in SUBMISSIONS_TABLE_EXCLUDED_FIELDS and request.user.is_apply_staff %}
                     <c-dropdown-menu title="{% trans 'Tags' %}" heading="{% trans 'Filter by tags' %}" enable_search=True position="right">
                         <c-slot name="url">{% url "apply:submissions:submenu-meta-terms" %}{% remove_from_query "only_query_string" "page" %}</c-slot>
                     </c-dropdown-menu>
