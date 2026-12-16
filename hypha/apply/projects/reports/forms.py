@@ -58,29 +58,23 @@ class ReportEditForm(StreamBaseForm, forms.ModelForm, metaclass=MixedMetaClass):
             if field.split("_")[0] in instance.question_field_ids
         }
         # In case there are stream form file fields, process those here.
+        # Kept files are known from the version the edit form was filled from.
+        existing = instance.draft or instance.current
         instance.process_file_data(
             self.cleaned_data["form_data"],
-            latest_existing_data=instance.current.form_data
-            if instance.current
-            else None,
+            latest_existing_data=existing.form_data if existing else None,
         )
 
         is_draft = "save" in self.data
+        # The version shares the report's file paths, so it reuses the files
+        # stored above instead of saving copies of the uploads.
         version = ReportVersion.objects.create(
             report=instance,
-            # Save a ReportVersion first then edit/update the form_data below.
             form_data=instance.form_data,
             submitted=timezone.now(),
             draft=is_draft,
             author=self.user,
         )
-        version.process_file_data(
-            self.cleaned_data["form_data"],
-            latest_existing_data=instance.current.form_data
-            if instance.current
-            else None,
-        )
-        version.save()
 
         if is_draft:
             instance.draft = version
