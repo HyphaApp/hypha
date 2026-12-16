@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "The node.js requirements to build this project.",
   "author": "Fredrik Jonsson",
-  "license": "GPL-2.0",
+  "license": "BSD-3-Clause",
   "babel": {
     "exclude": [
       "**/*.min.js",
