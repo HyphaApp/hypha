@@ -17,7 +17,7 @@ from wagtail.models import Page
 from hypha.apply.activity.messaging import MESSAGES, messenger
 from hypha.apply.categories.models import MetaTerm, Option
 from hypha.apply.funds.forms import BatchUpdateReviewersForm
-from hypha.apply.funds.models.reviewer_role import ReviewerRole
+from hypha.apply.funds.models.reviewer_role import ReviewerRole, ReviewerSettings
 from hypha.apply.funds.models.screening import ScreeningStatus
 from hypha.apply.funds.models.utils import (
     STATUS_ERROR,
@@ -25,7 +25,7 @@ from hypha.apply.funds.models.utils import (
     STATUS_SUCCESS,
     SubmissionExportManager,
 )
-from hypha.apply.funds.permissions import has_permission
+from hypha.apply.funds.permissions import has_permission, is_submission_applicant
 from hypha.apply.funds.reviewers.services import get_all_reviewers
 from hypha.apply.funds.services import annotate_review_recommendation_and_count
 from hypha.apply.review.options import REVIEWER
@@ -261,6 +261,13 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
         "submission_view", request.user, object=submission, raise_exception=True
     )
 
+    if is_submission_applicant(request.user, submission) and not (
+        request.user.is_org_faculty
+    ):
+        # Applicants and co-applicants never see the reviews of their own
+        # submission.
+        return HttpResponse()
+
     if submission.reviews_card_hidden_from(request.user):
         # REVIEW_OTHERS_VISIBLE: show nothing about the reviews until the user
         # has submitted their own.
@@ -311,12 +318,17 @@ def partial_reviews_decisions(request: HttpRequest) -> HttpResponse:
         # hypha.core.context_processors.submissions_table_excluded_fields.
         return HttpResponse()
 
-    submission_ids = request.GET.get("ids")
-    if submission_ids:
-        submission_ids = [x for x in submission_ids.split(",") if x]
-
+    submission_ids = [x for x in request.GET.get("ids", "").split(",") if x]
     qs = ApplicationSubmission.objects.filter(id__in=submission_ids)
-    qs = annotate_review_recommendation_and_count(qs)
+
+    # By default, reviewers can see all submissions. This can be configured in
+    # Wagtail Admin > Apply > Reviewer Settings
+    if request.user.is_reviewer and not request.user.is_apply_staff:
+        reviewer_settings = ReviewerSettings.for_request(request)
+        if reviewer_settings.use_settings:
+            qs = qs.for_reviewer_settings(request.user, reviewer_settings)
+
+    qs = annotate_review_recommendation_and_count(qs, request.user)
 
     ctx = {
         "submissions": qs,

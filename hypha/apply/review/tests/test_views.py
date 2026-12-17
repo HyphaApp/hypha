@@ -556,15 +556,17 @@ class HideReviewsUntilOwnReviewTestCase(BaseViewTestCase):
         response = self.get_page(self.other_review)
         self.assertEqual(response.status_code, 200)
 
-    def test_own_review_still_respects_visibility(self):
-        ReviewFactory(submission=self.submission, author__reviewer=self.user)
-        private_review = ReviewFactory(
-            submission=self.submission,
-            author__reviewer=ReviewerFactory(),
-            visibility_private=True,
+    def test_can_see_others_review_after_agreeing_with_it(self):
+        # Possible if the setting was "always" when the user agreed.
+        ReviewOpinionFactory(
+            review=self.other_review,
+            author=AssignedReviewersFactory(
+                submission=self.submission, reviewer=self.user
+            ),
+            opinion_agree=True,
         )
-        response = self.get_page(private_review)
-        self.assertEqual(response.status_code, 403)
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 200)
 
     def test_cant_add_opinion_without_own_review(self):
         response = self.post_page(self.other_review, {"agree": AGREE})
@@ -599,7 +601,7 @@ class OthersReviewsNeverVisibleTestCase(BaseViewTestCase):
         response = self.get_page(self.other_review)
         self.assertEqual(response.status_code, 403)
 
-    def test_can_see_own_review_without_others_opinions(self):
+    def test_can_see_own_review_with_others_opinions(self):
         ReviewOpinionFactory(
             review=self.own_review,
             author__reviewer=StaffFactory(full_name="Staff Opinion-Giver"),
@@ -607,7 +609,7 @@ class OthersReviewsNeverVisibleTestCase(BaseViewTestCase):
         )
         response = self.get_page(self.own_review)
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "Staff Opinion-Giver")
+        self.assertContains(response, "Staff Opinion-Giver")
 
 
 class ReviewWorkFlowActionTestCase(BaseViewTestCase):

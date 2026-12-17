@@ -61,7 +61,7 @@
 
                     {{ object.output_answers|submission_links }}
 
-                    {% if review.opinions.exists and not opinions_hidden %}
+                    {% if review.opinions.exists %}
                         <section id="review-opinions">
                             <h3 class="pb-1 mb-2 font-medium border-b text-h3 border-base-300">{% trans "Opinions" %}</h3>
                             {% include 'review/includes/review_opinions_list.html' with opinions=review.opinions.all %}
