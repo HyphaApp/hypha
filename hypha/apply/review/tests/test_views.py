@@ -434,7 +434,7 @@ class ReviewDetailVisibilityTestCase(BaseViewTestCase):
         self.assertEqual(response.status_code, 200)
 
 
-@override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+@override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
 class HideReviewsUntilOwnReviewTestCase(BaseViewTestCase):
     user_factory = ReviewerFactory
     url_name = "funds:submissions:reviews:{}"
@@ -484,6 +484,44 @@ class HideReviewsUntilOwnReviewTestCase(BaseViewTestCase):
         response = self.post_page(self.other_review, {"agree": AGREE})
         self.assertEqual(response.status_code, 403)
         self.assertFalse(ReviewOpinion.objects.exists())
+
+
+@override_settings(REVIEW_OTHERS_VISIBLE="never")
+class OthersReviewsNeverVisibleTestCase(BaseViewTestCase):
+    user_factory = ReviewerFactory
+    url_name = "funds:submissions:reviews:{}"
+    base_view_name = "review"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2
+        )
+        self.other_review = ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(),
+            visibility_reviewer=True,
+        )
+        self.own_review = ReviewFactory(
+            submission=self.submission, author__reviewer=self.user
+        )
+
+    def get_kwargs(self, instance):
+        return {"pk": instance.id, "submission_pk": instance.submission.id}
+
+    def test_cant_see_others_review_with_own_review(self):
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 403)
+
+    def test_can_see_own_review_without_others_opinions(self):
+        ReviewOpinionFactory(
+            review=self.own_review,
+            author__reviewer=StaffFactory(full_name="Staff Opinion-Giver"),
+            opinion_agree=True,
+        )
+        response = self.get_page(self.own_review)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Staff Opinion-Giver")
 
 
 class ReviewWorkFlowActionTestCase(BaseViewTestCase):

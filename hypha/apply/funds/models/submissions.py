@@ -923,12 +923,25 @@ class ApplicationSubmission(
     def reviews_hidden_from(self, user):
         """Should other people's reviews, opinions and scores be hidden from user.
 
-        With REVIEW_HIDE_UNTIL_OWN_REVIEW non-staff users only see them once
-        they have submitted (not drafted) their own review of the submission.
+        See REVIEW_OTHERS_VISIBLE. With "after_own_review" non-staff users only
+        see them once they have submitted (not drafted) their own review of the
+        submission, with "never" they don't see them at all.
         """
-        if not settings.REVIEW_HIDE_UNTIL_OWN_REVIEW or user.is_apply_staff:
+        if settings.REVIEW_OTHERS_VISIBLE == "always" or user.is_apply_staff:
             return False
+        if settings.REVIEW_OTHERS_VISIBLE == "never":
+            return True
         return not self.reviews.by_user(user).exists()
+
+    def reviews_card_hidden_from(self, user):
+        """Should the "Reviews & assignees" card be hidden from user.
+
+        When other people's reviews are hidden the card is only shown once the
+        user has submitted their own review, and then only lists that.
+        """
+        return (
+            self.reviews_hidden_from(user) and not self.reviews.by_user(user).exists()
+        )
 
     def flagged_by(self, user):
         return self.flags.filter(user=user, type=Flag.USER).exists()

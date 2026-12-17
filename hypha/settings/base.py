@@ -6,6 +6,7 @@ import os
 
 import dj_database_url
 import djp
+from django.core.exceptions import ImproperlyConfigured
 from environs import EnvValidationError, env
 
 from .django import *  # noqa
@@ -224,10 +225,15 @@ REVIEW_VISIBILITY_DEFAULT = env.str("REVIEW_VISIBILITY_DEFAULT", "private")
 # them, wherever a review score is shown.
 REVIEW_SCORE_SHOW_TOTAL = env.bool("REVIEW_SCORE_SHOW_TOTAL", False)
 
-# Hide other people's reviews, opinions, scores and recommendations on a
-# submission from non-staff users until they have submitted their own review of
-# it. Overrides the visibility set on each review.
-REVIEW_HIDE_UNTIL_OWN_REVIEW = env.bool("REVIEW_HIDE_UNTIL_OWN_REVIEW", False)
+# Can reviewers and community reviewers see other people's reviews, opinions,
+# scores and recommendations on a submission: "always" (the visibility set on
+# each review decides), "after_own_review" (only once they have submitted their
+# own review of it) or "never". Staff always see them.
+REVIEW_OTHERS_VISIBLE = env.str("REVIEW_OTHERS_VISIBLE", "always")
+if REVIEW_OTHERS_VISIBLE not in ("always", "after_own_review", "never"):
+    raise ImproperlyConfigured(
+        'REVIEW_OTHERS_VISIBLE must be "always", "after_own_review" or "never".'
+    )
 
 # Override labels of, or disable, review score choices. JSON object keyed by
 # score value; a string sets a new label, null/false/"" disables the choice.

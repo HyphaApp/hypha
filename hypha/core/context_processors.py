@@ -8,8 +8,8 @@ def submissions_table_excluded_fields(request):
     """The submission table columns to hide from the user.
 
     Community reviewers never see the reviews column, they can't load it (see
-    partial_reviews_decisions). With REVIEW_HIDE_UNTIL_OWN_REVIEW reviewers
-    don't see it either, it would show them other people's reviews. Staff
+    partial_reviews_decisions). When REVIEW_OTHERS_VISIBLE is not "always"
+    reviewers don't see it either, it would show them other people's reviews. Staff
     always see it, also when they have a reviewer role as well.
     """
     excluded_fields = settings.SUBMISSIONS_TABLE_EXCLUDED_FIELDS
@@ -19,7 +19,8 @@ def submissions_table_excluded_fields(request):
     if getattr(user, "is_apply_staff", False):
         return excluded_fields
     if getattr(user, "is_community_reviewer", False) or (
-        settings.REVIEW_HIDE_UNTIL_OWN_REVIEW and getattr(user, "is_reviewer", False)
+        settings.REVIEW_OTHERS_VISIBLE != "always"
+        and getattr(user, "is_reviewer", False)
     ):
         excluded_fields = [*excluded_fields, "reviews"]
     return excluded_fields

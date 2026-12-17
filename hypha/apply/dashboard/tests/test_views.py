@@ -306,7 +306,7 @@ class TestReviewerDashboardReviewsColumn(BaseViewTestCase):
             status="external_review", workflow_stages=2, reviewers=[self.user]
         )
 
-    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+    @override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
     def test_reviews_column_hidden(self):
         response = self.get_page()
         self.assertContains(response, self.submission.title)
@@ -320,7 +320,7 @@ class TestReviewerDashboardReviewsColumn(BaseViewTestCase):
             ),
         )
 
-    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=False)
+    @override_settings(REVIEW_OTHERS_VISIBLE="always")
     def test_reviews_column_shown(self):
         response = self.get_page()
         self.assertContains(
@@ -344,7 +344,7 @@ class TestCommunityDashboardReviewsColumn(BaseViewTestCase):
 
     def test_reviews_column_hidden(self):
         # Community reviewers can't load the column, see partial_reviews_decisions,
-        # so it is hidden also with REVIEW_HIDE_UNTIL_OWN_REVIEW off.
+        # so it is hidden also with REVIEW_OTHERS_VISIBLE "always".
         response = self.get_page()
         self.assertContains(response, self.submission.title)
         self.assertNotContains(
@@ -370,7 +370,7 @@ class TestStaffReviewerDashboardReviewsColumn(BaseViewTestCase):
             status="external_review", workflow_stages=2, reviewers=[self.user]
         )
 
-    @override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+    @override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
     def test_reviews_column_shown(self):
         response = self.get_page()
         self.assertContains(response, self.submission.title)
