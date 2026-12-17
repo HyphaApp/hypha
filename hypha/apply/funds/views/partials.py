@@ -185,7 +185,7 @@ def sub_menu_reviewers(request):
 
 
 @login_required
-@user_passes_test(is_apply_staff_or_reviewer_required)
+@user_passes_test(is_apply_staff)
 @require_http_methods(["GET"])
 def sub_menu_meta_terms(request):
     selected_meta_terms = request.GET.getlist("meta_terms")
@@ -307,6 +307,7 @@ def partial_reviews_decisions(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@user_passes_test(is_apply_staff)
 def partial_meta_terms_card(request, pk):
     submission = get_object_or_404(ApplicationSubmission, pk=pk)
     has_permission(
