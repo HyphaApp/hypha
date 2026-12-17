@@ -7,6 +7,7 @@ from django.db.models import (
     Count,
     IntegerField,
     OuterRef,
+    Q,
     QuerySet,
     Subquery,
     Sum,
@@ -22,7 +23,7 @@ from hypha.apply.activity.models import Activity, Event
 from hypha.apply.funds.models.assigned_reviewers import AssignedReviewers
 from hypha.apply.funds.workflows import INITIAL_STATE
 from hypha.apply.funds.workflows.constants import DRAFT_STATE
-from hypha.apply.review.options import DISAGREE, MAYBE
+from hypha.apply.review.options import DISAGREE, MAYBE, REVIEWER
 
 
 def bulk_archive_submissions(
@@ -295,13 +296,25 @@ def set_status_after_reviewers_assigned(submission, updated_by, request) -> None
                 pass
 
 
-def annotate_review_recommendation_and_count(submissions: QuerySet) -> QuerySet:
+def annotate_review_recommendation_and_count(
+    submissions: QuerySet, user=None
+) -> QuerySet:
+    """Annotate the review counts and the overall review recommendation.
+
+    When a user outside the organisation is given, only the reviews shared with
+    reviewers, and their own, count towards the recommendation.
+    """
     Review = apps.get_model("review", "Review")
     ReviewOpinion = apps.get_model("review", "ReviewOpinion")
     AssignedReviewers = apps.get_model("funds", "AssignedReviewers")
 
     reviews = Review.objects.filter(submission=OuterRef("id"))
     opinions = ReviewOpinion.objects.filter(review__submission=OuterRef("id"))
+    if user is not None and not user.is_org_faculty:
+        reviews = reviews.filter(Q(visibility=REVIEWER) | Q(author__reviewer=user))
+        opinions = opinions.filter(
+            Q(review__visibility=REVIEWER) | Q(review__author__reviewer=user)
+        )
     reviewers = AssignedReviewers.objects.filter(submission=OuterRef("id"))
 
     submissions = submissions.annotate(

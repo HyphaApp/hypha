@@ -257,7 +257,7 @@ class ApplicationSubmissionQueryset(JSONOrderable):
             submission=OuterRef("id")
         )
 
-        qs = annotate_review_recommendation_and_count(self.with_latest_update())
+        qs = annotate_review_recommendation_and_count(self.with_latest_update(), user)
         qs = annotate_comments_count(qs, user)
         return (
             qs.annotate(
@@ -924,14 +924,15 @@ class ApplicationSubmission(
         """Should other people's reviews, opinions and scores be hidden from user.
 
         See REVIEW_OTHERS_VISIBLE. With "after_own_review" non-staff users only
-        see them once they have submitted (not drafted) their own review of the
-        submission, with "never" they don't see them at all.
+        see them once they have reviewed the submission: submitted (not drafted)
+        their own review or agreed with another one, see reviewed_by(). With
+        "never" they don't see them at all.
         """
         if settings.REVIEW_OTHERS_VISIBLE == "always" or user.is_apply_staff:
             return False
         if settings.REVIEW_OTHERS_VISIBLE == "never":
             return True
-        return not self.reviews.by_user(user).exists()
+        return not self.reviewed_by(user)
 
     def reviews_card_hidden_from(self, user):
         """Should the "Reviews & assignees" card be hidden from user.

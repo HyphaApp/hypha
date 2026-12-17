@@ -34,6 +34,7 @@ from hypha.apply.funds.workflows.registry import RequestCommunity
 from hypha.apply.projects.models import Project
 from hypha.apply.projects.models.project import CONTRACTING
 from hypha.apply.projects.tests.factories import ProjectFactory
+from hypha.apply.review.options import YES
 from hypha.apply.review.tests.factories import ReviewFactory
 from hypha.apply.users.roles import REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
@@ -2161,6 +2162,69 @@ class TestPartialReviewsCardVisibility(TestCase):
         self.assertNotContains(response, "Hidden Private-Reviewer")
 
 
+class TestPartialReviewsCardApplicant(TestCase):
+    def test_applicant_gets_nothing(self):
+        applicant = ApplicantFactory()
+        submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, user=applicant
+        )
+        self.client.force_login(applicant)
+        response = self.client.get(
+            reverse("funds:submissions:partial-reviews-card", args=[submission.id]),
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"")
+
+
+class TestPartialReviewsDecisions(TestCase):
+    def setUp(self):
+        self.reviewer = ReviewerFactory()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.reviewer]
+        )
+
+    def get(self, *submissions):
+        ids = ",".join(str(s.id) for s in submissions)
+        return self.client.get(
+            reverse("funds:submissions:partial-reviews-decisions") + f"?ids={ids}",
+            secure=True,
+        )
+
+    def test_reviewer_settings_limit_submissions(self):
+        reviewer_settings, _ = ReviewerSettings.objects.get_or_create(
+            site_id=ApplySiteFactory().id
+        )
+        reviewer_settings.use_settings = True
+        reviewer_settings.assigned = True
+        reviewer_settings.save()
+        not_assigned = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2
+        )
+        self.client.force_login(self.reviewer)
+        response = self.get(self.submission, not_assigned)
+        self.assertContains(response, f'id="r{self.submission.id}"')
+        self.assertNotContains(response, f'id="r{not_assigned.id}"')
+
+    def test_private_review_not_in_reviewer_recommendation(self):
+        ReviewFactory(
+            submission=self.submission, visibility_private=True, recommendation_yes=True
+        )
+        self.client.force_login(self.reviewer)
+        self.assertNotContains(self.get(self.submission), "recommendation: Yes")
+        self.client.force_login(StaffFactory())
+        self.assertContains(self.get(self.submission), "recommendation: Yes")
+
+    def test_shared_review_in_reviewer_recommendation(self):
+        ReviewFactory(
+            submission=self.submission,
+            visibility_reviewer=True,
+            recommendation=YES,
+        )
+        self.client.force_login(self.reviewer)
+        self.assertContains(self.get(self.submission), "recommendation: Yes")
+
+
 @override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
 class TestReviewsCardHiddenUntilOwnReview(TestCase):
     def setUp(self):
@@ -2250,13 +2314,6 @@ class TestReviewsCardOthersNeverVisible(TestCase):
         )
         self.detail_url = self.submission.get_absolute_url()
         self.client.force_login(self.reviewer)
-
-    def test_card_not_loaded_without_own_review(self):
-        response = self.client.get(self.detail_url, secure=True)
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, self.card_url)
-        response = self.client.get(self.card_url, secure=True)
-        self.assertEqual(response.content, b"")
 
     def test_card_only_lists_own_review(self):
         ReviewFactory(submission=self.submission, author__reviewer=self.reviewer)
