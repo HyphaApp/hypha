@@ -15,7 +15,7 @@
     {% endwith %}
 {% endwith %}
 
-{% if not staff_reviewers_exist %}
+{% if not staff_reviewers_exist and not others_hidden %}
     <p class="p-2 mb-2 alert alert-info alert-soft">
         {% heroicon_outline "information-circle" aria_hidden="true" class="opacity-80 size-5" %}
         {% if request.user.is_org_faculty %}

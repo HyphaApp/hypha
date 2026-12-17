@@ -2261,7 +2261,7 @@ class TestPartialReviewsCardVisibility(TestCase):
         self.assertNotContains(response, "Hidden Private-Reviewer")
 
 
-@override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+@override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
 class TestReviewsCardHiddenUntilOwnReview(TestCase):
     def setUp(self):
         self.submission = ApplicationSubmissionFactory(
@@ -2284,10 +2284,7 @@ class TestReviewsCardHiddenUntilOwnReview(TestCase):
         response = self.client.get(self.detail_url, secure=True)
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, self.card_url)
-
-    def test_card_empty_without_own_review(self):
         response = self.client.get(self.card_url, secure=True)
-        self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, b"")
 
     def test_card_shown_with_own_review(self):
@@ -2311,7 +2308,7 @@ class TestReviewsCardHiddenUntilOwnReview(TestCase):
         )
 
 
-@override_settings(REVIEW_HIDE_UNTIL_OWN_REVIEW=True)
+@override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
 class TestPartialReviewsDecisionsHiddenUntilOwnReview(TestCase):
     def setUp(self):
         self.submission = ApplicationSubmissionFactory()
@@ -2333,3 +2330,45 @@ class TestPartialReviewsDecisionsHiddenUntilOwnReview(TestCase):
         response = self.client.get(self.url, secure=True)
         self.assertEqual(response.status_code, 200)
         self.assertNotEqual(response.content.strip(), b"")
+
+
+@override_settings(REVIEW_OTHERS_VISIBLE="never")
+class TestReviewsCardOthersNeverVisible(TestCase):
+    def setUp(self):
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2
+        )
+        self.reviewer = ReviewerFactory(full_name="Own Card-Reviewer")
+        AssignedReviewersFactory(submission=self.submission, reviewer=self.reviewer)
+        ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(full_name="Other Shared-Reviewer"),
+            visibility_reviewer=True,
+        )
+        self.card_url = reverse(
+            "funds:submissions:partial-reviews-card", args=[self.submission.id]
+        )
+        self.detail_url = self.submission.get_absolute_url()
+        self.client.force_login(self.reviewer)
+
+    def test_card_not_loaded_without_own_review(self):
+        response = self.client.get(self.detail_url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, self.card_url)
+        response = self.client.get(self.card_url, secure=True)
+        self.assertEqual(response.content, b"")
+
+    def test_card_only_lists_own_review(self):
+        ReviewFactory(submission=self.submission, author__reviewer=self.reviewer)
+        response = self.client.get(self.detail_url, secure=True)
+        self.assertContains(response, self.card_url)
+        response = self.client.get(self.card_url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Own Card-Reviewer")
+        self.assertNotContains(response, "Other Shared-Reviewer")
+        self.assertNotContains(response, "No public reviews yet")
+
+    def test_staff_sees_all_reviews(self):
+        self.client.force_login(StaffFactory())
+        response = self.client.get(self.card_url, secure=True)
+        self.assertContains(response, "Other Shared-Reviewer")

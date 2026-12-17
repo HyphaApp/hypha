@@ -326,6 +326,8 @@ class ReviewDisplay(UserPassesTestMixin, DetailView):
             consensus_form = None
         return super().get_context_data(
             form=consensus_form,
+            # REVIEW_OTHERS_VISIBLE: hide other people's opinions on own review.
+            opinions_hidden=review.submission.reviews_hidden_from(self.request.user),
             **kwargs,
         )
 

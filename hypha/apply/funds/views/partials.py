@@ -261,14 +261,19 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
         "submission_view", request.user, object=submission, raise_exception=True
     )
 
-    if submission.reviews_hidden_from(request.user):
-        # REVIEW_HIDE_UNTIL_OWN_REVIEW: show nothing about the reviews until
-        # the user has submitted their own.
+    if submission.reviews_card_hidden_from(request.user):
+        # REVIEW_OTHERS_VISIBLE: show nothing about the reviews until the user
+        # has submitted their own.
         return HttpResponse()
 
     assigned_reviewers = submission.assigned.review_order()
+    others_hidden = submission.reviews_hidden_from(request.user)
 
-    if not request.user.is_org_faculty:
+    if others_hidden:
+        # REVIEW_OTHERS_VISIBLE is "never": only list the user's own review.
+        assigned_reviewers = assigned_reviewers.filter(reviewer=request.user)
+        recommendation = None
+    elif not request.user.is_org_faculty:
         # Only show reviewers, community reviewers and others outside the
         # organisation info on reviews that have visibility set to REVIEWER
         assigned_reviewers = assigned_reviewers.filter(
@@ -287,6 +292,7 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
         "staff_reviewers_exist": assigned_reviewers.staff().exists(),
         "assigned_reviewers": assigned_reviewers,
         "recommendation": recommendation,
+        "others_hidden": others_hidden,
     }
 
     return render(request, "funds/includes/review_sidebar.html", ctx)
@@ -297,7 +303,7 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
 @require_http_methods(["GET"])
 def partial_reviews_decisions(request: HttpRequest) -> HttpResponse:
     if (
-        settings.REVIEW_HIDE_UNTIL_OWN_REVIEW
+        settings.REVIEW_OTHERS_VISIBLE != "always"
         and request.user.is_reviewer
         and not request.user.is_apply_staff
     ):

@@ -122,9 +122,9 @@ class ReviewerSubmissionDetailView(
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
-        # REVIEW_HIDE_UNTIL_OWN_REVIEW: don't load the reviews card at all.
+        # REVIEW_OTHERS_VISIBLE: don't load the reviews card at all.
         return super().get_context_data(
-            reviews_hidden=self.object.reviews_hidden_from(self.request.user),
+            reviews_hidden=self.object.reviews_card_hidden_from(self.request.user),
             **kwargs,
         )
 
@@ -158,9 +158,9 @@ class CommunitySubmissionDetailView(
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
-        # REVIEW_HIDE_UNTIL_OWN_REVIEW: don't load the reviews card at all.
+        # REVIEW_OTHERS_VISIBLE: don't load the reviews card at all.
         return super().get_context_data(
-            reviews_hidden=self.object.reviews_hidden_from(self.request.user),
+            reviews_hidden=self.object.reviews_card_hidden_from(self.request.user),
             **kwargs,
         )
 
