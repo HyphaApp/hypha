@@ -91,7 +91,6 @@ exclude-newer = "3 days"
 
 [tool.ty.src]
 include = ["hypha"]
-# ty does not understand factory_boy classes, gives a lot of false errors in tests.
 exclude = [
     "**/migrations/",
     "**/tests/",
@@ -101,15 +100,16 @@ exclude = [
     "**/*_tests.py",
 ]
 
+[tool.ty.analysis]
+allowed-unresolved-imports = ["hypha.settings.local"]
+
 [tool.ty.rules]
-# Reverse relations, custom managers, mixins and request.user.
 missing-attribute = "ignore"
 missing-union-attribute = "ignore"
 incompatible-property-override = "ignore"
 invalid-assignment = "ignore"
 invalid-attribute-access = "ignore"
 unsupported-base = "ignore"
-# Common Django/Wagtail patterns, e.g. nested Meta classes and narrower overrides.
 incompatible-attribute-override = "ignore"
 incompatible-method-override = "ignore"
 incompatible-mutable-override = "ignore"

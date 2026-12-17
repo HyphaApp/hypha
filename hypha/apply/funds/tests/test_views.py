@@ -11,7 +11,6 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from hypha.apply.activity.messaging import MESSAGES
 from hypha.apply.activity.models import TEAM, Activity, Event
 from hypha.apply.activity.options import MESSAGES
 from hypha.apply.activity.tests.factories import ActivityFactory

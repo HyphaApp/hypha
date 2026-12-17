@@ -498,14 +498,14 @@ class InvoicePrivateMedia(InvoiceAccessMixin, PrivateMediaView):
 
 @method_decorator(staff_or_finance_required, name="dispatch")
 class BatchUpdateInvoiceStatusView(DelegatedViewMixin, FormView):
-    form_class: type[BatchUpdateInvoiceStatusForm] = BatchUpdateInvoiceStatusForm
+    form_class = BatchUpdateInvoiceStatusForm
     context_name = "batch_invoice_status_form"
     template_name: str = "application_projects/modals/batch_invoice_status_update.html"
 
     def get(self, *args, **kwargs):
         selected_ids = self.request.GET.getlist("selected_ids", "")
         invoices = Invoice.objects.filter(id__in=selected_ids)
-        form = self.form_class(user=self.request.user)
+        form = self.form_class(user=self.request.user)  # ty: ignore[not-callable]
         return render(
             self.request,
             self.template_name,
@@ -513,7 +513,7 @@ class BatchUpdateInvoiceStatusView(DelegatedViewMixin, FormView):
         )
 
     def post(self, *args, **kwargs):
-        form = self.form_class(self.request.POST, user=self.request.user)
+        form = self.form_class(self.request.POST, user=self.request.user)  # ty: ignore[not-callable]
         if form.is_valid():
             new_status = form.cleaned_data["invoice_action"]
             invoices = form.cleaned_data["invoices"]

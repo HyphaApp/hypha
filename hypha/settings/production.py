@@ -5,7 +5,7 @@ DEBUG = False
 
 # Alternatively, you can set these in a local.py file on the server
 try:
-    from .local import *  # noqa
+    from .local import *  # noqa: F403
 except ImportError:
     pass
 
