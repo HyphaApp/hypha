@@ -137,11 +137,12 @@ class ApplicationSubmissionQueryset(JSONOrderable):
         qs = self.filter(
             Q(status__in=COMMUNITY_REVIEW_PHASES),
             ~Q(user=user),
-            ~Q(reviews__author=user)
-            | (Q(reviews__author=user) & Q(reviews__is_draft=True)),
+            ~Q(reviews__author__reviewer=user)
+            | (Q(reviews__author__reviewer=user) & Q(reviews__is_draft=True)),
         )
         qs = qs.exclude(
-            reviews__opinions__opinion=AGREE, reviews__opinions__author=user
+            reviews__opinions__opinion=AGREE,
+            reviews__opinions__author__reviewer=user,
         )
         return qs.distinct()
 
@@ -256,7 +257,7 @@ class ApplicationSubmissionQueryset(JSONOrderable):
             submission=OuterRef("id")
         )
 
-        qs = annotate_review_recommendation_and_count(self.with_latest_update())
+        qs = annotate_review_recommendation_and_count(self.with_latest_update(), user)
         qs = annotate_comments_count(qs, user)
         return (
             qs.annotate(
@@ -918,6 +919,30 @@ class ApplicationSubmission(
 
     def reviewed_by(self, user):
         return self.assigned.reviewed().filter(reviewer=user).exists()
+
+    def reviews_hidden_from(self, user):
+        """Should other people's reviews, opinions and scores be hidden from user.
+
+        See REVIEW_OTHERS_VISIBLE. With "after_own_review" non-staff users only
+        see them once they have reviewed the submission: submitted (not drafted)
+        their own review or agreed with another one, see reviewed_by(). With
+        "never" they don't see them at all.
+        """
+        if settings.REVIEW_OTHERS_VISIBLE == "always" or user.is_apply_staff:
+            return False
+        if settings.REVIEW_OTHERS_VISIBLE == "never":
+            return True
+        return not self.reviewed_by(user)
+
+    def reviews_card_hidden_from(self, user):
+        """Should the "Reviews & assignees" card be hidden from user.
+
+        When other people's reviews are hidden the card is only shown once the
+        user has submitted their own review, and then only lists that.
+        """
+        return (
+            self.reviews_hidden_from(user) and not self.reviews.by_user(user).exists()
+        )
 
     def flagged_by(self, user):
         return self.flags.filter(user=user, type=Flag.USER).exists()

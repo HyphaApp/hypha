@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from hypha.apply.funds.tests.factories import (
@@ -6,6 +6,7 @@ from hypha.apply.funds.tests.factories import (
     ApplicationSubmissionFactory,
     InvitedToProposalFactory,
 )
+from hypha.apply.funds.workflows.registry import RequestCommunity
 from hypha.apply.projects.models.invoice import (
     APPROVED_BY_STAFF,
     CHANGES_REQUESTED_BY_STAFF,
@@ -25,11 +26,14 @@ from hypha.apply.projects.tests.factories import (
     ProjectFactory,
 )
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
+from hypha.apply.users.roles import REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
     AdminFactory,
     ApplicantFactory,
+    CommunityReviewerFactory,
     ContractingFactory,
     FinanceFactory,
+    GroupFactory,
     ReviewerFactory,
     StaffFactory,
     StaffWithoutWagtailAdminAccessFactory,
@@ -289,6 +293,90 @@ class TestContractingDashboard(BaseViewTestCase):
         response = self.get_page()
         ctx = response.context["projects_in_contracting"]
         self.assertEqual(ctx["waiting_for_contract"]["count"], 0)
+
+
+class TestReviewerDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = ReviewerFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+
+    @override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
+    def test_reviews_column_hidden(self):
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertNotContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "funds:submissions:partial-reviews-card", args=[self.submission.id]
+            ),
+        )
+
+    @override_settings(REVIEW_OTHERS_VISIBLE="always")
+    def test_reviews_column_shown(self):
+        response = self.get_page()
+        self.assertContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
+
+
+class TestCommunityDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = CommunityReviewerFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="com_community_review",
+            workflow_name=RequestCommunity.admin_name,
+        )
+        # Listed under "Your previous reviews".
+        ReviewFactory(submission=self.submission, author__reviewer=self.user)
+
+    def test_reviews_column_hidden(self):
+        # Community reviewers can't load the column, see partial_reviews_decisions,
+        # so it is hidden also with REVIEW_OTHERS_VISIBLE "always".
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertNotContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "funds:submissions:partial-reviews-card", args=[self.submission.id]
+            ),
+        )
+
+
+class TestStaffReviewerDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = StaffFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.user.groups.add(GroupFactory(name=REVIEWER_GROUP_NAME))
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+
+    @override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
+    def test_reviews_column_shown(self):
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
 
 
 class TestReviewerDashboardRedirect(BaseViewTestCase):
