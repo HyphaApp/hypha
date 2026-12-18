@@ -211,7 +211,7 @@
                                 <tr class="text-sm">
                                     <td><code>{{ search_translate_map.LEAD }}</code></td>
                                     <td>
-                                        <code>{{ search_translate_map.LEAD }}:{% trans 'jdoe@example.com' %}</code>
+                                        <code>{{ search_translate_map.LEAD }}:jdoe@example.com</code>
                                     </td>
                                     <td class="text-xs">
                                         {% trans 'Search by submission lead via the lead\'s email.' %}
@@ -238,7 +238,7 @@
                                 <tr class="text-sm">
                                     <td><code>{{ search_translate_map.REVIEWER }}</code></td>
                                     <td>
-                                        <code>{{ search_translate_map.REVIEWER }}:{% trans 'jdoe@example.com' %}</code>
+                                        <code>{{ search_translate_map.REVIEWER }}:jdoe@example.com</code>
                                     </td>
                                     <td class="text-xs">
                                         {% blocktrans with AT_ME=search_translate_map.AT_ME %}Filter by submission reviewer. This can be an email of another user or "{{ AT_ME }}" for submissions you're a reviewer on.{% endblocktrans %}
@@ -247,7 +247,7 @@
                                 <tr class="text-sm">
                                     <td><code>{{ search_translate_map.APPLICANT }}</code></td>
                                     <td>
-                                        <code>{{ search_translate_map.APPLICANT }}:{% trans 'jdoe@example.com' %}</code>
+                                        <code>{{ search_translate_map.APPLICANT }}:jdoe@example.com</code>
                                     </td>
                                     <td class="text-xs">
                                         {% trans 'Filter by a submission\'s applicant via the applicant\'s email.' %}
@@ -334,7 +334,7 @@
                     </c-badge.action>
                 {% endfor %}
                 {% for s in selected_applicants %}
-                    <c-badge.action btn_url="{% remove_from_query applicant=s %}">
+                    <c-badge.action btn_url="{% remove_from_query applicants=s %}">
                         {% trans "Applicant:" %} {{ s|get_display_name_from_id }}
                     </c-badge.action>
                 {% endfor %}
