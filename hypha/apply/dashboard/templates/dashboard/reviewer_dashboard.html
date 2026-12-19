@@ -12,6 +12,12 @@
 
 {% block content %}
     <div class="flex flex-col gap-8 my-4">
+        {% if my_tasks.count %}
+            <section>
+                {% include "dashboard/includes/my-tasks.html" %}
+            </section>
+        {% endif %}
+
         <section>
             {% include "dashboard/includes/submissions-waiting-for-review.html" with in_review_count=awaiting_reviews.count my_review=awaiting_reviews.submissions display_more=awaiting_reviews.display_more %}
         </section>

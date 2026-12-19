@@ -9,14 +9,14 @@ from django.views.generic import ListView, View
 from django_htmx.http import trigger_client_event
 
 from hypha.apply.activity.messaging import MESSAGES, messenger
-from hypha.apply.users.decorators import staff_required
+from hypha.apply.users.decorators import staff_or_reviewer_required
 
 from .models import Task
 from .options import get_task_template
 from .services import validate_user_groups_uniqueness, validate_user_uniqueness
 
 
-@method_decorator(staff_required, name="dispatch")
+@method_decorator(staff_or_reviewer_required, name="dispatch")
 class TodoListView(ListView):
     model = Task
     template_name = "todo/todolist_dropdown.html"
@@ -31,7 +31,7 @@ class TodoListView(ListView):
         return ctx
 
 
-@method_decorator(staff_required, name="dispatch")
+@method_decorator(staff_or_reviewer_required, name="dispatch")
 class TaskRemovalView(View):
     def dispatch(self, request, *args, **kwargs):
         self.task = get_object_or_404(Task, id=self.kwargs.get("pk"))
