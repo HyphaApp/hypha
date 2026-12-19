@@ -282,6 +282,22 @@ class TestStaffSubmissionView(BaseSubmissionViewTestCase):
         self.assertEqual(old_status, submission.status)
         self.assertEqual(new_title, submission.title)
 
+    def test_edit_submission_with_auto_title(self):
+        submission = ApplicationSubmissionFactory(
+            form_fields__exclude__title=True,
+            form_fields__title__auto_value=True,
+            user__full_name="Ada Lovelace",
+        )
+        response = self.get_page(submission, "edit")
+        self.assertNotContains(response, f'name="{submission.named_blocks["title"]}"')
+
+        # A posted title is ignored, the title is set from the template.
+        data = prepare_form_data(submission, title="A posted title")
+        response = self.post_page(submission, {"submit": True, **data}, "edit")
+        self.assertRedirects(response, self.url(submission))
+        submission = self.refresh(submission)
+        self.assertEqual(submission.title, "Ada Lovelace")
+
     def test_not_included_fields_render(self):
         submission = ApplicationSubmissionFactory(form_fields__exclude__checkbox=True)
         response = self.get_page(submission)

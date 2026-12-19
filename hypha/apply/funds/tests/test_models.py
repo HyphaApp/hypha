@@ -258,6 +258,18 @@ class TestFormSubmission(TestCase):
             self.assertIn("success", response.url)
         return response
 
+    def test_auto_title_set_on_submit(self):
+        form = self.round_page.forms.first().form
+        form.form_fields = CustomFormFieldsFactory.evaluate(
+            form, None, {"exclude__title": True, "title__auto_value": True}
+        )
+        form.save()
+
+        # The posted data includes a title, it should be ignored.
+        self.submit_form()
+        submission = ApplicationSubmission.objects.get()
+        self.assertEqual(submission.title, self.name)
+
     def test_workflow_and_draft(self):
         self.submit_form(draft=True)
         submission = ApplicationSubmission.objects.first()
@@ -1098,3 +1110,41 @@ class TestAssignedReviewersDeletion(TestCase):
         ).delete()
 
         self.assertFalse(AssignedReviewers.objects.exists())
+
+
+class TestAutoTitle(TestCase):
+    def make_submission(self, **kwargs):
+        # exclude__title drops the default title block, title__auto_value adds
+        # one with the option set.
+        return ApplicationSubmissionFactory(
+            form_fields__exclude__title=True,
+            form_fields__title__auto_value=True,
+            **kwargs,
+        )
+
+    @override_settings(SUBMISSION_AUTO_TITLE_TEMPLATE="{full_name} – {fund_name}")
+    def test_title_uses_template(self):
+        submission = self.make_submission(user__full_name="Ada Lovelace")
+        submission.refresh_from_db()
+        self.assertEqual(submission.title, f"Ada Lovelace – {submission.page}")
+
+    @override_settings(SUBMISSION_AUTO_TITLE_TEMPLATE="{full_name} {round.name}")
+    def test_invalid_template_falls_back(self):
+        submission = self.make_submission(user__full_name="Ada Lovelace")
+        submission.refresh_from_db()
+        self.assertEqual(submission.title, "Ada Lovelace")
+
+    def test_title_cut_to_max_length(self):
+        submission = self.make_submission(
+            user__full_name="Ada Lovelace", form_fields__title__max_length=3
+        )
+        submission.refresh_from_db()
+        self.assertEqual(submission.title, "Ada")
+
+    def test_title_follows_name_change(self):
+        submission = self.make_submission(user__full_name="Ada")
+        submission.user.full_name = "Ada Lovelace"
+        submission.user.save()
+        submission.create_revision(by=submission.user)
+        submission.refresh_from_db()
+        self.assertEqual(submission.title, "Ada Lovelace")

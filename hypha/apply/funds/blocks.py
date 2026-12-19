@@ -117,6 +117,15 @@ class TitleBlock(ApplicationMustIncludeFieldBlock):
         default=_("This project name can be changed if a full proposal is requested."),
     )
     max_length = blocks.IntegerBlock(required=False, label=_("Max length"))
+    auto_value = blocks.BooleanBlock(
+        required=False,
+        default=False,
+        label=_("Hide and set auto value"),
+        help_text=_(
+            "Hide this field from applicants and set the title automatically, "
+            "by default to the applicant's name."
+        ),
+    )
 
     class Meta:
         label = _("Application title")
@@ -126,6 +135,9 @@ class TitleBlock(ApplicationMustIncludeFieldBlock):
         kwargs = super().get_field_kwargs(struct_value)
         kwargs["max_length"] = struct_value["max_length"]
         return kwargs
+
+    def is_hidden(self, struct_value):
+        return bool(struct_value.get("auto_value"))
 
 
 class ValueBlock(ApplicationSingleIncludeFieldBlock):

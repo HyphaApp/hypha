@@ -57,7 +57,7 @@ from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
 
-from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
+from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock, TitleBlock
 from ..workflows import (
     PHASES,
     WORKFLOWS,
@@ -583,6 +583,44 @@ class ApplicationSubmission(
     def _get_object_status(self):
         return self.status
 
+    def _get_title_field(self):
+        """Return the form's title field (stream child), or None."""
+        for field in self.form_fields:
+            if isinstance(field.block, TitleBlock):
+                return field
+        return None
+
+    @property
+    def title_is_auto(self):
+        """True if the form's title field is set to "Hide and set auto value"."""
+        field = self._get_title_field()
+        return bool(field and field.block.is_hidden(field.value))
+
+    def get_auto_title(self):
+        """Return a title built from the SUBMISSION_AUTO_TITLE_TEMPLATE setting.
+
+        Falls back to the applicant's full name if the template is invalid, so
+        a misconfigured setting can not break saving submissions. The title is
+        cut to the title field's max length, if one is set.
+        """
+        full_name = self.form_data.get("full_name", "")
+        ctx = {
+            "full_name": full_name,
+            "fund_name": self.fund_name,
+            "round": self.round if self.round else self.page,
+        }
+        try:
+            title = settings.SUBMISSION_AUTO_TITLE_TEMPLATE.format(**ctx)
+        except Exception:
+            # Any template error, e.g. KeyError, AttributeError or TypeError.
+            title = full_name
+        title = strip_tags(title)
+        field = self._get_title_field()
+        max_length = field.value.get("max_length") if field else None
+        if max_length:
+            title = title[:max_length]
+        return title
+
     @property
     def title_text_display(self):
         """Return the title text for display across the site.
@@ -818,6 +856,9 @@ class ApplicationSubmission(
     def clean_submission(self):
         self.process_form_data()
         self.ensure_user_has_account()
+        # After ensure_user_has_account(), which can update full_name.
+        if self.title_is_auto:
+            self.form_data["title"] = self.get_auto_title()
         # pass current submission data to avoid file save on every submit(if file is not updated)
         if self.id:
             current_submission = ApplicationSubmission.objects.get(id=self.id)
