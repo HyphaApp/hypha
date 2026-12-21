@@ -752,6 +752,7 @@ class ApplicationSubmission(
         draft=False,
         force=False,
         by: Optional[AnonymousUser | AbstractBaseUser] = None,
+        edited: bool = False,
         **kwargs,
     ) -> Optional[models.Model]:
         """Create a new revision on the submission
@@ -763,6 +764,9 @@ class ApplicationSubmission(
             draft: if the revision is a draft
             force: force a revision even if form data is the same
             by: the author of the revision
+            edited: if the form data was posted from an edit form. An open draft is
+                then always updated, also when the form data is back to the live data.
+                Transitions call this with the live data, that is not an edit.
             preview: if the revision is being used to save before a preview
 
         Returns:
@@ -772,8 +776,9 @@ class ApplicationSubmission(
         self.clean_submission()
         current_submission = ApplicationSubmission.objects.get(id=self.id)
         current_data = current_submission.form_data
-        if current_data != self.form_data or force:
-            if self.live_revision == self.draft_revision:
+        has_open_draft = self.live_revision != self.draft_revision
+        if current_data != self.form_data or force or (edited and has_open_draft):
+            if not has_open_draft:
                 revision = ApplicationRevision.objects.create(
                     submission=self,
                     form_data=self.form_data,

@@ -5,7 +5,6 @@ from io import StringIO
 from itertools import chain
 from typing import Iterable
 
-from django.core.files.storage import default_storage
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
@@ -15,6 +14,7 @@ from django.utils.translation import gettext_lazy
 # from django.contrib.sites.models import Site
 from hypha.apply.funds.models.submissions import ApplicationSubmission
 from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
+from hypha.apply.utils.storage import PrivateStorage
 
 from .models.screening import ScreeningStatus
 
@@ -237,25 +237,25 @@ def generate_invite_path(invite):
 
 
 def delete_directory(directory_path):
-    """Delete a full directory (empty or not)
+    """Delete a full directory (empty or not) from the private storage
 
     Used in attachment cleanup when deleting submissions/revisions
-    """
 
-    directories, files = default_storage.listdir(directory_path)
+    Does not check if directories exist, on S3 they are only prefixes of the
+    file names and never do.
+    """
+    storage = PrivateStorage()
+
+    try:
+        directories, files = storage.listdir(directory_path)
+    except FileNotFoundError:
+        return
 
     for item in directories:
-        item_path = os.path.join(directory_path, item)
-        if default_storage.exists(item_path):
-            # Recursively delete subdirectories
-            delete_directory(item_path)
+        delete_directory(os.path.join(directory_path, item))
 
     for item in files:
-        item_path = os.path.join(directory_path, item)
-        if default_storage.exists(item_path):
-            # Delete files
-            default_storage.delete(item_path)
+        storage.delete(os.path.join(directory_path, item))
 
-    if default_storage.exists(directory_path):
-        # Delete the empty directory
-        default_storage.delete(directory_path)
+    # Delete the empty directory
+    storage.delete(directory_path)

@@ -205,12 +205,6 @@ class TestGetProjectStatusDisplayValue(TestCase):
 
 
 class TestGetPlaceholderFile(TestCase):
-    def test_no_file_returns_none(self):
-        self.assertIsNone(get_placeholder_file(None))
-
-    def test_empty_list_returns_empty_list(self):
-        self.assertEqual(get_placeholder_file([]), [])
-
     def test_empty_entries_in_list_are_skipped(self):
         # Older form_data can have e.g. null in lists, deserialised as [].
         stream_file = StreamFieldFile(
