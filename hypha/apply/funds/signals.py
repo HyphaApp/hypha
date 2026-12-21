@@ -1,7 +1,6 @@
 import sys
 from functools import partial
 
-from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import QuerySet
 from django.db.models.signals import pre_delete
@@ -80,7 +79,4 @@ def delete_attachments(sender, instance=None, origin=None, **kwargs):
         # A storage error must not fail the request, the delete is committed.
         transaction.on_commit(partial(delete_revision_files, instance), robust=True)
     elif issubclass(sender, ApplicationSubmission):
-        submission_attachment_path = f"submission/{instance.id}"
-
-        if default_storage.exists(submission_attachment_path):
-            delete_directory(submission_attachment_path)
+        delete_directory(f"submission/{instance.id}")

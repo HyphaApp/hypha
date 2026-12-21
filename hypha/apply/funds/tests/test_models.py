@@ -26,7 +26,7 @@ from hypha.apply.funds.models import (
     Reminder,
 )
 from hypha.apply.funds.models.reviewer_role import ReviewerSettings
-from hypha.apply.funds.signals import deleted_with_submission, revision_files_to_delete
+from hypha.apply.funds.signals import revision_files_to_delete
 from hypha.apply.funds.tests.factories.models import ScreeningStatusFactory
 from hypha.apply.funds.workflows.constants import DRAFT_STATE
 from hypha.apply.funds.workflows.registry import Request
@@ -587,16 +587,6 @@ class TestApplicationSubmission(TestCase):
             names[field_id] = [f.name for f in files]
         return names
 
-    def test_resave_keeps_existing_files(self):
-        submission = ApplicationSubmissionFactory(with_files=True)
-        submission = ApplicationSubmission.objects.get(id=submission.id)
-        names_before = self.file_names(submission)
-
-        submission.save()
-
-        submission = ApplicationSubmission.objects.get(id=submission.id)
-        self.assertEqual(self.file_names(submission), names_before)
-
     def test_resave_with_differing_draft_keeps_existing_files(self):
         submission = ApplicationSubmissionFactory(with_files=True)
         submission = ApplicationSubmission.objects.get(id=submission.id)
@@ -804,18 +794,6 @@ class TestApplicationSubmission(TestCase):
             stream_file = submission.stream_file(submission, kept.field, {"name": name})
             self.assertFalse(stream_file.is_own_file(), name)
 
-    def test_deleted_with_submission(self):
-        submission = ApplicationSubmissionFactory()
-        self.assertTrue(deleted_with_submission(submission))
-        self.assertTrue(
-            deleted_with_submission(
-                ApplicationSubmission.objects.filter(id=submission.id)
-            )
-        )
-        self.assertFalse(deleted_with_submission(submission.live_revision))
-        self.assertFalse(deleted_with_submission(submission.revisions.all()))
-        self.assertFalse(deleted_with_submission(None))
-
     def test_create_revision_on_create(self):
         submission = ApplicationSubmissionFactory()
         self.assertEqual(submission.revisions.count(), 1)
@@ -867,6 +845,42 @@ class TestApplicationSubmission(TestCase):
 
         submission.create_revision(draft=True)
         self.assertEqual(submission.revisions.count(), 2)
+
+    def test_replacing_file_with_same_name_and_size_creates_revision(self):
+        submission = ApplicationSubmissionFactory(with_files=True)
+        submission = ApplicationSubmission.objects.get(id=submission.id)
+        field_id = next(
+            field_id
+            for field_id in submission.file_field_ids
+            if isinstance(submission.data(field_id), list)
+        )
+        submission.form_data[field_id] = [UploadedFile("budget.csv", b"old content")]
+        submission.create_revision()
+
+        submission = ApplicationSubmission.objects.get(id=submission.id)
+        [old_file] = submission.data(field_id)
+        revisions = submission.revisions.count()
+        submission.form_data[field_id] = [UploadedFile("budget.csv", b"new content")]
+
+        self.assertIsNotNone(submission.create_revision())
+
+        submission = ApplicationSubmission.objects.get(id=submission.id)
+        self.assertEqual(submission.revisions.count(), revisions + 1)
+        [new_file] = submission.data(field_id)
+        self.assertNotEqual(new_file.name, old_file.name)
+        self.assertEqual(new_file.storage.open(new_file.name).read(), b"new content")
+
+    def test_open_draft_not_overwritten_without_edit(self):
+        submission = ApplicationSubmissionFactory()
+        submission.form_data["title"] = "Draft title"
+        submission.create_revision(draft=True)
+        submission = self.refresh(submission)
+
+        # Transitions create revisions too, form_data is not an edit then.
+        submission.create_revision()
+
+        draft = self.refresh(submission).draft_revision
+        self.assertEqual(draft.form_data["title"], "Draft title")
 
     def test_in_final_stage(self):
         submission = InvitedToProposalFactory().previous

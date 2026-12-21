@@ -93,7 +93,7 @@ class BaseSubmissionEditView(UpdateView):
             An `HttpResponse` containing a preview of the given form
         """
 
-        self.object.create_revision(draft=True, by=request.user)
+        self.object.create_revision(draft=True, by=request.user, edited=True)
         messages.success(self.request, _("Draft saved"))
 
         context = self.get_context_data()
@@ -192,7 +192,7 @@ class BaseSubmissionEditView(UpdateView):
                     self.object.round = current_round
             self.object.save(update_fields=["submit_time", "round"])
 
-        revision = self.object.create_revision(by=self.request.user)
+        revision = self.object.create_revision(by=self.request.user, edited=True)
         submitting_proposal = self.object.phase.name in STAGE_CHANGE_ACTIONS
 
         if submitting_proposal:
@@ -275,7 +275,7 @@ class BaseSubmissionEditView(UpdateView):
             return 0
 
     def save_draft_and_refresh_page(self, form) -> HttpResponseRedirect:
-        self.object.create_revision(draft=True, by=self.request.user)
+        self.object.create_revision(draft=True, by=self.request.user, edited=True)
         form.delete_temporary_files()
         messages.success(self.request, _("Draft saved"))
         return HttpResponseRedirect(

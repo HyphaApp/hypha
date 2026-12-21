@@ -45,6 +45,10 @@ class StreamFieldFile(File):
         return os.path.basename(self.name)
 
     def __eq__(self, other):
+        if isinstance(other, StreamFieldFile) and self.name != other.name:
+            # Stored at different paths, the content can differ even if the
+            # filename and size are the same.
+            return False
         if isinstance(other, File):
             return self.filename == other.filename and self.size == other.size
         # Rely on the other object to know how to check equality

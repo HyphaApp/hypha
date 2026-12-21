@@ -1,8 +1,15 @@
 """Tests for funds/utils.py (excluding get_copied_form_name which has test_utils.py)."""
 
+import os
+import tempfile
+from unittest.mock import patch
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
 from django.test import SimpleTestCase, TestCase
 
 from ..utils import (
+    delete_directory,
     get_export_polling_time,
     get_or_create_default_screening_statuses,
     get_statuses_as_params,
@@ -108,3 +115,64 @@ class TestGetOrCreateDefaultScreeningStatuses(TestCase):
         self.assertEqual(result[0], default)
         other.refresh_from_db()
         self.assertFalse(other.default)
+
+
+class ObjectStorage:
+    """Mimics S3Storage, folders are only prefixes of the stored keys."""
+
+    def __init__(self, keys):
+        self.keys = set(keys)
+
+    def exists(self, name):
+        return name in self.keys
+
+    def listdir(self, path):
+        directories, files = set(), set()
+        for key in self.keys:
+            if key.startswith(f"{path}/"):
+                name, separator, _ = key[len(path) + 1 :].partition("/")
+                (directories if separator else files).add(name)
+        return list(directories), list(files)
+
+    def delete(self, name):
+        self.keys.discard(name)
+
+
+class TestDeleteDirectory(SimpleTestCase):
+    def delete_directory(self, storage, path):
+        # Never run this against the real media folder.
+        with patch("hypha.apply.funds.utils.PrivateStorage", return_value=storage):
+            delete_directory(path)
+
+    def test_deletes_folder_on_file_system(self):
+        with tempfile.TemporaryDirectory() as location:
+            storage = FileSystemStorage(location=location)
+            for name in [
+                "submission/5/a.pdf",
+                "submission/5/field/b.pdf",
+                "submission/55/field/c.pdf",
+            ]:
+                storage.save(name, ContentFile(b"content"))
+
+            self.delete_directory(storage, "submission/5")
+
+            self.assertEqual(os.listdir(storage.path("submission")), ["55"])
+            self.assertTrue(storage.exists("submission/55/field/c.pdf"))
+
+    def test_missing_folder_is_not_an_error(self):
+        with tempfile.TemporaryDirectory() as location:
+            storage = FileSystemStorage(location=location)
+            self.delete_directory(storage, "submission/5")
+
+    def test_deletes_files_on_object_storage(self):
+        storage = ObjectStorage(
+            [
+                "submission/5/a.pdf",
+                "submission/5/field/b.pdf",
+                "submission/55/field/c.pdf",
+            ]
+        )
+
+        self.delete_directory(storage, "submission/5")
+
+        self.assertEqual(storage.keys, {"submission/55/field/c.pdf"})

@@ -12,7 +12,6 @@ from hypha.apply.funds.tests.factories import (
     CustomFormFieldsFactory,
 )
 from hypha.apply.funds.tests.factories.models import ApplicationFormDataFactory
-from hypha.apply.stream_forms.testing.factories import UploadedFile
 from hypha.apply.users.tests.factories import (
     ApplicantFactory,
     FinanceFactory,
@@ -271,31 +270,7 @@ class TestProjectFiles(TestCase):
             names[field_id] = [f.name for f in files]
         return names
 
-    def test_resave_keeps_existing_files(self):
-        project = ProjectFactory(
-            form_fields=CustomFormFieldsFactory,
-            form_data=factory.SubFactory(
-                ApplicationFormDataFactory,
-                form_fields=factory.SelfAttribute("..form_fields"),
-            ),
-        )
-        for field_id in project.file_field_ids:
-            project.form_data[field_id] = UploadedFile("paf.pdf", b"paf")
-        project.save()
-        project = Project.objects.get(id=project.id)
-        names_before = self.file_names(project)
-        for files in names_before.values():
-            for name in files:
-                self.assertTrue(name.startswith(f"submission/{project.submission_id}/"))
-
-        project.save()
-        project = Project.objects.get(id=project.id)
-        project.save()
-
-        project = Project.objects.get(id=project.id)
-        self.assertEqual(self.file_names(project), names_before)
-
-    def test_new_project_stores_file_names(self):
+    def test_new_files_are_stored_and_kept_on_resave(self):
         project = self.make_project()
 
         project = Project.objects.get(id=project.id)
@@ -307,6 +282,11 @@ class TestProjectFiles(TestCase):
                     name.startswith(f"submission/{project.submission_id}/{field_id}/"),
                     name,
                 )
+
+        project.save()
+
+        project = Project.objects.get(id=project.id)
+        self.assertEqual(self.file_names(project), names)
 
     def test_kept_old_path_file_is_copied_to_own_path(self):
         project, field_id, old_name = self.add_old_path_file(self.make_project())
