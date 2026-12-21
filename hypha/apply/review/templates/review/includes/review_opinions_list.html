@@ -1,10 +1,14 @@
-{% load wagtailimages_tags %}
+{% load i18n wagtailimages_tags %}
 
 {% if opinions %}
     <ul class="list-disc list-inside">
         {% for opinion in opinions %}
             <li>
-                {{ opinion.author }}
+                {% if HIDE_STAFF_IDENTITY and not request.user.is_org_faculty and not request.user == opinion.author.reviewer %}
+                    {% trans "Reviewer" %}
+                {% else %}
+                    {{ opinion.author }}
+                {% endif %}
                 {% if opinion.get_author_assignment %}{% image opinion.get_author_assignment.icon max-12x12 %}{% endif %}
 
                 {{ opinion.get_opinion_display }}s

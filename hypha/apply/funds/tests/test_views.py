@@ -20,6 +20,7 @@ from hypha.apply.funds.tests.factories import (
     ApplicationSubmissionFactory,
     AssignedReviewersFactory,
     AssignedWithRoleReviewersFactory,
+    CoApplicantFactory,
     InvitedToProposalFactory,
     LabSubmissionFactory,
     ReminderFactory,
@@ -36,7 +37,7 @@ from hypha.apply.projects.models import Project
 from hypha.apply.projects.models.project import CONTRACTING
 from hypha.apply.projects.tests.factories import ProjectFactory
 from hypha.apply.review.options import YES
-from hypha.apply.review.tests.factories import ReviewFactory
+from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
 from hypha.apply.stream_forms.files import StreamFieldFile
 from hypha.apply.users.roles import REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
@@ -2323,6 +2324,47 @@ class TestPartialReviewsDecisions(TestCase):
         )
         self.client.force_login(self.reviewer)
         self.assertContains(self.get(self.submission), "recommendation: Yes")
+
+    def test_nothing_shown_for_own_submissions(self):
+        applied = ApplicationSubmissionFactory(user=self.reviewer)
+        co_applied = CoApplicantFactory(user=self.reviewer).submission
+        for submission in (applied, co_applied):
+            ReviewFactory(
+                submission=submission, visibility_reviewer=True, recommendation=YES
+            )
+        self.client.force_login(self.reviewer)
+        response = self.get(applied, co_applied)
+        self.assertContains(response, f'id="r{applied.id}"')
+        self.assertContains(response, f'id="r{co_applied.id}"')
+        self.assertNotContains(response, "Submitted Count")
+        self.assertNotContains(response, "recommendation: Yes")
+        # Other submissions in the same list are not affected.
+        self.assertContains(self.get(applied, self.submission), "Submitted Count")
+
+
+@override_settings(HIDE_STAFF_IDENTITY=True)
+class TestReviewsCardOpinionAuthor(TestCase):
+    def test_hidden_from_reviewers(self):
+        submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2
+        )
+        ReviewOpinionFactory(
+            review=ReviewFactory(
+                submission=submission,
+                author__reviewer=ReviewerFactory(),
+                visibility_reviewer=True,
+            ),
+            author__reviewer=StaffFactory(full_name="Staff Opinion-Giver"),
+            opinion_agree=True,
+        )
+        url = reverse("funds:submissions:partial-reviews-card", args=[submission.id])
+        self.client.force_login(ReviewerFactory())
+        response = self.client.get(url, secure=True)
+        self.assertContains(response, "Agree")
+        self.assertNotContains(response, "Staff Opinion-Giver")
+        self.client.force_login(StaffFactory())
+        response = self.client.get(url, secure=True)
+        self.assertContains(response, "Staff Opinion-Giver")
 
 
 @override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")

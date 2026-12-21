@@ -4,6 +4,7 @@ from django.urls import reverse
 from hypha.apply.funds.tests.factories import (
     ApplicationRevisionFactory,
     ApplicationSubmissionFactory,
+    CoApplicantFactory,
     InvitedToProposalFactory,
 )
 from hypha.apply.funds.workflows.registry import RequestCommunity
@@ -25,10 +26,11 @@ from hypha.apply.projects.tests.factories import (
     InvoiceFactory,
     ProjectFactory,
 )
+from hypha.apply.review.options import AGREE
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
 from hypha.apply.todo.options import REVIEW_DRAFT
 from hypha.apply.todo.views import add_task_to_user
-from hypha.apply.users.roles import REVIEWER_GROUP_NAME
+from hypha.apply.users.roles import COMMUNITY_REVIEWER_GROUP_NAME, REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
     AdminFactory,
     ApplicantFactory,
@@ -232,6 +234,24 @@ class TestReviewerDashboard(BaseViewTestCase):
         self.assertNotContains(response, submission.title)
         self.assertEqual(response.context["in_review_count"], 0)
 
+    def test_waiting_for_review_after_opinion(self):
+        submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+        review = ReviewFactory(submission=submission)
+        # Someone else agreeing does not matter.
+        ReviewOpinionFactory(review=review, opinion_agree=True)
+        opinion = ReviewOpinionFactory(
+            review=review, author__reviewer=self.user, opinion_disagree=True
+        )
+        response = self.get_page()
+        self.assertEqual(response.context["in_review_count"], 1)
+
+        opinion.opinion = AGREE
+        opinion.save()
+        response = self.get_page()
+        self.assertEqual(response.context["in_review_count"], 0)
+
     def test_review_draft_task_shown(self):
         submission = ApplicationSubmissionFactory(
             status="external_review", workflow_stages=2, reviewers=[self.user]
@@ -336,11 +356,50 @@ class TestReviewerDashboardReviewsColumn(BaseViewTestCase):
         )
 
     @override_settings(REVIEW_OTHERS_VISIBLE="always")
-    def test_reviews_column_shown(self):
+    def test_reviews_column_shown_when_also_community_reviewer(self):
+        self.user.groups.add(GroupFactory(name=COMMUNITY_REVIEWER_GROUP_NAME))
         response = self.get_page()
         self.assertContains(
             response, reverse("funds:submissions:partial-reviews-decisions")
         )
+
+
+class TestCommunityDashboardWaitingForReview(BaseViewTestCase):
+    user_factory = CommunityReviewerFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="com_community_review",
+            workflow_name=RequestCommunity.admin_name,
+        )
+
+    def assert_waiting_count(self, count):
+        response = self.get_page()
+        self.assertEqual(response.context["my_community_review_count"], count)
+
+    def test_waiting_after_disagreeing(self):
+        review = ReviewFactory(submission=self.submission)
+        ReviewOpinionFactory(review=review, opinion_agree=True)
+        ReviewOpinionFactory(
+            review=review, author__reviewer=self.user, opinion_disagree=True
+        )
+        self.assert_waiting_count(1)
+
+    def test_not_waiting_after_agreeing(self):
+        self.assert_waiting_count(1)
+        ReviewOpinionFactory(
+            review=ReviewFactory(submission=self.submission),
+            author__reviewer=self.user,
+            opinion_agree=True,
+        )
+        self.assert_waiting_count(0)
+
+    def test_not_waiting_for_co_applicant(self):
+        CoApplicantFactory(submission=self.submission, user=self.user)
+        self.assert_waiting_count(0)
 
 
 class TestCommunityDashboardReviewsColumn(BaseViewTestCase):

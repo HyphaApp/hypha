@@ -328,10 +328,21 @@ def partial_reviews_decisions(request: HttpRequest) -> HttpResponse:
         if reviewer_settings.use_settings:
             qs = qs.for_reviewer_settings(request.user, reviewer_settings)
 
+    own_submission_ids = set()
+    if not request.user.is_apply_staff:
+        # Applicants and co-applicants never see the reviews of their own
+        # submission.
+        own_submission_ids = set(
+            qs.filter(
+                Q(user=request.user) | Q(co_applicants__user=request.user)
+            ).values_list("id", flat=True)
+        )
+
     qs = annotate_review_recommendation_and_count(qs, request.user)
 
     ctx = {
         "submissions": qs,
+        "own_submission_ids": own_submission_ids,
     }
 
     return render(

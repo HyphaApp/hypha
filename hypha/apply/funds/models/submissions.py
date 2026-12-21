@@ -133,6 +133,23 @@ class ApplicationSubmissionQueryset(JSONOrderable):
     def inactive(self):
         return self.exclude(Q(status__in=active_statuses) | Q(is_archive=True))
 
+    def _exclude_agreed_by(self, user):
+        """Leave out submissions where the user has agreed with a review.
+
+        Agreeing replaces the user's own review. After disagreeing they are still
+        expected to write one, see AssignedReviewersQuerySet.reviewed().
+        """
+        AssignedReviewers = self.model.assigned.field.model
+        return self.exclude(
+            Exists(
+                AssignedReviewers.objects.filter(
+                    submission=OuterRef("pk"),
+                    reviewer=user,
+                    opinions__opinion=AGREE,
+                )
+            )
+        )
+
     def in_community_review(self, user):
         qs = self.filter(
             Q(status__in=COMMUNITY_REVIEW_PHASES),
@@ -140,11 +157,8 @@ class ApplicationSubmissionQueryset(JSONOrderable):
             ~Q(reviews__author__reviewer=user)
             | (Q(reviews__author__reviewer=user) & Q(reviews__is_draft=True)),
         )
-        qs = qs.exclude(
-            reviews__opinions__opinion=AGREE,
-            reviews__opinions__author__reviewer=user,
-        )
-        return qs.distinct()
+        qs = qs.exclude(co_applicants__user=user)
+        return qs._exclude_agreed_by(user).distinct()
 
     def in_review(self):
         return self.filter(status__in=review_statuses)
@@ -159,11 +173,7 @@ class ApplicationSubmissionQueryset(JSONOrderable):
         )
         if assigned:
             qs = qs.filter(reviewers=user)
-            # If this user has agreed with a review, then they have reviewed this submission already
-            qs = qs.exclude(
-                reviews__opinions__opinion=AGREE,
-                reviews__opinions__author__reviewer=user,
-            )
+            qs = qs._exclude_agreed_by(user)
         return qs.distinct()
 
     def for_reviewer_settings(self, user, reviewer_settings):
@@ -961,6 +971,9 @@ class ApplicationSubmission(
         return self.flags.filter(type=Flag.STAFF).exists()
 
     def has_permission_to_review(self, user):
+        # Imported here as funds.permissions imports this module.
+        from ..permissions import is_submission_applicant
+
         if user.is_apply_staff:
             return True
 
@@ -969,8 +982,8 @@ class ApplicationSubmission(
 
         if (
             user.is_community_reviewer
-            and self.user != user
             and self.community_review
+            and not is_submission_applicant(user, self)
             and not self.reviewed_by(user)
         ):
             return True

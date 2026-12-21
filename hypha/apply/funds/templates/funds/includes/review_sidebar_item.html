@@ -65,7 +65,11 @@
         <li class="step">
             <div class="flex gap-2 items-center">
                 <span>
-                    {{ opinion.author }}
+                    {% if HIDE_STAFF_IDENTITY and not request.user.is_org_faculty and not request.user == opinion.author.reviewer %}
+                        {% trans "Reviewer" %}
+                    {% else %}
+                        {{ opinion.author }}
+                    {% endif %}
                     {% with role=opinion.author.role %}
                         {% if role %}{% image role.icon max-12x12 %}{% endif %}
                     {% endwith %}

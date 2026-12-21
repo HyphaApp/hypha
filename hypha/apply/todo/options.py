@@ -257,8 +257,9 @@ def user_can_act_on_task(user, task, related_obj):
     shows up again if the user regains access.
     """
     if task.code == REVIEW_DRAFT:
-        # Imported here as review.views imports this module.
-        from hypha.apply.review.views import can_review_submission
+        # Imported here as funds.models, needed by review.permissions, imports
+        # this module.
+        from hypha.apply.review.permissions import can_review_submission
 
         return related_obj.is_draft and can_review_submission(
             user, related_obj.submission

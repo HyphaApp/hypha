@@ -8,6 +8,8 @@ from hypha.apply.funds.models import (
     ApplicationRevision,
     ApplicationSubmission,
     AssignedReviewers,
+    CoApplicant,
+    CoApplicantInvite,
     FundType,
     LabType,
     Reminder,
@@ -17,6 +19,7 @@ from hypha.apply.funds.models import (
     ScreeningStatus,
     SealedRound,
 )
+from hypha.apply.funds.models.co_applicants import CoApplicantInviteStatus
 from hypha.apply.funds.models.forms import (
     ApplicationBaseForm,
     ApplicationBaseReviewForm,
@@ -50,6 +53,8 @@ __all__ = [
     "ApplicationSubmissionFactory",
     "AssignedReviewersFactory",
     "AssignedWithRoleReviewersFactory",
+    "CoApplicantFactory",
+    "CoApplicantInviteFactory",
     "InvitedToProposalFactory",
     "RoundFactory",
     "RoundBaseFormFactory",
@@ -323,6 +328,28 @@ class AssignedReviewersFactory(factory.django.DjangoModelFactory):
     role = None
     reviewer = factory.SubFactory(StaffFactory)
     type = factory.SubFactory(GroupFactory, name=REVIEWER_GROUP_NAME)
+
+
+class CoApplicantInviteFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = CoApplicantInvite
+
+    submission = factory.SubFactory(ApplicationSubmissionFactory)
+    invited_user_email = factory.Faker("email")
+    status = CoApplicantInviteStatus.ACCEPTED
+
+
+class CoApplicantFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = CoApplicant
+
+    submission = factory.SubFactory(ApplicationSubmissionFactory)
+    user = factory.SubFactory(ApplicantFactory)
+    invite = factory.SubFactory(
+        CoApplicantInviteFactory,
+        submission=factory.SelfAttribute("..submission"),
+        invited_user_email=factory.SelfAttribute("..user.email"),
+    )
 
 
 class AssignedWithRoleReviewersFactory(AssignedReviewersFactory):

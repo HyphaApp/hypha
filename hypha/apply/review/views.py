@@ -19,7 +19,6 @@ from wagtail.blocks import RichTextBlock
 
 from hypha.apply.activity.messaging import MESSAGES, messenger
 from hypha.apply.funds.models import ApplicationSubmission, AssignedReviewers
-from hypha.apply.funds.permissions import can_view_submission
 from hypha.apply.funds.workflows import INITIAL_STATE
 from hypha.apply.review.blocks import (
     RecommendationBlock,
@@ -40,6 +39,12 @@ from hypha.apply.utils.views import CreateOrUpdateView
 
 from .models import Review, ReviewOpinion
 from .options import DISAGREE
+from .permissions import (
+    can_give_opinion,
+    can_review_submission,
+    can_view_others_review,
+    has_access_to_reviews,
+)
 
 
 def get_fields_for_stage(submission, user=None):
@@ -61,30 +66,6 @@ def get_fields_for_stage(submission, user=None):
         return forms[0].form.form_fields
 
 
-def has_access_to_reviews(user, submission):
-    """Reviews are only accessible while the submission itself is.
-
-    Reviewer access to submissions can be limited in the Reviewer Settings. A
-    reviewer that loses access to a submission also loses access to the reviews
-    on it, including their own.
-    """
-    if user.is_apply_staff:
-        return True
-
-    # __ to avoid shadowing the gettext alias
-    submission_view, __ = can_view_submission(user, submission)
-    return submission_view
-
-
-def can_review_submission(user, submission):
-    """Can the user create, or continue a draft of, their review of the submission."""
-    return (
-        has_access_to_reviews(user, submission)
-        and submission.phase.permissions.can_review(user)
-        and submission.has_permission_to_review(user)
-    )
-
-
 @method_decorator(login_required, name="dispatch")
 class ReviewEditView(UserPassesTestMixin, BaseStreamForm, UpdateView):
     submission_form_class = ReviewModelForm
@@ -94,12 +75,17 @@ class ReviewEditView(UserPassesTestMixin, BaseStreamForm, UpdateView):
 
     def test_func(self):
         review = self.get_object()
-        if not has_access_to_reviews(self.request.user, review.submission):
+        user = self.request.user
+        if not has_access_to_reviews(user, review.submission):
             return False
-        return (
-            self.request.user.has_perm("review.change_review")
-            or self.request.user == review.author.reviewer
-        )
+        if (
+            review.is_draft
+            and not user.is_apply_staff
+            and review.submission.reviewed_by(user)
+        ):
+            # Agreeing with another review replaced the drafted one.
+            return False
+        return user.has_perm("review.change_review") or user == review.author.reviewer
 
     def get_context_data(self, **kwargs):
         review = self.get_object()
@@ -316,11 +302,10 @@ class ReviewDisplay(UserPassesTestMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         review = self.get_object()
-        if review.author.reviewer != self.request.user:
+        user = self.request.user
+        if review.author.reviewer != user and can_give_opinion(user, review):
             consensus_form = ReviewOpinionForm(
-                instance=review.opinions.filter(
-                    author__reviewer=self.request.user
-                ).first(),
+                instance=review.opinions.filter(author__reviewer=user).first(),
             )
         else:
             consensus_form = None
@@ -332,33 +317,14 @@ class ReviewDisplay(UserPassesTestMixin, DetailView):
     def test_func(self):
         review = self.get_object()
         user = self.request.user
-        author = review.author.reviewer
-        submission = review.submission
 
         if user.is_apply_staff:
             return True
 
-        if not has_access_to_reviews(user, submission):
-            return False
+        if user == review.author.reviewer:
+            return has_access_to_reviews(user, review.submission)
 
-        if user == author:
-            return True
-
-        if submission.reviews_hidden_from(user):
-            return False
-
-        if user.is_reviewer and review.reviewer_visibility:
-            return True
-
-        if (
-            user.is_community_reviewer
-            and submission.community_review
-            and review.reviewer_visibility
-            and submission.user != user
-        ):
-            return True
-
-        return False
+        return can_view_others_review(user, review)
 
     def dispatch(self, request, *args, **kwargs):
         review = self.get_object()
@@ -389,35 +355,7 @@ class ReviewOpinionFormView(UserPassesTestMixin, CreateView):
         return kwargs
 
     def test_func(self):
-        review = self.get_object()
-        user = self.request.user
-        author = review.author.reviewer
-        submission = review.submission
-
-        if user.is_apply_staff:
-            return True
-
-        if not has_access_to_reviews(user, submission):
-            return False
-
-        if user == author:
-            return False
-
-        if submission.reviews_hidden_from(user):
-            return False
-
-        if user.is_reviewer and review.reviewer_visibility:
-            return True
-
-        if (
-            user.is_community_reviewer
-            and submission.community_review
-            and review.reviewer_visibility
-            and submission.user != user
-        ):
-            return True
-
-        return False
+        return can_give_opinion(self.request.user, self.get_object())
 
     def form_valid(self, form):
         self.review = self.get_object()
@@ -438,7 +376,9 @@ class ReviewOpinionFormView(UserPassesTestMixin, CreateView):
             related=opinion,
         )
 
-        if opinion.opinion == DISAGREE:
+        if opinion.opinion == DISAGREE and can_review_submission(
+            self.request.user, self.review.submission
+        ):
             return HttpResponseRedirect(
                 reverse_lazy(
                     "apply:submissions:reviews:form", args=(self.review.submission_id,)

@@ -1,21 +1,25 @@
 {% load i18n review_tags %}
 
 {% for s in submissions %}<span id="r{{s.id}}" >
-    <span class="inline-flex gap-2 justify-center items-center py-1 px-3 w-full text-xs font-medium rounded-sm border">
-        <span class="inline-flex" title="">
-            <span title="{% trans 'Submitted Count' %}" aria-label="{% trans 'Total number of reviews' %}">{{ s.review_submitted_count|default:'0' }}</span>
-            <span>/</span>
-            <span>
-                {% if s.stage.has_external_review %}
-                    {{ s.review_count|default:'0' }}
-                {% else %}
-                    {{ s.review_staff_count|default:'0' }}
-                {% endif %}
+    {% if s.id in own_submission_ids %}
+        -
+    {% else %}
+        <span class="inline-flex gap-2 justify-center items-center py-1 px-3 w-full text-xs font-medium rounded-sm border">
+            <span class="inline-flex" title="">
+                <span title="{% trans 'Submitted Count' %}" aria-label="{% trans 'Total number of reviews' %}">{{ s.review_submitted_count|default:'0' }}</span>
+                <span>/</span>
+                <span>
+                    {% if s.stage.has_external_review %}
+                        {{ s.review_count|default:'0' }}
+                    {% else %}
+                        {{ s.review_staff_count|default:'0' }}
+                    {% endif %}
+                </span>
             </span>
+
+            {{ s.review_recommendation|traffic_light }}
+
         </span>
-
-        {{ s.review_recommendation|traffic_light }}
-
-    </span>
+    {% endif %}
 </span>
 {% endfor %}
