@@ -1,72 +1,161 @@
 import datetime as dt
 import re
-from typing import List, cast
+from typing import List, Literal, cast
 
+from django.contrib.auth import get_user_model
+from django.db.models import QuerySet
 from lark import Lark, Transformer
 from lark.exceptions import LarkError
+
+from hypha.apply.funds.reviewers.services import get_all_reviewers
+from hypha.apply.search.constants import (
+    APPLICANT,
+    AT_ME,
+    AT_STAFF,
+    FLAGGED,
+    ID,
+    IS,
+    LEAD,
+    REVIEWED_BY,
+    REVIEWER,
+    SUBMITTED,
+    UPDATED,
+)
 
 
 # Custom transformer to convert parse tree to a dictionary
 class QueryTransformer(Transformer):
-    def expression(self, items):
+    def start(self, items):
         filters = {}
         text = []
+
         for item in items:
-            if isinstance(item, dict):
-                for key, value in item.items():
-                    if key in filters:
-                        filters[key].append(value)
-                    else:
-                        filters[key] = [value]
-            else:
+            if isinstance(item, tuple):
+                key, value = item
+                filters.setdefault(key, []).append(value)
+            elif item:
                 text.append(item)
-        return {"filters": filters, "text": " ".join(str(t) for t in text)}
 
-    def filter_expression(self, items):
-        if len(items) == 3:
-            key = items[0]
-            value = items[2]
-            return {key: value}
+        return {
+            "filters": filters,
+            "text": " ".join(text).strip(),
+        }
+
+    def filter(self, items):
+        token = str(items[0])
+        key, value = token.split(":", 1)
+        value = self.clean_filter_value(key, value)
+        if value:
+            return key, value
+
+        # If the filter is not valid treat it as a search query
+        return token
+
+    def clean_filter_value(self, filter, value):
+        value_map = {
+            "reviewer": (self.clean_email_field, {"qs": get_all_reviewers()}),
+            "reviewed-by": (self.clean_at_or_email_field, {"qs": get_all_reviewers()}),
+            "lead": (
+                self.clean_at_or_email_field,
+                {"qs": get_user_model().objects.filter(submission_lead__isnull=False)},
+            ),
+            "id": (self.clean_id, {}),
+            "applicant": (
+                self.clean_email_field,
+                {"qs": get_user_model().objects.applicants()},
+            ),
+            "submitted": (self.clean_date, {}),
+            "updated": (self.clean_date, {}),
+        }
+
+        if clean_func_kwargs := value_map.get(filter):
+            clean_func, kwargs = clean_func_kwargs
+            return clean_func(value, **kwargs)
+        return value
+
+    def clean_email_field(self, value: str, qs: None | QuerySet = None) -> None | int:
+        """Takes an emails & returns a the user's IDs (if they exist)
+
+        Args:
+            value: the email to convert to a user ID
+            qs: A `User` queryset to utilize to get user ID from
+
+        Returns:
+            A single user ID
+        """
+        if qs is None:
+            qs = get_user_model().objects.all()
+
+        return qs.filter(email=value).distinct().values_list("id", flat=True).first()
+
+    def clean_at_or_email_field(
+        self, value: str, qs: None | QuerySet = None
+    ) -> int | Literal["@staff", "@me"] | None:
+        """Wrapper for `clean_email_field` that also accepts `@...` options (via AT_... constants)"""
+        if qs is None:
+            qs = get_user_model().objects.all()
+
+        if value in [AT_ME, AT_STAFF]:
+            return value
         else:
-            return {"id": items[1]}
+            return self.clean_email_field(value, qs)
 
-    def search_term(self, items):
-        return items[0]
+    def clean_id(self, value: str) -> int | None:
+        value = value.replace("#", "")  # in case `#` was included before ID
+        try:
+            return int(value)
+        except ValueError:
+            return None
 
-    def string(self, s):
-        (s,) = s
-        return s.value
+    def clean_date(self, value: str) -> str | None:
+        """Ensure the date value is of a proper & expected format
 
-    def NUMBER(self, s):
-        return int(s.value)
+                Validates: [operator]YYYY[-MM[-DD]]
+        +       Year: 1000-9999, Month: 01-12, Day: 01-31
+        """
+        if re.match(
+            r"^(<=|>=|<|>|=)?([1-9]\d{3})(?:-(0[1-9]|1[0-2]))?(?:-(0[1-9]|[12]\d|3[01]))?$",
+            value,
+        ):
+            return value
+        return None
 
-    def ESCAPED_STRING(self, s):
-        return s.value[1:-1]
+    def text(self, items):
+        return str(items[0])
 
 
-# Define the grammar
+# Define the parser grammar
+FILTER_KEYS = "|".join(
+    [
+        re.escape(SUBMITTED),
+        re.escape(UPDATED),
+        re.escape(LEAD),
+        re.escape(FLAGGED),
+        re.escape(REVIEWED_BY),
+        re.escape(REVIEWER),
+        re.escape(APPLICANT),
+        re.escape(IS),
+        re.escape(ID),
+    ]
+)
+
 parser = Lark(
-    r"""
-    ?start: expression
+    rf"""
+    start: item*
 
-    expression: (filter_expression | search_term)*
-    filter_expression: string FILTER_COLON string
-                    | string FILTER_COLON ESCAPED_STRING
-                    | FILTER_HASH NUMBER
-    search_term: string
-    filer_value: string
-            | ESCAPED_STRING
+    ?item: filter
+         | text
 
-    string: /[^:#\s]+/
+    filter: FILTER
+    text: TEXT
 
-    FILTER_COLON: ":"
-    FILTER_HASH: "#"
+    // Filter on only valid filter terms, followed by a colon then non-whitespace chars.
+    FILTER: /({re.escape(SUBMITTED)}|{re.escape(UPDATED)}|{re.escape(LEAD)}|{re.escape(FLAGGED)}|{re.escape(REVIEWED_BY)}|{re.escape(REVIEWER)}|{re.escape(APPLICANT)}|{re.escape(IS)}|{re.escape(ID)}):[^\s]+/
+    TEXT: /[^@#\-<>\s]+/
 
-    %import common.NUMBER
-    %import common.ESCAPED_STRING
-    %ignore /\s+/
-""",
-    start="start",
+    %import common.WS
+    %ignore WS
+    """,
     parser="lalr",
     transformer=QueryTransformer(),
 )
