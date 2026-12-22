@@ -20,7 +20,7 @@
                 <span class="text-xs text-fg-muted">
                     <span class="sr-only">{% trans "uploaded" %}</span>
                     <span aria-hidden>•</span>
-                    <relative-time datetime={{ modification_time|date:"c" }}>{{ modification_time|date:"SHORT_DATE_FORMAT" }}</relative-time>
+                    <relative-time datetime="{{ modification_time|date:'c' }}">{{ modification_time|date:"SHORT_DATE_FORMAT" }}</relative-time>
                 </span>
             {% endif %}
         </span>
