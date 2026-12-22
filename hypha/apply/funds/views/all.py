@@ -30,6 +30,7 @@ from hypha.apply.funds.workflows import (
     get_action_mapping,
     review_statuses,
 )
+from hypha.apply.search import constants as search_constants
 from hypha.apply.search.filters import apply_date_filter
 from hypha.apply.search.query_parser import filter_non_digits, parse_search_query
 from hypha.apply.users.decorators import (
@@ -103,8 +104,8 @@ def submissions_all(
     )
     selected_sort = request.GET.get("sort")
     page = request.GET.get("page", 1)
-    selected_updated_date = None
-    selected_submitted_date = None
+    selected_updated_date = ""
+    selected_submitted_date = ""
 
     can_view_archives = permissions.can_view_archived_submissions(request.user)
     can_access_drafts = permissions.can_access_drafts(request.user)
@@ -137,43 +138,48 @@ def submissions_all(
     if not can_access_drafts or not show_drafts:
         qs = qs.exclude_draft()
 
-    if "submitted" in search_filters:
+    if submitted := search_filters.get(search_constants.SUBMITTED):
         qs, selected_submitted_date = apply_date_filter(
-            qs=qs, field="submit_time", values=search_filters["submitted"]
+            qs=qs, field="submit_time", values=submitted
         )
 
-    if "updated" in search_filters:
+    if updated := search_filters.get(search_constants.UPDATED):
         qs, selected_updated_date = apply_date_filter(
             qs=qs.with_latest_update(),
             field="last_update",
-            values=search_filters["updated"],
+            values=updated,
         )
 
-    if "flagged" in search_filters:
-        if "@me" in search_filters["flagged"]:
+    if flagged := search_filters.get("flagged"):
+        if "@me" in flagged:
             qs = qs.flagged_by(request.user)
-        if "@staff" in search_filters["flagged"]:
+        if "@staff" in flagged:
             qs = qs.flagged_staff()
 
-    if "lead" in search_filters:
-        if "@me" in search_filters["lead"]:
+    if lead := search_filters.get(search_constants.LEAD):
+        if "@me" in lead:
             qs = qs.filter(lead=request.user).active().current()
 
-    if "reviewer" in search_filters:
-        if "@me" in search_filters["reviewer"]:
+    if applicant := search_filters.get(search_constants.APPLICANT):
+        qs = qs.filter(user__in=applicant)
+
+    if reviewer := search_filters.get(search_constants.REVIEWER):
+        if "@me" in reviewer:
             qs = qs.in_review_for(request.user)
 
-    if "reviewed-by" in search_filters:
-        if "@me" in search_filters["reviewed-by"]:
+    if reviewed_by := search_filters.get("reviewed-by"):
+        if "@me" in reviewed_by:
             qs = qs.reviewed_by(request.user)
 
-    if "id" in search_filters:
-        qs = qs.filter(id__in=search_filters["id"])
+    if filter_id := search_filters.get(search_constants.ID):
+        qs = qs.filter(id__in=filter_id)
 
-    if "is" in search_filters:
-        if "archived" in search_filters["is"]:
+    if filter_is := search_filters.get(search_constants.IS):
+        if search_constants.ARCHIVED in filter_is:
             qs = qs.filter(is_archive=True)
-        if "open" in search_filters["is"]:
+        if (
+            search_constants.ACTIVE in filter_is or "open" in filter_is
+        ):  # Open included for legacy link support, active used to be `open`
             qs = qs.active().current()
 
     if search_term:
@@ -331,6 +337,7 @@ def submissions_all(
         "can_bulk_anonymize": permissions.can_bulk_delete_submissions(request.user),
         "can_export_submissions": permissions.can_export_submissions(request.user),
         "enable_selection": permissions.can_bulk_update_submissions(request.user),
+        "search_translate_map": search_constants.CONSTANTS_TRANSLATE_MAP,
     } | screening_decision_context(request, selected_screening_statuses)
     return render(request, template_name, ctx)
 

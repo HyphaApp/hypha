@@ -9,9 +9,8 @@ from ..query_parser import parse_search_query, tokenize_date_filter_value
     "query, expected",
     [
         ("", {"filters": {}, "text": ""}),
-        ("#12 #13", {"filters": {"id": [12, 13]}, "text": ""}),
-        ("text before #12", {"filters": {"id": [12]}, "text": "text before"}),
-        ("#12 text after", {"filters": {"id": [12]}, "text": "text after"}),
+        ("id:12 id:#13", {"filters": {"id": [12, 13]}, "text": ""}),
+        ("#12 text after", {"filters": {}, "text": "#12 text after"}),
         ("hello", {"filters": {}, "text": "hello"}),
         (
             "submitted:2023-12-02 hello",
@@ -23,7 +22,7 @@ from ..query_parser import parse_search_query, tokenize_date_filter_value
         ),
         (
             'submitted:"hello world"',
-            {"filters": {"submitted": ["hello world"]}, "text": ""},
+            {"filters": {}, "text": 'submitted:"hello world"'},
         ),
         ('"hello world"', {"filters": {}, "text": '"hello world"'}),
     ],
