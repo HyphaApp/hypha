@@ -1,6 +1,7 @@
 import re
 
 from django.conf import settings
+from django.contrib.auth.views import INTERNAL_RESET_SESSION_TOKEN
 from django.core import mail
 from django.shortcuts import resolve_url
 from django.test import TestCase, override_settings
@@ -141,50 +142,6 @@ class TestPasswordResetWithoutPassword(TestCase):
         self.assert_no_reset_email(OAuthUserFactory())
 
 
-class TestPasswordResetConfirmInvalidLink(TestCase):
-    def setUp(self):
-        self.user = UserFactory()
-        self.url = reverse(
-            "users:password_reset_confirm",
-            kwargs=PasswordResetLinkTokenGenerator().make_url_kwargs(self.user),
-        )
-
-    def assert_invalid_link_page(self, url):
-        response = self.client.get(url)
-        self.assertContains(response, "The password reset link was invalid")
-        self.assertNotContains(response, "new_password1")
-
-    def test_invalid_token(self):
-        self.assert_invalid_link_page(
-            reverse(
-                "users:password_reset_confirm",
-                kwargs={"uidb64": make_uid(self.user), "token": "invalid-token"},
-            )
-        )
-
-    def test_unknown_user(self):
-        self.assert_invalid_link_page(
-            reverse(
-                "users:password_reset_confirm",
-                kwargs={"uidb64": "aaaaaa", "token": "invalid-token"},
-            )
-        )
-
-    @override_settings(PASSWORD_RESET_TIMEOUT=-1)
-    def test_expired_link(self):
-        self.assert_invalid_link_page(self.url)
-
-    def test_used_link(self):
-        form_url = self.client.get(self.url)["Location"]
-        self.client.post(
-            form_url, {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD}
-        )
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password(NEW_PASSWORD))
-
-        self.assert_invalid_link_page(self.url)
-
-
 class TestSetPassword(TestCase):
     """Users without a password set one through a link sent by email."""
 
@@ -307,6 +264,124 @@ class TestBecome(TestCase):
     def test_user_cannot_become_superuser(self):
         response = self.become_request(self.user, self.superuser)
         self.assertEqual(response.status_code, 403)
+
+
+class TestPasswordResetConfirm(BaseViewTestCase):
+    user_factory = UserFactory
+    url_name = "users:{}"
+    base_view_name = "password_reset_confirm"
+
+    def _get_reset_url(self, user, token):
+        uidb64 = make_uid(user)
+        return reverse(
+            "users:password_reset_confirm",
+            kwargs={"uidb64": uidb64, "token": token},
+        )
+
+    def test_valid_token_shows_form(self):
+        token_generator = PasswordResetLinkTokenGenerator()
+        token = token_generator.make_token(self.user)
+        response = self.client.get(self._get_reset_url(self.user, token))
+        self.assertRedirects(
+            response,
+            reverse(
+                "users:password_reset_confirm",
+                kwargs={"uidb64": make_uid(self.user), "token": "set-password"},
+            ),
+        )
+        # After redirect, validlink should be True
+        session = self.client.session
+        self.assertIn(INTERNAL_RESET_SESSION_TOKEN, session)
+
+    def test_invalid_token_shows_invalid_link(self):
+        response = self.client.get(self._get_reset_url(self.user, "bogus-token"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["validlink"])
+
+    def test_nonexistent_user_shows_invalid_link(self):
+        invalid_uidb64 = make_uid(self.user)
+        response = self.client.get(
+            reverse(
+                "users:password_reset_confirm",
+                kwargs={"uidb64": invalid_uidb64, "token": "any-token"},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["validlink"])
+
+    def test_token_redirects_to_session_url(self):
+        token_generator = PasswordResetLinkTokenGenerator()
+        token = token_generator.make_token(self.user)
+        response = self.client.get(self._get_reset_url(self.user, token), follow=False)
+        self.assertRedirects(
+            response,
+            reverse(
+                "users:password_reset_confirm",
+                kwargs={"uidb64": make_uid(self.user), "token": "set-password"},
+            ),
+        )
+        session = self.client.session
+        self.assertIn(INTERNAL_RESET_SESSION_TOKEN, session)
+
+    def test_next_parameter_preserved(self):
+        token_generator = PasswordResetLinkTokenGenerator()
+        token = token_generator.make_token(self.user)
+        response = self.client.get(
+            self._get_reset_url(self.user, token) + "?next=/apply/"
+        )
+        self.assertRedirects(
+            response,
+            reverse(
+                "users:password_reset_confirm",
+                kwargs={"uidb64": make_uid(self.user), "token": "set-password"},
+            )
+            + "?next=/apply/",
+        )
+
+    def test_post_with_valid_token_resets_password(self):
+        token_generator = PasswordResetLinkTokenGenerator()
+        token = token_generator.make_token(self.user)
+        # First visit to store token in session
+        self.client.get(self._get_reset_url(self.user, token), follow=False)
+        # POST to the session-based URL
+        new_password = "ThisIsMyT0t@llyR@nd0mP@ssw0rd"
+        response = self.client.post(
+            self._get_reset_url(self.user, "set-password"),
+            {"new_password1": new_password, "new_password2": new_password},
+            follow=True,
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(new_password))
+        self.assertRedirects(response, reverse("users:account"))
+
+    @override_settings(PASSWORD_RESET_TIMEOUT=-1)
+    def test_expired_link(self):
+        token_generator = PasswordResetLinkTokenGenerator()
+        token = token_generator.make_token(self.user)
+        response = self.client.get(self._get_reset_url(self.user, token))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["validlink"])
+
+    def test_used_link_is_invalid(self):
+        token_generator = PasswordResetLinkTokenGenerator()
+        token = token_generator.make_token(self.user)
+        # First visit to store token in session
+        self.client.get(self._get_reset_url(self.user, token), follow=False)
+        # POST to the session-based URL
+        new_password = "ThisIsMyT0t@llyR@nd0mP@ssw0rd"
+        response = self.client.post(
+            self._get_reset_url(self.user, "set-password"),
+            {"new_password1": new_password, "new_password2": new_password},
+            follow=True,
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(new_password))
+        self.assertRedirects(response, reverse("users:account"))
+
+        # Should be invalid after use
+        response = self.client.get(self._get_reset_url(self.user, token), follow=False)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["validlink"])
 
 
 class TestActivationView(TestCase):

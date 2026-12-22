@@ -683,8 +683,6 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
     @method_decorator(sensitive_post_parameters())
     @method_decorator(never_cache)
     def dispatch(self, *args, **kwargs):
-        assert "uidb64" in kwargs and "token" in kwargs
-
         self.validlink = False
         self.user = self.get_user(kwargs["uidb64"])
 
