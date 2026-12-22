@@ -1,4 +1,3 @@
-from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
@@ -9,14 +8,14 @@ from django.views.generic import ListView, View
 from django_htmx.http import trigger_client_event
 
 from hypha.apply.activity.messaging import MESSAGES, messenger
-from hypha.apply.users.decorators import staff_required
+from hypha.apply.users.decorators import staff_or_reviewer_required
 
 from .models import Task
 from .options import get_task_template
 from .services import validate_user_groups_uniqueness, validate_user_uniqueness
 
 
-@method_decorator(staff_required, name="dispatch")
+@method_decorator(staff_or_reviewer_required, name="dispatch")
 class TodoListView(ListView):
     model = Task
     template_name = "todo/todolist_dropdown.html"
@@ -31,7 +30,7 @@ class TodoListView(ListView):
         return ctx
 
 
-@method_decorator(staff_required, name="dispatch")
+@method_decorator(staff_or_reviewer_required, name="dispatch")
 class TaskRemovalView(View):
     def dispatch(self, request, *args, **kwargs):
         self.task = get_object_or_404(Task, id=self.kwargs.get("pk"))
@@ -106,8 +105,7 @@ def add_task_to_user_group(code, user_group, related_obj):
     )
     if user_groups_uniqueness:
         task = Task.objects.create(code=code, related_object=related_obj)
-        groups = [Group.objects.filter(id=group.id).first() for group in user_group]
-        task.user_group.add(*groups)
+        task.user_group.add(*user_group)
         return task
     return None
 

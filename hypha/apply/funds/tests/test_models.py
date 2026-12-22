@@ -19,12 +19,13 @@ from hypha.apply.funds.models import (
     AssignedReviewers,
     Reminder,
 )
+from hypha.apply.funds.models.reviewer_role import ReviewerSettings
 from hypha.apply.funds.tests.factories.models import ScreeningStatusFactory
 from hypha.apply.funds.workflows.constants import DRAFT_STATE
 from hypha.apply.funds.workflows.registry import Request
 from hypha.apply.review.options import AGREE, MAYBE, NO
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
-from hypha.apply.users.tests.factories import StaffFactory
+from hypha.apply.users.tests.factories import ReviewerFactory, StaffFactory
 from hypha.apply.utils.testing import make_request
 
 from .factories import (
@@ -104,6 +105,13 @@ class TestRoundModelDates(TestCase):
 
     def test_normal_start_end_doesnt_error(self):
         self.make_round()
+
+    def test_not_open_without_start_date(self):
+        new_round = self.make_round()
+        new_round.start_date = None
+        self.assertFalse(new_round.is_open)
+        new_round.end_date = None
+        self.assertFalse(new_round.is_open)
 
     def test_end_before_start(self):
         yesterday = date.today() - timedelta(days=1)
@@ -1021,6 +1029,37 @@ class TestAsJsonMixin(TestCase):
     def test_as_json_image_empty_string_when_no_image(self):
         result = self.fund.as_json
         self.assertEqual(result["image"], "")
+
+
+class TestSubmissionReviewedByQueryset(TestCase):
+    def setUp(self):
+        self.reviewer = ReviewerFactory()
+        self.reviewed = ApplicationSubmissionFactory()
+        self.draft_reviewed = ApplicationSubmissionFactory()
+        self.not_reviewed = ApplicationSubmissionFactory()
+        ReviewFactory(submission=self.reviewed, author__reviewer=self.reviewer)
+        ReviewFactory(
+            submission=self.draft_reviewed,
+            author__reviewer=self.reviewer,
+            is_draft=True,
+        )
+
+    def test_reviewed_by_excludes_draft_reviews(self):
+        self.assertQuerySetEqual(
+            ApplicationSubmission.objects.reviewed_by(self.reviewer),
+            [self.reviewed],
+        )
+
+    def test_reviewer_settings_reviewed_includes_draft_reviews(self):
+        # Reviewers keep access to submissions with a draft review so they can finish it.
+        reviewer_settings = ReviewerSettings(submission="reviewed", use_settings=True)
+        self.assertQuerySetEqual(
+            ApplicationSubmission.objects.for_reviewer_settings(
+                self.reviewer, reviewer_settings
+            ),
+            [self.reviewed, self.draft_reviewed],
+            ordered=False,
+        )
 
 
 class TestAssignedReviewersQuerySet(TestCase):

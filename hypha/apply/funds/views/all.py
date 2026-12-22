@@ -98,7 +98,11 @@ def submissions_all(
         request.GET.getlist("screening_statuses", [])
     )
     selected_reviewers = filter_non_digits(request.GET.getlist("reviewers", []))
-    selected_meta_terms = filter_non_digits(request.GET.getlist("meta_terms", []))
+    # Tags are only for staff.
+    if request.user.is_apply_staff:
+        selected_meta_terms = filter_non_digits(request.GET.getlist("meta_terms", []))
+    else:
+        selected_meta_terms = []
     selected_category_options = filter_non_digits(
         request.GET.getlist("category_options", [])
     )
@@ -223,6 +227,8 @@ def submissions_all(
     )
 
     filter_kwargs = {**request.GET, **filter_extras}
+    if not request.user.is_apply_staff:
+        filter_kwargs.pop("meta_terms", None)
     filters = SubmissionFilter(filter_kwargs, queryset=qs)
     is_filtered = any(
         [

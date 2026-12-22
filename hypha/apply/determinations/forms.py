@@ -585,12 +585,12 @@ class ConceptDeterminationForm(
             second_stage_forms = submission.get_from_parent("forms").filter(stage=2)
             if second_stage_forms.count() > 1:
                 proposal_form_choices = [
-                    (index, form.form.name)
-                    for index, form in enumerate(second_stage_forms)
+                    ("", _("-- No proposal form selected -- ")),
+                    *(
+                        (index, form.form.name)
+                        for index, form in enumerate(second_stage_forms)
+                    ),
                 ]
-                proposal_form_choices.insert(
-                    0, ("", _("-- No proposal form selected -- "))
-                )
                 proposal_form_help_text = _(
                     "Select the proposal form only for determination approval"
                 )

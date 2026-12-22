@@ -309,7 +309,7 @@ class Invoice(models.Model):
 
     @property
     def filename(self):
-        return os.path.basename(self.document.name)
+        return os.path.basename(self.document.name or "")
 
 
 class SupportingDocument(models.Model):
@@ -329,11 +329,11 @@ class SupportingDocument(models.Model):
         verbose_name_plural = _("supporting documents")
 
     def __str__(self):
-        return "{invoice}".format(invoice=self.invoice) + " -> " + self.document.name
+        return f"{self.invoice} -> {self.document.name}"
 
     @property
     def filename(self):
-        return os.path.basename(self.document.name)
+        return os.path.basename(self.document.name or "")
 
     def get_absolute_url(self):
         return reverse(

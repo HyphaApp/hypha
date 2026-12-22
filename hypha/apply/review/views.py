@@ -29,7 +29,12 @@ from hypha.apply.review.blocks import (
 from hypha.apply.review.forms import ReviewModelForm, ReviewOpinionForm
 from hypha.apply.stream_forms.models import BaseStreamForm
 from hypha.apply.todo.options import REVIEW_DRAFT
-from hypha.apply.todo.views import add_task_to_user, remove_tasks_for_user
+from hypha.apply.todo.views import (
+    add_task_to_user,
+    remove_tasks_for_user,
+    remove_tasks_of_related_obj,
+    remove_tasks_of_related_obj_for_specific_code,
+)
 from hypha.apply.users.decorators import staff_required
 from hypha.apply.utils.views import CreateOrUpdateView
 
@@ -69,6 +74,15 @@ def has_access_to_reviews(user, submission):
     # __ to avoid shadowing the gettext alias
     submission_view, __ = can_view_submission(user, submission)
     return submission_view
+
+
+def can_review_submission(user, submission):
+    """Can the user create, or continue a draft of, their review of the submission."""
+    return (
+        has_access_to_reviews(user, submission)
+        and submission.phase.permissions.can_review(user)
+        and submission.has_permission_to_review(user)
+    )
 
 
 @method_decorator(login_required, name="dispatch")
@@ -119,14 +133,31 @@ class ReviewEditView(UserPassesTestMixin, BaseStreamForm, UpdateView):
 
     def form_valid(self, form):
         review = self.get_object()
-        messenger(
-            MESSAGES.EDIT_REVIEW,
-            user=self.request.user,
-            request=self.request,
-            source=review.submission,
-            related=review,
-        )
+        was_draft = review.is_draft
+        if not was_draft:
+            messenger(
+                MESSAGES.EDIT_REVIEW,
+                user=self.request.user,
+                request=self.request,
+                source=review.submission,
+                related=review,
+            )
         response = super().form_valid(form)
+
+        if self.object.is_draft:
+            return response
+
+        if was_draft:
+            remove_tasks_of_related_obj_for_specific_code(
+                code=REVIEW_DRAFT, related_obj=self.object
+            )
+            messenger(
+                MESSAGES.NEW_REVIEW,
+                request=self.request,
+                user=self.request.user,
+                source=review.submission,
+                related=self.object,
+            )
 
         # Automatic workflow actions.
         review_workflow_actions(self.request, review.submission)
@@ -154,12 +185,7 @@ class ReviewCreateOrUpdateView(BaseStreamForm, CreateOrUpdateView):
             ApplicationSubmission, id=self.kwargs["submission_pk"]
         )
 
-        if not has_access_to_reviews(request.user, self.submission):
-            raise PermissionDenied()
-
-        if not self.submission.phase.permissions.can_review(
-            request.user
-        ) or not self.submission.has_permission_to_review(request.user):
+        if not can_review_submission(request.user, self.submission):
             raise PermissionDenied()
 
         if self.request.POST and self.submission.reviewed_by(request.user):
@@ -199,16 +225,15 @@ class ReviewCreateOrUpdateView(BaseStreamForm, CreateOrUpdateView):
         response = super().form_valid(form)
 
         if self.object.is_draft:
-            if self.request.user.is_apply_staff:
+            if self.request.user.is_apply_staff or self.request.user.is_reviewer:
                 add_task_to_user(
                     code=REVIEW_DRAFT, user=self.request.user, related_obj=self.object
                 )
 
         if not self.object.is_draft:
-            if self.request.user.is_apply_staff:
-                remove_tasks_for_user(
-                    code=REVIEW_DRAFT, user=self.request.user, related_obj=self.object
-                )
+            remove_tasks_for_user(
+                code=REVIEW_DRAFT, user=self.request.user, related_obj=self.object
+            )
             messenger(
                 MESSAGES.NEW_REVIEW,
                 request=self.request,
@@ -551,6 +576,7 @@ class ReviewDeleteView(UserPassesTestMixin, DeleteView):
             source=review.submission,
             related=review,
         )
+        remove_tasks_of_related_obj(review)
         return super().form_valid(form)
 
     def get_success_url(self):

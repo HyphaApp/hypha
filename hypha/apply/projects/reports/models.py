@@ -227,7 +227,7 @@ class ReportPrivateFiles(models.Model):
 
     @property
     def filename(self):
-        return os.path.basename(self.document.name)
+        return os.path.basename(self.document.name or "")
 
     def __str__(self):
         return self.filename

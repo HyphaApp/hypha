@@ -30,7 +30,7 @@ class DeterminationBlock(DeterminationMustIncludeFieldBlock):
         kwargs["choices"] = DETERMINATION_CHOICES
         return kwargs
 
-    def render(self, value, context=None):
+    def render(self, value, context):
         data = int(context["data"])
         choices = dict(DETERMINATION_CHOICES)
         context["data"] = choices[data]

@@ -118,7 +118,7 @@ class GroupsModelMultipleChoiceField(forms.ModelMultipleChoiceField):
 
     @classmethod
     def get_group_mmcf(
-        cls, model_multiple_choice_field: forms.ModelMultipleChoiceField
+        cls, model_multiple_choice_field: forms.Field
     ):  # Handle the insertion of group help text
         group_field_dict = model_multiple_choice_field.__dict__
         queryset = group_field_dict[

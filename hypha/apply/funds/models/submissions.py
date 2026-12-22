@@ -168,7 +168,8 @@ class ApplicationSubmissionQueryset(JSONOrderable):
     def for_reviewer_settings(self, user, reviewer_settings):
         qs = self
         if reviewer_settings.submission == "reviewed":
-            qs = qs.reviewed_by(user)
+            # Draft reviews also give access, so reviewers can finish them.
+            qs = qs.filter(reviews__author__reviewer=user)
         if reviewer_settings.state == "ext_state_or_higher":
             qs = qs.filter(status__in=ext_or_higher_statuses)
         if reviewer_settings.state == "ext_state_only":
@@ -182,7 +183,7 @@ class ApplicationSubmissionQueryset(JSONOrderable):
         return qs.distinct()
 
     def reviewed_by(self, user):
-        return self.filter(reviews__author__reviewer=user)
+        return self.filter(reviews__author__reviewer=user, reviews__is_draft=False)
 
     def flagged_by(self, user):
         return self.filter(

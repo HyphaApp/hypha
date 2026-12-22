@@ -185,7 +185,7 @@ def sub_menu_reviewers(request):
 
 
 @login_required
-@user_passes_test(is_apply_staff_or_reviewer_required)
+@user_passes_test(is_apply_staff)
 @require_http_methods(["GET"])
 def sub_menu_meta_terms(request):
     selected_meta_terms = request.GET.getlist("meta_terms")
@@ -307,6 +307,7 @@ def partial_reviews_decisions(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@user_passes_test(is_apply_staff)
 def partial_meta_terms_card(request, pk):
     submission = get_object_or_404(ApplicationSubmission, pk=pk)
     has_permission(
@@ -520,7 +521,9 @@ def submission_export_status(request: HttpRequest) -> HttpResponse:
             # If there's an existing/active export, show it's status
             status = export_manager.status
             if status == STATUS_GENERATING:
-                ctx["poll_time"] = get_export_polling_time(export_manager.total_export)
+                ctx["poll_time"] = get_export_polling_time(
+                    export_manager.total_export or 0
+                )
     else:
         ctx["not_async"] = True
 
@@ -528,7 +531,7 @@ def submission_export_status(request: HttpRequest) -> HttpResponse:
         # There's not an active job or we're running in sync, extract all submissions
         # view URL to pass the query params to the `submissions_all` view for
         # generation, appending `&format=csv`
-        all_url = urlparse(request.headers.get("Hx-Current-Url"))
+        all_url = urlparse(request.headers.get("Hx-Current-Url", ""))
         url_list = list(all_url)
         url_list[4] = urlencode(
             {**parse_qs(all_url.query), "format": "csv"},

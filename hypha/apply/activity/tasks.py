@@ -14,7 +14,7 @@ def send_mail(subject, message, from_address, recipients, logs=None):
             "from_email": from_address,
             "to": recipients,
         },
-        link=update_message_status.s([log.pk for log in logs]),
+        link=update_message_status.s([log.pk for log in logs or []]),
     )
 
 

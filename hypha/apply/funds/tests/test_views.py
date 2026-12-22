@@ -1338,6 +1338,37 @@ class TestApplicantSubmissionView(BaseSubmissionViewTestCase):
         submission = self.refresh(self.draft_proposal_submission)
         self.assertNotEqual(old_status, submission.status)
 
+    @patch("hypha.apply.funds.views.submission_edit.messenger")
+    def test_changed_submission_reported_as_edited(self, messenger):
+        submission = ApplicationSubmissionFactory(user=self.user, status="more_info")
+        data = prepare_form_data(submission, title="This is different")
+
+        self.post_page(submission, {"submit": True, **data}, "edit")
+
+        submission = self.refresh(submission)
+        messenger.assert_called_once()
+        self.assertEqual(messenger.call_args.args, (MESSAGES.APPLICANT_EDIT,))
+        self.assertEqual(
+            messenger.call_args.kwargs["related"], submission.live_revision
+        )
+
+    @patch("hypha.apply.funds.views.submission_edit.messenger")
+    def test_unchanged_submission_not_reported_as_edited(self, messenger):
+        submission = ApplicationSubmissionFactory(user=self.user, status="more_info")
+        data = prepare_form_data(submission)
+        # Submit once so the stored data is exactly what the form produces.
+        self.post_page(submission, {"submit": True, **data}, "edit")
+        submission = self.refresh(submission)
+        submission.status = "more_info"
+        submission.save()
+        revisions = submission.revisions.count()
+        messenger.reset_mock()
+
+        self.post_page(submission, {"submit": True, **data}, "edit")
+
+        self.assertEqual(submission.revisions.count(), revisions)
+        messenger.assert_not_called()
+
     def test_gets_draft_on_edit_submission(self):
         draft_revision = ApplicationRevisionFactory(
             submission=self.draft_proposal_submission
@@ -2119,3 +2150,26 @@ class TestUpdateReviewersMixin(BaseSubmissionViewTestCase):
 
         # Automatically transition the application to "Internal review".
         self.assertEqual(submission.status, "proposal_internal_review")
+
+
+class TestSubmissionExportStatus(BaseViewTestCase):
+    user_factory = StaffFactory
+
+    def get_start_export_url(self, **extra):
+        response = self.client.get(
+            reverse("apply:submissions:submission-export-status"),
+            secure=True,
+            follow=True,
+            **extra,
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.context["start_export_url"]
+
+    def test_keeps_query_from_current_url(self):
+        url = self.get_start_export_url(
+            headers={"Hx-Current-Url": "https://testserver/list/?query=test"}
+        )
+        self.assertEqual(url, "https://testserver/list/?query=test&format=csv")
+
+    def test_without_current_url_header(self):
+        self.assertEqual(self.get_start_export_url(), "?format=csv")

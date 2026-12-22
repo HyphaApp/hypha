@@ -35,8 +35,10 @@
                     {% heroicon_solid "sun" class="w-5 h-5 theme-icon-when-light" aria_hidden="true" %}
                 </button>
 
-                {% if request.user.is_authenticated and request.user.is_apply_staff %}
-                    {% include "includes/menu-notifications.html" %}
+                {% if request.user.is_authenticated %}
+                    {% if request.user.is_apply_staff or request.user.is_reviewer %}
+                        {% include "includes/menu-notifications.html" %}
+                    {% endif %}
                 {% endif %}
 
                 {% if request.path != '/auth/' and request.path != '/login/' %}

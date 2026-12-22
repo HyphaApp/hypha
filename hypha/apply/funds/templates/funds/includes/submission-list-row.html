@@ -52,7 +52,7 @@
                 class="{{ s.phase.bg_color }} hover:opacity-70 transition-opacity rounded-full whitespace-nowrap inline-block ms-1 px-2 pt-0.5 pb-1 text-xs font-medium text-gray-800"
             >{{ s.phase.display_name }}</a>
 
-            {% if "tags" not in SUBMISSIONS_TABLE_EXCLUDED_FIELDS %}
+            {% if "tags" not in SUBMISSIONS_TABLE_EXCLUDED_FIELDS and request.user.is_apply_staff %}
                 {% for meta_term in s.get_assigned_meta_terms %}
                     <a
                         href="{% url "apply:submissions:list" %}{% modify_query "only_query_string" "page" meta_terms=meta_term.id %}"

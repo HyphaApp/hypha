@@ -2,6 +2,7 @@ import copy
 import importlib
 import logging
 import re
+from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -47,7 +48,7 @@ def _calculate_is_active(
 
 
 def get_primary_navigation_items(request):
-    DEFAULT_NAV_ITEMS = [
+    DEFAULT_NAV_ITEMS: list[dict[str, Any]] = [
         {
             "title": _("My Dashboard"),
             "url": reverse_lazy("dashboard:dashboard"),

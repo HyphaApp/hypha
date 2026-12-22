@@ -156,7 +156,7 @@ class UpdateReviewersForm(ApplicationSubmissionModelForm):
         field.initial = initial
 
     def clean(self):
-        cleaned_data = super().clean()
+        super().clean()
         role_reviewers = [
             user
             for field, user in self.cleaned_data.items()
@@ -169,7 +169,8 @@ class UpdateReviewersForm(ApplicationSubmissionModelForm):
             ).last()
             if (
                 assigned_reviewer
-                and (not cleaned_data[field] and assigned_reviewer.reviewer.is_active)
+                and not self.cleaned_data.get(field)
+                and assigned_reviewer.reviewer.is_active
                 and assigned_reviewer.reviewer in self.submitted_reviewers
             ):
                 self.add_error(
@@ -182,7 +183,7 @@ class UpdateReviewersForm(ApplicationSubmissionModelForm):
         if len(role_reviewers) != len(set(role_reviewers)) and any(role_reviewers):
             self.add_error(None, _("Users cannot be assigned to multiple roles."))
 
-        return cleaned_data
+        return self.cleaned_data
 
     def save(self, *args, **kwargs):
         """
@@ -210,7 +211,7 @@ class UpdateReviewersForm(ApplicationSubmissionModelForm):
             # 2. Update non-role reviewers
             # 2a. Remove those not on form
             if can_change_external_reviewers(submission=self.instance, user=self.user):
-                reviewers = self.cleaned_data.get("reviewer_reviewers")
+                reviewers = self.cleaned_data["reviewer_reviewers"]
                 assigned_reviewers = instance.assigned.without_roles()
                 assigned_reviewers.never_tried_to_review().exclude(
                     reviewer__in=reviewers

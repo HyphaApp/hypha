@@ -30,7 +30,7 @@ LOCAL_FILE_LOGGING = False
 LOCAL_FILE_EMAIL = False
 
 try:
-    from .local import *  # noqa
+    from .local import *  # noqa: F403
 except ImportError:
     pass
 

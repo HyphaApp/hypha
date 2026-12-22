@@ -3,6 +3,7 @@ from django.test import TestCase
 
 from hypha.apply.activity.tests.factories import ActivityFactory
 from hypha.apply.determinations.tests.factories import DeterminationFactory
+from hypha.apply.funds.models import ApplicationSubmission
 from hypha.apply.funds.tests.factories import ApplicationSubmissionFactory
 from hypha.apply.projects.reports.tests.factories import ReportFactory
 from hypha.apply.projects.tests.factories import (
@@ -11,7 +12,11 @@ from hypha.apply.projects.tests.factories import (
 )
 from hypha.apply.review.tests.factories import ReviewFactory
 from hypha.apply.users.roles import CONTRACTING_GROUP_NAME, STAFF_GROUP_NAME
-from hypha.apply.users.tests.factories import ContractingFactory, StaffFactory
+from hypha.apply.users.tests.factories import (
+    ContractingFactory,
+    ReviewerFactory,
+    StaffFactory,
+)
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 
 from .models import Task
@@ -193,7 +198,10 @@ class TestTaskListView(BaseViewTestCase):
 
     def test_template_for_submission_actions(self):
         self.assertEqual(Task.objects.all().count(), 0)
-        review = ReviewFactory()
+        review = ReviewFactory(
+            is_draft=True,
+            submission=ApplicationSubmissionFactory(status="internal_review"),
+        )
         determination = DeterminationFactory()
         add_task_to_user(
             code=SUBMISSION_DRAFT,
@@ -389,6 +397,34 @@ class TestTaskListView(BaseViewTestCase):
             Task.objects.filter(id=task_data["id"]).delete()
         self.assertEqual(Task.objects.all().count(), 0)
 
+    def _reviewer_draft_task(self):
+        reviewer = ReviewerFactory()
+        submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[reviewer]
+        )
+        review = ReviewFactory(
+            submission=submission, author__reviewer=reviewer, is_draft=True
+        )
+        task = add_task_to_user(code=REVIEW_DRAFT, user=reviewer, related_obj=review)
+        self.client.force_login(user=reviewer)
+        return review, task
+
+    def test_reviewer_sees_own_review_draft_task(self):
+        _, task = self._reviewer_draft_task()
+        response = self.get_page()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["my_tasks"]["data"]), 1)
+        self.assertEqual(response.context["my_tasks"]["data"][0]["id"], task.id)
+
+    def test_review_draft_task_hidden_when_submission_leaves_review(self):
+        review, task = self._reviewer_draft_task()
+        ApplicationSubmission.objects.filter(id=review.submission_id).update(
+            status="post_external_review_discussion"
+        )
+        response = self.get_page()
+        self.assertEqual(response.context["my_tasks"]["data"], [])
+        self.assertTrue(Task.objects.filter(id=task.id).exists())
+
 
 class TestTaskManualRemovalView(BaseViewTestCase):
     base_view_name = "delete"
@@ -444,3 +480,14 @@ class TestTaskManualRemovalView(BaseViewTestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(Task.objects.filter(user=self.staff_user).count(), 0)
         self.assertEqual(Task.objects.filter(user=self.contracting_user).count(), 1)
+
+    def test_reviewer_can_remove_own_task(self):
+        reviewer = ReviewerFactory()
+        review = ReviewFactory(author__reviewer=reviewer, is_draft=True)
+        task = add_task_to_user(code=REVIEW_DRAFT, user=reviewer, related_obj=review)
+        self.client.force_login(user=reviewer)
+        response = self.client.delete(
+            self.url(instance=task), data="", secure=True, follow=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Task.objects.filter(id=task.id).exists())

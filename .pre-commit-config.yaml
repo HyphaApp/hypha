@@ -34,6 +34,11 @@ repos:
     hooks:
       - id: django-upgrade
 
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.3.0
+    hooks:
+      - id: ty
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: "v0.17.6"
     hooks:

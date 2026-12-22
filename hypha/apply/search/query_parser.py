@@ -1,6 +1,6 @@
 import datetime as dt
 import re
-from typing import List
+from typing import List, Literal, cast
 
 from django.contrib.auth import get_user_model
 from django.db.models import QuerySet
@@ -73,15 +73,15 @@ class QueryTransformer(Transformer):
             return clean_func(value, **kwargs)
         return value
 
-    def clean_email_field(self, value: str, qs: None | QuerySet = None) -> int:
-        """Takes a list of user emails & returns a list of the user's IDs (if they exist)
+    def clean_email_field(self, value: str, qs: None | QuerySet = None) -> None | int:
+        """Takes an emails & returns a the user's IDs (if they exist)
 
         Args:
-            value: the list of emails to convert to user IDs
-            qs: A `User` queryset to utilize to get user IDs from
+            value: the email to convert to a user ID
+            qs: A `User` queryset to utilize to get user ID from
 
         Returns:
-            A list of user IDs
+            A single user ID
         """
         if qs is None:
             qs = get_user_model().objects.all()
@@ -90,7 +90,7 @@ class QueryTransformer(Transformer):
 
     def clean_at_or_email_field(
         self, value: str, qs: None | QuerySet = None
-    ) -> list[int]:
+    ) -> int | Literal["@staff", "@me"] | None:
         """Wrapper for `clean_email_field` that also accepts `@...` options (via AT_... constants)"""
         if qs is None:
             qs = get_user_model().objects.all()
@@ -225,7 +225,8 @@ def parse_search_query(search_query: str) -> dict:
     }
     """
     try:
-        return parser.parse(search_query)
+        # QueryTransformer turns the parse tree into a dict.
+        return cast(dict, parser.parse(search_query))
     except LarkError:
         return {"filters": {}, "text": search_query}
 

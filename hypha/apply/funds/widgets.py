@@ -11,7 +11,7 @@ class ChoicesJSMixin:
         # Add the data attributes for Choices.js initialization
         attrs.setdefault("data-js-choices", "")
         attrs.setdefault("data-placeholder", "")
-        super().__init__(attrs, *args, **kwargs)
+        super().__init__(attrs, *args, **kwargs)  # ty: ignore[too-many-positional-arguments]
 
     def use_required_attribute(self, initial):
         # Choices.js conceals the underlying <select>, and browsers refuse to

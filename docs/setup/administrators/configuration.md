@@ -1,462 +1,607 @@
 # Configuration
 
-Under hypha/settings/ there are several python configuration files:
+Hypha is configured with Django settings. Most of them can be set with environment variables, which is the recommended and most secure way. Environment variables can also be put in a `.env` file in the root of the project, it is read on start-up.
 
-We highly recommend using environment variables since it is more secure. It is also possible to add values to settings in a `local.py` files, see below.
+Settings can also be set in a `hypha/settings/local.py` file. Use this for settings that can not be set with environment variables, or for local development.
 
-* base.py – Base settings file. Other settings file start by loading this in.
-* django-py - Django settings, loaded by base.py. Separated out to make base.py more manageable.
-* dev.py – This is settings for development work.
-* example.py – Example settings, not loaded anywhere. (This file should be expanded to cover more settings.)
-* local.py.example – Copy and rename to "local.py" and it will be loaded by both production and dev settings. Main use is to allow developers an easy way to set and test settings. Can also be used in production but environment variables are the preferred and more secure way.
-* production.py – This is settings for production use.
-* test.py – This is the settings file for running tests.
+The settings files are in `hypha/settings/`:
 
+* `base.py` – Base settings. All other settings files start by loading this. Nearly all settings on this page are defined here.
+* `django.py` – Django settings that rarely need changing, loaded by `base.py`.
+* `dev.py` – Settings for development work. Loads `local.py` if it exists.
+* `production.py` – Settings for production use. Loads `local.py` if it exists.
+* `test.py` – Settings for running the tests.
+* `local.py.example` – Copy it to `local.py` to set settings in Python. Can be used in production, but environment variables are preferred.
 
-## Project settings
+Set the `DJANGO_SETTINGS_MODULE` environment variable to pick the settings file, e.g. `hypha.settings.production`.
 
-SECRET_KEY is required
+How environment variable values are read:
 
-    SECRET_KEY = env.str('SECRET_KEY', None)
+* **Boolean**: `true` or `false` (`1`/`0`, `yes`/`no` and `on`/`off` also work).
+* **List**: comma separated values, e.g. `pdf,docx,odt`.
+* **JSON**: a JSON value, e.g. `{"99": "n/a"}`.
+* **Integer** values for time periods are in seconds.
 
-ALLOWED_HOSTS is required
+## Required settings
 
-    ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', [])
+### `SECRET_KEY`
 
-### Database
+String, no default. **Required.**
 
-See <https://docs.djangoproject.com/en/stable/ref/settings/#databases>
+The Django secret key, used to sign sessions, tokens and links. Use a long random value and keep it secret.
 
-We use `dj-database-url` so also see <https://github.com/jazzband/dj-database-url>
+### `ALLOWED_HOSTS`
 
-Be default Hypha looks for a database with the name "hypha". Set `APP_NAME` to change the database name.
+List, default empty. **Required.**
 
-    APP_NAME = env.str('APP_NAME', 'hypha')
-    DATABASES = {
-        'default': dj_database_url.config(
-            conn_max_age=600,
-            default=f'postgres:///{APP_NAME}'
-        )
-    }
+The host names this Hypha site can be reached on, e.g. `apply.example.org`.
 
-----
-Language code in standard language id format: en, en-gb, en-us
+### `PRIMARY_HOST` and `WAGTAILADMIN_BASE_URL`
 
-The corresponding locale dir is named: en, en_GB, en_US
+String, no default.
 
-    LANGUAGE_CODE = env.str('LANGUAGE_CODE', 'en')
+The base URL used when Wagtail builds absolute links, e.g. in Wagtail notification e-mails. Set `WAGTAILADMIN_BASE_URL` to a full URL (`https://apply.example.org`) or `PRIMARY_HOST` to a host name (`apply.example.org`), `https://` is then added.
 
-----
+## Database
 
-Number of seconds that password reset links are valid (default 900, 15 minutes).
+### `DATABASE_URL`
 
-    PASSWORD_RESET_TIMEOUT = env.int('PASSWORD_RESET_TIMEOUT', 900)
+String, default `postgres:///hypha`.
 
-----
+The database connection as a URL, e.g. `postgres://user:password@host:5432/hypha`. Read by [dj-database-url](https://github.com/jazzband/dj-database-url). Hypha only supports PostgreSQL.
 
-Number of seconds that account activation links are valid (default 900, 15 minutes).
+### `APP_NAME`
 
-    PASSWORD_ACTIVATION_TIMEOUT = env.int("PASSWORD_ACTIVATION_TIMEOUT", 900)
+String, default `hypha`.
 
-----
+The database name to use when `DATABASE_URL` is not set.
 
-Number of seconds that co-applicant invite links are valid (default 259200, 3 days).
+## Organisation
 
-    COAPPLICANT_INVITE_TIMEOUT = env.int("COAPPLICANT_INVITE_TIMEOUT", 60 * 60 * 24 * 3)
+Information about your organisation. Used in templates, e-mails and the page footer.
 
-----
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `ORG_LONG_NAME` | `Acme Corporation` | Full name of the organisation. |
+| `ORG_SHORT_NAME` | `ACME` | Short name or acronym of the organisation. |
+| `ORG_EMAIL` | `info@example.org` | Contact e-mail address shown to users. |
+| `ORG_URL` | `https://www.example.org/` | Website of the organisation. |
+| `ORG_GUIDE_URL` | `https://guide.example.org/` | Link to a guide for applicants. |
 
-Number of seconds that email change confirmation links are valid (default 900, 15 minutes).
+## Language and currency
 
-    EMAIL_CHANGE_TIMEOUT = env.int("EMAIL_CHANGE_TIMEOUT", 900)
+### `LANGUAGE_CODE`
 
-----
+String, default `en`.
 
-The age of session cookies, in seconds.
+The default language of the site, in standard language id format, e.g. `en`, `en-gb` or `en-us`. The matching locale directory is named `en`, `en_GB` or `en_US`. Must be one of the languages that are active, see `LANGUAGE_SWITCHER`.
 
-This determines the length of time for which the user will remain logged in. The default value is 12 hours.
+### `LANGUAGE_SWITCHER`
 
-    SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE", 60 * 60 * 12)
+Boolean, default `false`.
 
-The age of session cookies when users login with OAuth or check "Remember me" etc., in seconds. The default value is 2 weeks.
+Show a language switcher so users can pick their language. When enabled, all languages with complete translations are activated (English, Czech, Russian and Simplified Chinese). When disabled only English is active.
 
-    SESSION_COOKIE_AGE_LONG = env.int("SESSION_COOKIE_AGE_LONG", 60 * 60 * 24 * 7 * 2)
+### `CURRENCY_CODE` and `CURRENCY_LOCALE`
 
-If both session value are equal the "Remember me" feature are disabled.
+Strings, defaults `USD` and `en_US`.
 
-## Hypha custom settings
+The [ISO 4217](https://en.wikipedia.org/wiki/ISO_4217) currency code and the locale used to format amounts, e.g. requested funding and invoice amounts. The locale decides the currency symbol and number format, e.g. `EUR` with `de_DE` gives `1.234,56 €`.
 
-----
+## Accounts and login
 
-Set the currency symbol to be used.
+### `ENABLE_PUBLIC_SIGNUP`
 
-    CURRENCY_SYMBOL = env.str('CURRENCY_SYMBOL', '$')
+Boolean, default `true`.
 
-----
+Let anyone create an account from the login page, without first submitting an application. When disabled, the passwordless login form only sends login links to existing accounts.
 
-Default page pagination value.
+### `FORCE_LOGIN_FOR_APPLICATION`
 
-    DEFAULT_PER_PAGE = 20
+Boolean, default `true`. **Deprecated**, will be removed in a future release.
 
-----
+Require users to log in before they can open an application form. When disabled, anonymous users can fill in and submit applications.
 
-If Hypha should enforce 2FA for all users.
+### Link timeouts
 
-    ENFORCE_TWO_FACTOR = env.bool('ENFORCE_TWO_FACTOR', False)
+How long, in seconds, links sent by e-mail are valid.
 
-----
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `PASSWORD_RESET_TIMEOUT` | `900` (15 minutes) | Password reset links. |
+| `PASSWORD_ACTIVATION_TIMEOUT` | `900` (15 minutes) | Account activation links, e.g. for accounts created when submitting an application. |
+| `PASSWORDLESS_LOGIN_TIMEOUT` | `900` (15 minutes) | Passwordless login links. |
+| `PASSWORDLESS_SIGNUP_TIMEOUT` | `900` (15 minutes) | Passwordless signup links. |
+| `COAPPLICANT_INVITE_TIMEOUT` | `259200` (3 days) | Co-applicant invite links. |
+| `EMAIL_CHANGE_TIMEOUT` | `900` (15 minutes) | E-mail change confirmation links. |
 
-If users should be able to register accounts without first creating applications
+### Session length
 
-    ENABLE_PUBLIC_SIGNUP = env.bool('ENABLE_PUBLIC_SIGNUP', True)
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SESSION_COOKIE_AGE` | `43200` (12 hours) | How long users stay logged in. |
+| `SESSION_COOKIE_AGE_LONG` | `1209600` (2 weeks) | How long users stay logged in when they check "Remember me" at login. |
+| `SOCIAL_AUTH_MAX_SESSION_LENGTH` | `1209600` (2 weeks) | How long users stay logged in after logging in with Google or Okta. |
 
-----
+The "Remember me" checkbox is hidden if `SESSION_COOKIE_AGE` is larger than `SESSION_COOKIE_AGE_LONG`.
 
-If users are forced to log in before creating applications
+### `ENFORCE_TWO_FACTOR`
 
-    FORCE_LOGIN_FOR_APPLICATION = env.bool('FORCE_LOGIN_FOR_APPLICATION', True)
+Boolean, default `false`.
 
-----
+Require all users to set up two-factor authentication (2FA). Users without 2FA are sent to the 2FA setup page after login. Users that log in with a passkey are exempt since passkeys are at least as secure.
 
-If applicants should be forced to preview their application before submitting
+See [Two-factor authentication](../../references/security2fa.md).
 
-    SUBMISSION_PREVIEW_REQUIRED = env.bool('SUBMISSION_PREVIEW_REQUIRED', True)
+### Passkeys
 
-----
+Users can log in with passkeys (WebAuthn). Passkeys are only enabled in production when `WEBAUTHN_RP_ID` is set. In development (`DEBUG` on) they are always enabled and use the request host.
 
-Set the allowed file extension for all uploads fields. The file inputs "accept" attribute and the "Accepted file types" help text are derived from this list.
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `WEBAUTHN_RP_ID` | not set | The relying party domain, e.g. `example.org` (no scheme, no port). Enables passkeys. |
+| `WEBAUTHN_ORIGIN` | the request origin | The full origin, e.g. `https://apply.example.org`. |
+| `WEBAUTHN_RP_NAME` | `ORG_LONG_NAME` | Name shown in the browser passkey dialog. |
 
-    FILE_ALLOWED_EXTENSIONS = ['doc', 'docx', 'odp', 'ods', 'odt', 'pdf', 'ppt', 'pptx', 'rtf', 'txt', 'xls', 'xlsx']
+### `DEFAULT_RATE_LIMIT`
 
-----
+String, default `5/m`.
 
-Give staff lead permissions.
+Rate limit for forms and endpoints that can be abused: login, passwordless login, password reset and change, 2FA, passkeys, application submission, comments and the API. The format is `<number>/<period>` where period is `s`, `m`, `h` or `d`, e.g. `10/m` for ten requests per minute.
 
-Only effects setting external reviewers for now.
+### Elevated mode
 
-    GIVE_STAFF_LEAD_PERMS = env.bool('GIVE_STAFF_LEAD_PERMS', False)
+Before sensitive actions, like changing 2FA or passkey settings, users must confirm their identity. They then stay in "elevated" mode for a while. See [django-elevate](https://django-elevate.readthedocs.io/en/latest/how/index.html).
 
-----
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `ELEVATE_COOKIE_AGE` | `900` (15 minutes) | How long elevated mode lasts, in seconds. |
+| `ELEVATE_COOKIE_SALT` | `SECRET_KEY` | Extra salt added to the elevate cookie signature. |
 
-Enable staff to "hijack" (become) other users.
+### `HIJACK_ENABLE`
 
-Good for testing, might not be a good idea in production.
+Boolean, default `false`.
 
-    HIJACK_ENABLE = env.bool('HIJACK_ENABLE', False)
+Let superusers "become" (log in as) other users, to see Hypha as they do. Superusers can not become other superusers. Useful for testing and support in development and staging environments.
 
-----
+!!! danger "Do not enable in production"
+    Becoming another user gives full access to their private data: submissions, reviews, messages and personal details. Actions taken while logged in as someone else look like they were done by that user. Only enable this on sites with test data.
 
-Celery settings for operations such as email/slack sending
+## OAuth login
 
-When enabled (default), all celery tasks will run synchronously and do not require a broker.
+Staff can log in with Google or Okta accounts. A login button for each provider is shown on the login page when its key is set. Only users with an e-mail address in one of the whitelisted domains can log in this way. New users are created, and existing users are matched by e-mail address.
 
-    CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", True)
+### `STAFF_EMAIL_DOMAINS`
 
+List, default empty.
 
-Env var used by Heroku to set & update the Redis URL
+E-mail domains of your staff, e.g. `example.org`. Used as the default for the OAuth whitelists below.
 
-    REDIS_URL =  env.str("REDIS_URL", None)
+### Google
 
-Used to set the TLS cert verification mode - needs to be `CERT_REQUIRED`, `CERT_OPTIONAL` or `CERT_NONE`
-    
-    REDIS_SSL_CERT_REQS = env.str("REDIS_SSL_CERT_REQS", "CERT_REQUIRED")
+Create the credentials at <https://console.developers.google.com/apis/credentials>.
 
-Max connections allowed to Redis - defaulted to 20
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SOCIAL_AUTH_GOOGLE_OAUTH2_KEY` | empty | OAuth client ID. Shows the "Log in with your email" button. |
+| `SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET` | empty | OAuth client secret. |
+| `SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS` | `STAFF_EMAIL_DOMAINS` | E-mail domains allowed to log in with Google. |
 
-    CELERY_REDIS_MAX_CONNECTIONS = env.int("CELERY_REDIS_MAX_CONNECTIONS", 20)
+### Okta
 
-Used to specify the broker Celery should use, for more info see the [Celery getting started docs](https://docs.celeryq.dev/en/stable/getting-started/first-steps-with-celery.html)
+Create an OIDC "Web" application in the Okta admin console and grant it the `openid`, `profile` and `email` scopes.
 
-    CELERY_BROKER_URL = env.str("CELERY_BROKER_URL", None)
-    CELERY_RESULT_BACKEND = env.str("CELERY_RESULT_BACKEND", None)
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SOCIAL_AUTH_OKTA_OAUTH2_KEY` | empty | OAuth client ID. Shows the "Log in with Okta" button. |
+| `SOCIAL_AUTH_OKTA_OAUTH2_SECRET` | empty | OAuth client secret. |
+| `SOCIAL_AUTH_OKTA_OAUTH2_API_URL` | empty | The Okta authorization server, e.g. `https://your-org.okta.com/oauth2/default`. |
+| `SOCIAL_AUTH_OKTA_OAUTH2_WHITELISTED_DOMAINS` | `STAFF_EMAIL_DOMAINS` | E-mail domains allowed to log in with Okta. |
 
-!!! note
+## Submissions
 
-    If a `REDIS_URL` value is specified it will automatically be set as both `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND`. This can be overridden by manually setting either `CELERY_BROKER_URL` or `CELERY_RESULT_BACKEND`. `REDIS_URL` & `REDIS_SSL_CERT_REQS` is primarily intended for use with Heroku's Key-Value Store, for more complex TLS needs it is recommend to manually set the result backend and broker url and configure TLS via URL params.
+### `SUBMISSION_PREVIEW_REQUIRED`
 
-----
+Boolean, default `true`.
 
-Organisation name and e-mail address etc., used in e-mail templates etc.
+Require applicants to preview their application before they can submit it.
 
-    ORG_EMAIL = env.str('ORG_EMAIL', 'info@example.org')
-    ORG_GUIDE_URL = env.str('ORG_GUIDE_URL', 'https://guide.example.org/')
-    ORG_LONG_NAME = env.str('ORG_LONG_NAME', 'Acme Corporation')
-    ORG_SHORT_NAME = env.str('ORG_SHORT_NAME', 'ACME')
-    ORG_URL = env.str('ORG_URL', 'https://www.example.org/')
+### `SUBMISSION_TITLE_TEMPLATE`
 
-----
+String, default `{title} (#{application_id})`.
 
-Enable Projects in Hypha. Contracts and invoicing that comes after a submission is approved.
+How submission titles are shown, e.g. in lists, e-mails and project titles. Available placeholders are `{title}`, `{application_id}`, `{fund_name}` and `{round}`. In `local.py` the setting is named `SUBMISSION_TITLE_TEXT_TEMPLATE`.
 
-    PROJECTS_ENABLED = env.bool('PROJECTS_ENABLED', False)
+### `SUBMISSIONS_COAPPLICANT_INVITES_LIMIT`
 
-----
+Integer, default `10`.
 
-Auto create projects for approved applications.
+The maximum number of co-applicants that can be invited to a submission.
 
-    PROJECTS_AUTO_CREATE = env.bool('PROJECTS_AUTO_CREATE', False)
+### `SUBMISSIONS_TABLE_EXCLUDED_FIELDS`
 
-----
+List, default `organization_name`.
 
-Default status for projects, must be a string literal of "draft" (default), "contracting", "invoicing_and_reporting" or "closing".
+Columns and filters to hide in the submission lists. Possible values:
 
-Will be used for auto-create or be the default selection in the project creation form.
-    
-    PROJECTS_DEFAULT_STATUS = env.str('PROJECTS_DEFAULT_STATUS', 'draft')
+* `fund` – the fund column and filter.
+* `round` – the round column and filter.
+* `status` – the status filter.
+* `lead` – the lead column and filter.
+* `reviewers` – the reviewers filter.
+* `reviews` – the review count and score column.
+* `screening_statuses` – the screening decision filter.
+* `category_options` – the category filter.
+* `tags` – the tags shown in the list and the tags filter.
+* `meta_terms` – the tags filter on the results page.
+* `organization_name` – the organisation name shown under the title.
 
-----
+### `FILE_ALLOWED_EXTENSIONS`
 
-Send out e-mail, slack messages etc. from Hypha. Set to true for production.
+List, default `doc, docx, odp, ods, odt, pdf, ppt, pptx, rtf, txt, xls, xlsx`. Can only be set in `local.py`.
 
-    SEND_MESSAGES = env.bool('SEND_MESSAGES', False)
+The file extensions allowed in all upload fields. The "accept" attribute of the file inputs and the "Accepted file types" help text are derived from this list.
 
-----
+### Draft submissions access
 
-Show the total (sum) of a review's scored answers instead of the average of them. Affects the "Reviews & assignees" block on the submission detail page, the review detail page and the all-reviews comparison table. The overall score in the "Reviews & assignees" block is then the sum of every review's total, rather than the average of their averages.
+By default only the applicant can see a draft submission.
 
-    REVIEW_SCORE_SHOW_TOTAL = env.bool('REVIEW_SCORE_SHOW_TOTAL', False)
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SUBMISSIONS_DRAFT_ACCESS_STAFF` | `false` | Staff can see draft submissions. |
+| `SUBMISSIONS_DRAFT_ACCESS_STAFF_ADMIN` | `false` | Staff admins can see draft submissions. |
 
-----
+### Export access
 
-Change the labels of, or disable, review score choices. A JSON object keyed by score value (0-5 and 99 for "n/a - choose not to answer"). A string sets a new label, `null`, `false` or `""` disables the choice. If the n/a choice is disabled, score fields start out empty ("---------") instead of at n/a, so in required score fields reviewers have to pick a score. An optional score field left empty still counts as n/a. Existing reviews that used a disabled choice still show its label. Labels set here are not translated.
+Who can export submissions to CSV, on top of superusers.
+
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SUBMISSIONS_EXPORT_ACCESS_STAFF` | `false` | Staff can export submissions. |
+| `SUBMISSIONS_EXPORT_ACCESS_STAFF_ADMIN` | `true` | Staff admins can export submissions. |
+
+### Archive access
+
+Who can archive and unarchive submissions and see archived submissions, on top of superusers.
+
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SUBMISSIONS_ARCHIVED_ACCESS_STAFF` | `false` | Staff can archive, unarchive and see archived submissions. |
+| `SUBMISSIONS_ARCHIVED_ACCESS_STAFF_ADMIN` | `true` | Staff admins can archive, unarchive and see archived submissions. |
+
+In `local.py` access to see archived submissions can be set on its own with `SUBMISSIONS_ARCHIVED_VIEW_ACCESS_STAFF` and `SUBMISSIONS_ARCHIVED_VIEW_ACCESS_STAFF_ADMIN`.
+
+## Privacy
+
+### `HIDE_STAFF_IDENTITY`
+
+Boolean, default `false`.
+
+Hide the names of staff from applicants and other non-staff users. Comments, determinations and other activity by staff are then shown as made by `ORG_LONG_NAME`, and reviews are shown as made by "Reviewer".
+
+### `HIDE_IDENTITY_FROM_REVIEWERS`
+
+Boolean, default `false`.
+
+Hide the identity of applicants from reviewers that are not staff. The applicant's name, e-mail and other contact details are not shown to them, and the applicant's comments are shown as made by "Applicant".
+
+### `PII_FIELD_MARKING_ENABLED`
+
+Boolean, default `false`.
+
+Let form authors mark application form questions as containing personally identifiable information (PII). Answers to marked questions are only shown to the applicant, their co-applicants and staff. See [PII fields](pii-fields.md).
+
+### `SUBMISSION_ANONYMIZATION_ENABLED`
+
+Boolean, default `false`.
+
+Make it possible to anonymize submissions, by hand or with the `submission_cleanup` command, and when deleting users. See [Anonymizing submissions](anonymizing-submissions.md).
+
+## Machine translations
+
+Machine translation of submitted applications is provided by the `hypha_translate` plugin. There is no setting, the feature is enabled when the plugin is installed. See [Machine translations](machine-translations.md).
+
+## Reviews and determinations
+
+### `GIVE_STAFF_LEAD_PERMS`
+
+Boolean, default `false`.
+
+Let all staff change the external reviewers of a submission. Normally only the lead of the submission and superusers can do this.
+
+### `REVIEW_VISIBILITY_DEFAULT`
+
+String, default `private`.
+
+The pre-selected visibility in review forms. `private` makes reviews visible only to staff, `reviewers` makes them visible to other reviewers and staff.
+
+### `REVIEW_SCORE_SHOW_TOTAL`
+
+Boolean, default `false`.
+
+Show the total (sum) of a review's scored answers instead of their average. Affects the "Reviews & assignees" block on the submission page, the review page and the all-reviews comparison table. The overall score in the "Reviews & assignees" block is then the sum of every review's total, rather than the average of their averages.
+
+### `REVIEW_RATE_CHOICES`
+
+JSON, default `{}`.
+
+Change the labels of, or disable, review score choices. A JSON object keyed by score value (`0`–`5`, and `99` for "n/a - choose not to answer"). A string sets a new label, `null`, `false` or `""` disables the choice.
+
+If the n/a choice is disabled, score fields start out empty instead of at n/a, so reviewers have to pick a score in required score fields. An optional score field left empty still counts as n/a. Existing reviews that used a disabled choice still show its label. Labels set here are not translated.
 
 Example: `REVIEW_RATE_CHOICES='{"0": null, "3": "3. Okay", "99": "n/a"}'`
 
-    REVIEW_RATE_CHOICES = env.json('REVIEW_RATE_CHOICES', {})
+### `TRANSITION_AFTER_ASSIGNED`
 
-----
+Boolean, default `false`.
 
-If automatic e-mails should be sent out to reviewers when submissions are ready for review.
+Move submissions to internal review automatically when all reviewer roles have been assigned. Applies to new applications and to proposals in discussion.
 
-    SEND_READY_FOR_REVIEW = env.bool('SEND_READY_FOR_REVIEW', True)
+### `TRANSITION_AFTER_REVIEWS`
 
-----
+Integer, default `0` (off).
 
-If automatic e-mails should be sent out to applicants when their submission changes status. Determination e-mails are not affected by this setting.
+Move submissions forward automatically when reviews are submitted:
 
-    SEND_TRANSITION_EMAIL = env.bool('SEND_TRANSITION_EMAIL', True)
+* The first review moves a new application to internal review, and a proposal in discussion to proposal internal review.
+* When a submission in internal review has the set number of reviews, it moves to "Ready for discussion". In external review only reviews by external reviewers are counted.
 
-----
+Set it to the number of reviews required, e.g. `TRANSITION_AFTER_REVIEWS=2`. For backwards compatibility `true` is read as `1` and `false` as `0`.
 
-Staff e-mail domains. Used as the default value for the OAuth2 whitelists.
+### `DETERMINATION_DETAILS_ACCESS_APPLICANT`
 
-    STAFF_EMAIL_DOMAINS = env.list('STAFF_EMAIL_DOMAINS', [])
+Boolean, default `true`.
 
-----
+Let applicants see the detailed answers of determinations on their own submissions. The determination message is always shown to them.
 
-Google OAuth2 credentials. Create them at <https://console.developers.google.com/apis/credentials>. When a key is set a "Log in with your email" button is shown on the login page. The whitelist defaults to `STAFF_EMAIL_DOMAINS`.
+## Projects
 
-    SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = env.str('SOCIAL_AUTH_GOOGLE_OAUTH2_KEY', '')
-    SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = env.str('SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET', '')
-    SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS = env.list('SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS', STAFF_EMAIL_DOMAINS)
+### `PROJECTS_ENABLED`
 
-----
+Boolean, default `false`.
 
-Okta OAuth2 credentials. Create an OIDC "Web" application in the Okta admin console and grant it the `openid`, `profile` and `email` scopes. `SOCIAL_AUTH_OKTA_OAUTH2_API_URL` must point at the Okta authorization server, e.g. `https://your-org.okta.com/oauth2/default`. When a key is set a "Log in with Okta" button is shown on the login page. The whitelist defaults to `STAFF_EMAIL_DOMAINS`.
+Enable projects: contracting, invoicing and reporting for approved submissions. When disabled, all project pages and menu items are hidden.
 
-    SOCIAL_AUTH_OKTA_OAUTH2_KEY = env.str('SOCIAL_AUTH_OKTA_OAUTH2_KEY', '')
-    SOCIAL_AUTH_OKTA_OAUTH2_SECRET = env.str('SOCIAL_AUTH_OKTA_OAUTH2_SECRET', '')
-    SOCIAL_AUTH_OKTA_OAUTH2_API_URL = env.str('SOCIAL_AUTH_OKTA_OAUTH2_API_URL', '')
-    SOCIAL_AUTH_OKTA_OAUTH2_WHITELISTED_DOMAINS = env.list('SOCIAL_AUTH_OKTA_OAUTH2_WHITELISTED_DOMAINS', STAFF_EMAIL_DOMAINS)
+### `PROJECTS_AUTO_CREATE`
 
-----
+Boolean, default `false`.
 
-Should staff identities be obscured from Applicants (ie. comments will be ORG_LONG_NAME rather than "John Doe").
+Create a project automatically when a submission is approved for funding.
 
-   HIDE_STAFF_IDENTITY = env.bool('HIDE_STAFF_IDENTITY', False)
+### `PROJECTS_ALLOW_MULTIPLE`
 
-----
+Boolean, default `false`.
 
-Should Applicant identities be obscured from External Reviewers
+Allow more than one project to be created from the same submission.
 
-    HIDE_IDENTITY_FROM_REVIEWERS = env.bool('HIDE_IDENTITY_FROM_REVIEWERS', False)
+### `PROJECTS_DEFAULT_STATUS`
 
-----
+String, default `draft`.
 
-Should applicants be able to see the detailed answers of the determinations on their own applications. The determination message is always shown to them.
+The status new projects start in, both when created automatically and as the pre-selected status in the project creation form. One of `draft`, `internal_approval`, `contracting`, `invoicing_and_reporting`, `closing` or `complete`. Invalid values fall back to `draft`.
 
-    DETERMINATION_DETAILS_ACCESS_APPLICANT = env.bool('DETERMINATION_DETAILS_ACCESS_APPLICANT', True)
+### `PROJECTS_START_AFTER_CONTRACTING`
 
-----
+Boolean, default `true`.
 
-Should staff be able to access/see draft submissions.
+Set the project start date when the contracting phase is completed, and only show it from then on. When disabled, the start date is set when the project is created.
 
-    SUBMISSIONS_DRAFT_ACCESS_STAFF = env.bool('SUBMISSIONS_DRAFT_ACCESS_STAFF', False)
+### `STAFF_UPLOAD_CONTRACT`
 
-----
+Boolean, default `false`.
 
-Should staff admins be able to access/see draft submissions.
+Let staff upload contracts. Normally only the contracting team can do this.
 
-    SUBMISSIONS_DRAFT_ACCESS_STAFF_ADMIN = env.bool('SUBMISSIONS_DRAFT_ACCESS_STAFF_ADMIN', False)
+### `PROJECTS_TABLE_EXCLUDED_FIELDS`
 
-----
+List, default `contract_number`.
 
-Should staff be able to export submissions.
+Columns and filters to hide in the project list. Each value hides the column and its filter, where they exist. Possible values: `status`, `lead` (filter only), `contractor`, `fund`, `reporting`, `last_payment_request`, `end_date` and `contract_number`.
 
-    SUBMISSIONS_EXPORT_ACCESS_STAFF = env.bool('SUBMISSIONS_EXPORT_ACCESS_STAFF', False)
+## Navigation
 
-----
+### `APPLY_NAV_MENU_ITEMS`
 
-Should staff admins be able to export submissions.
+JSON, default empty (use the built-in menu).
 
-    SUBMISSIONS_EXPORT_ACCESS_STAFF_ADMIN = env.bool('SUBMISSIONS_EXPORT_ACCESS_STAFF_ADMIN', False)
+Replace the main menu. A JSON list of menu items. Each item has a `title`, a `url` and a `permission_method` (Python path to a function that takes a user and returns whether the item is shown). Items can have an `active_url_regex` and a list of `sub_items` with the same format.
 
-----
+```json
+[
+    {
+        "title": "My Dashboard",
+        "url": "/dashboard/",
+        "permission_method": "hypha.apply.users.decorators.has_dashboard_access"
+    }
+]
+```
 
-Columns to exclude from the submission tables.
+### `APPLY_NAV_SUBMISSIONS_ITEMS`
 
-Possible values are: fund, round, status, lead, reviewers, screening_statuses, category_options, tags, organization_name
+JSON, default empty (use the built-in sub menu).
 
-    SUBMISSIONS_TABLE_EXCLUDED_FIELDS = env.list('SUBMISSIONS_TABLE_EXCLUDED_FIELDS', [])
+Replace the sub menu of the "Submissions" menu item. A JSON list in the same format as the `sub_items` in `APPLY_NAV_MENU_ITEMS`.
 
-----
+## Notifications
 
-Should submission automatically transition after all reviewer roles are assigned.
+See also [Setting up notifications](setup-notifications.md).
 
-    TRANSITION_AFTER_ASSIGNED = env.bool('TRANSITION_AFTER_ASSIGNED', False)
+### `SEND_MESSAGES`
 
-----
+Boolean, default `false`.
 
-Should submission automatically transition after n number of reviews.
+Send e-mails, Slack messages etc. from Hypha. Set to `true` in production. When disabled, messages are only logged, and their content is shown as a message in the browser.
 
-Possible values are: False, 1,2,3,…
+### `SEND_READY_FOR_REVIEW`
 
-    TRANSITION_AFTER_REVIEWS = env.bool('TRANSITION_AFTER_REVIEWS', False)
+Boolean, default `true`.
 
-----
+E-mail reviewers when submissions are ready for them to review.
 
-On Heroku, set to true if deploying to Heroku.
+### `SEND_TRANSITION_EMAIL`
 
-    env.bool('ON_HEROKU', False)
+Boolean, default `true`.
 
-----
+E-mail applicants when the status of their submission changes. Determination e-mails are not affected by this setting.
 
-Machine translation settings for applications
+### `ACTIVITY_DIGEST_RECIPIENT_EMAILS`
 
-See [here](machine-translations.md) for more information on setting up machine translations
+List, default empty.
 
-    APPLICATION_TRANSLATIONS_ENABLED = env.bool("APPLICATION_TRANSLATIONS_ENABLED", False)
-
-----
-
-Should submission anonymization be enabled. Allows for both manual anonymization and utilization of cleanup commands to anonymize by time thresholds.
-
-    SUBMISSION_ANONYMIZATION_ENABLED = env.bool("SUBMISSION_ANONYMIZATION_ENABLED", False)
-
-----
-
-Should form authors be able to mark application form fields as containing personally identifiable information (PII). Answers to marked fields are only shown to the applicant, their co-applicants and staff.
-
-See [here](pii-fields.md) for more information.
-
-    PII_FIELD_MARKING_ENABLED = env.bool("PII_FIELD_MARKING_ENABLED", False)
-
-----
-
-## Slack settings
-
-    SLACK_TOKEN = env.str('SLACK_TOKEN', None)
-    SLACK_USERNAME = env.str('SLACK_USERNAME', 'Hypha')
-    SLACK_DESTINATION_ROOM = env.str('SLACK_DESTINATION_ROOM', None)
-    SLACK_DESTINATION_ROOM_COMMENTS = env.str('SLACK_DESTINATION_ROOM_COMMENTS', None)
-    SLACK_TYPE_COMMENTS = env.list('SLACK_TYPE_COMMENTS', [])
-    SLACK_ENDPOINT_URL = env.str('SLACK_ENDPOINT_URL', 'https://slack.com/api/chat.postMessage')
-    SLACK_BACKEND = 'django_slack.backends.CeleryBackend'  # UrllibBackend can be used for sync
-
-----
+E-mail addresses that get a digest of all activity when the `send_staff_email_digest` management command is run. Run it with e.g. cron to send a daily digest.
 
 ## E-mail settings
 
-----
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SERVER_EMAIL` | not set | The address e-mails are sent from. Also used as `DEFAULT_FROM_EMAIL`. |
+| `EMAIL_SUBJECT_PREFIX` | empty | Text added to the start of the subject of all e-mails. |
 
-From e-mail address
+### SMTP
 
-    SERVER_EMAIL = DEFAULT_FROM_EMAIL = env.str('SERVER_EMAIL', None)
+By default Hypha sends e-mail with SMTP.
 
-----
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `EMAIL_HOST` | not set | The SMTP server. |
+| `EMAIL_PORT` | not set | The SMTP port. |
+| `EMAIL_HOST_USER` | not set | The SMTP user name. |
+| `EMAIL_HOST_PASSWORD` | not set | The SMTP password. |
+| `EMAIL_USE_TLS` | `false` | Use STARTTLS, usually on port 587. |
+| `EMAIL_USE_SSL` | `false` | Use implicit TLS, usually on port 465. |
 
-E-mail subject prefix
+### Mailgun
 
-    EMAIL_SUBJECT_PREFIX = env.str('EMAIL_SUBJECT_PREFIX', None)
+With the production settings, Hypha sends e-mail with the [Mailgun](https://www.mailgun.com/) API when `MAILGUN_API_KEY` is set. This uses [Anymail](https://anymail.dev/en/stable/), so other e-mail services can be set up in `local.py`.
 
-----
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `MAILGUN_API_KEY` | not set | Mailgun API key. Enables Mailgun. |
+| `EMAIL_HOST` | not set | The Mailgun sender domain. |
+| `MAILGUN_API_URL` | `https://api.mailgun.net/v3` | Mailgun API URL. Use `https://api.eu.mailgun.net/v3` for the EU region. |
+| `ANYMAIL_WEBHOOK_SECRET` | not set | Secret for Mailgun tracking webhooks, used to update the delivery status of messages. |
 
-Anymail
+## Slack settings
 
-Hypha uses the Anymail packaged so a number of mail backends are supported. Mailgun settings are present in the production file by default.
+Hypha can post notifications to Slack channels. Users are mentioned in the messages if their Slack user ID is set on their account. Each fund and lab can set its own Slack channels, which are then used instead of `SLACK_DESTINATION_ROOM`.
 
-Read more about Anymail: <https://anymail.dev/en/stable/>
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SLACK_TOKEN` | not set | Slack bot token. Required to send messages. |
+| `SLACK_USERNAME` | `Hypha` | The name messages are posted as. |
+| `SLACK_DESTINATION_ROOM` | not set | The default channel to post to, e.g. `#hypha`. |
+| `SLACK_DESTINATION_ROOM_COMMENTS` | not set | Extra channel that new comments are also posted to. |
+| `SLACK_TYPE_COMMENTS` | empty (all) | Only post comments with these visibilities to `SLACK_DESTINATION_ROOM_COMMENTS`. Possible values: `applicant`, `team`, `reviewers` and `all`. |
+| `SLACK_ENDPOINT_URL` | `https://slack.com/api/chat.postMessage` | The Slack API endpoint. |
 
-    MAILGUN_API_KEY = env.str('MAILGUN_API_KEY')
-    MAILGUN_SENDER_DOMAIN = env.str('EMAIL_HOST', None)
-    MAILGUN_API_URL = env.str('MAILGUN_API_URL', 'https://api.mailgun.net/v3')
-    WEBHOOK_SECRET = env.str('ANYMAIL_WEBHOOK_SECRET', None)
+## Celery and Redis
 
-----
+Celery is used to send e-mails and Slack messages in the background. By default all tasks are run right away, in the web process, and no broker is needed.
 
-Local e-mail server
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `CELERY_TASK_ALWAYS_EAGER` | `true` | Run tasks right away instead of sending them to a broker. Set to `false` to use Celery workers. |
+| `CELERY_BROKER_URL` | not set | The broker URL, see the [Celery docs](https://docs.celeryq.dev/en/stable/getting-started/first-steps-with-celery.html). |
+| `CELERY_RESULT_BACKEND` | not set | The result backend URL. |
+| `CELERY_REDIS_MAX_CONNECTIONS` | `20` | Max number of connections to Redis. |
+| `REDIS_URL` | not set | Redis URL, set by Heroku's Key-Value Store. |
+| `REDIS_SSL_CERT_REQS` | `CERT_REQUIRED` | TLS certificate verification for `rediss://` URLs: `CERT_REQUIRED`, `CERT_OPTIONAL` or `CERT_NONE`. |
 
-It is also possible to use a local e-mail server.
+!!! note
 
-    EMAIL_HOST = env.str('EMAIL_HOST', None)
-    EMAIL_PORT = env.int('EMAIL_PORT', None)
-    EMAIL_HOST_USER = env.str('EMAIL_HOST_USER', None)
-    EMAIL_HOST_PASSWORD = env.str('EMAIL_HOST_PASSWORD', None)
-    EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', False)
-    EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', False)
+    If `REDIS_URL` is set and neither `CELERY_BROKER_URL` nor `CELERY_RESULT_BACKEND` is, both are set from `REDIS_URL`. `REDIS_URL` and `REDIS_SSL_CERT_REQS` are mainly meant for Heroku's Key-Value Store. For more complex TLS needs, set the broker and result backend URLs and configure TLS with URL parameters.
+
+## Static and media files
+
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `STATIC_DIR` | `static/` in the project root | Where `collectstatic` puts static files (`STATIC_ROOT`). |
+| `STATIC_URL` | `/static/` | URL of static files. |
+| `MEDIA_DIR` | `media/` in the project root | Where uploaded files are stored (`MEDIA_ROOT`). |
+| `MEDIA_URL` | `/media/` | URL of uploaded files. |
+
+### S3 settings
+
+Uploaded files can be stored in an S3 compatible bucket. S3 storage is enabled when `AWS_STORAGE_BUCKET_NAME` is set. Public files (e.g. images on pages) and private files (e.g. application uploads) can be stored in different buckets. Private files are served through Hypha so access can be checked.
+
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `AWS_ACCESS_KEY_ID` | not set | Access key. |
+| `AWS_SECRET_ACCESS_KEY` | not set | Secret key. |
+| `AWS_STORAGE_BUCKET_NAME` | not set | The bucket. Enables S3 storage. |
+| `AWS_PUBLIC_BUCKET_NAME` | `AWS_STORAGE_BUCKET_NAME` | Bucket for public files. |
+| `AWS_PRIVATE_BUCKET_NAME` | `AWS_STORAGE_BUCKET_NAME` | Bucket for private files. |
+| `AWS_PUBLIC_CUSTOM_DOMAIN` | not set | Custom domain for public file URLs, e.g. a CDN. |
+| `AWS_PRIVATE_CUSTOM_DOMAIN` | not set | Custom domain for signed private file URLs. |
+| `AWS_QUERYSTRING_EXPIRE` | `3600` | How long signed private file URLs are valid, in seconds. |
+
+Other [django-storages S3 settings](https://django-storages.readthedocs.io/en/latest/backends/amazon-S3.html), like `AWS_S3_REGION_NAME`, can be set in `local.py`.
+
+## Front-end cache
+
+When both are set, Wagtail purges pages from the Cloudflare cache when they are published. See [Wagtail frontend cache](https://docs.wagtail.org/en/stable/reference/contrib/frontendcache.html).
+
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `CLOUDFLARE_BEARER_TOKEN` | not set | Cloudflare API token with permission to purge the cache. |
+| `CLOUDFLARE_API_ZONEID` | not set | Cloudflare zone ID. |
+
+## Security
+
+### HTTPS and headers
+
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SECURE_SSL_REDIRECT` | `true` | Redirect all HTTP requests to HTTPS. Off in the development settings. |
+| `SECURE_HSTS_SECONDS` | not set | Send a `Strict-Transport-Security` header with this max age, in seconds. |
+| `SECURE_CONTENT_TYPE_NOSNIFF` | `true` | Send the `X-Content-Type-Options: nosniff` header. |
+| `SECURE_REFERRER_POLICY` | `strict-origin-when-cross-origin` | The `Referrer-Policy` header. |
+
+The production settings also make the session, CSRF and elevate cookies secure (HTTPS only).
+
+### Basic auth settings
+
+Put the whole site behind HTTP basic authentication, with IP and host whitelisting. Good for test sites. See [django-basic-auth-ip-whitelist](https://github.com/tm-kn/django-basic-auth-ip-whitelist).
+
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `BASIC_AUTH_ENABLED` | `false` | Enable basic authentication. |
+| `BASIC_AUTH_LOGIN` | not set | User name. |
+| `BASIC_AUTH_PASSWORD` | not set | Password. |
+| `BASIC_AUTH_WHITELISTED_HTTP_HOSTS` | empty | Host names that do not require basic authentication. |
+| `BASIC_AUTH_WHITELISTED_IP_NETWORKS` | empty | IP networks that do not require basic authentication, e.g. `192.168.0.0/24`. |
+
+## Heroku
+
+Only needed if you host Hypha on Heroku, see [Heroku deployment](../deployment/production/heroku.md).
+
+### `ON_HEROKU`
+
+Boolean, default `false`. Only used by the production settings.
+
+Set to `true` when running on Heroku. This sets `ALLOWED_HOSTS` to allow all hosts since the Heroku router takes care of that.
 
 ## Sentry
 
-----
+Track errors and performance with [Sentry](https://sentry.io). See [Setting up error and performance monitoring](setup-error-performance-monitoring.md).
 
-Track errors from your Hypha installation.
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `SENTRY_DSN` | not set | The Sentry DSN. Enables error tracking in Python. |
+| `SENTRY_PUBLIC_KEY` | not set | The Sentry public key. Enables error tracking in the browser. |
+| `SENTRY_TRACES_SAMPLE_RATE` | `0` | Share of requests to trace for performance monitoring, from `0` to `1`. |
+| `SENTRY_PROFILE_SESSION_SAMPLE_RATE` | `0` | Share of sessions to profile, from `0` to `1`. |
+| `SENTRY_ENVIRONMENT` | `production` | The environment name reported to Sentry, e.g. `staging`. |
+| `SENTRY_DEBUG` | `false` | Turn on Sentry debug logging. |
+| `SENTRY_DENY_URLS` | empty | URLs to not track in the browser. |
 
-    SENTRY_DSN = env.str('SENTRY_DSN', None)
-    SENTRY_PUBLIC_KEY = env.str('SENTRY_PUBLIC_KEY', None)
-    SENTRY_TRACES_SAMPLE_RATE = env.float('SENTRY_TRACES_SAMPLE_RATE', default=0)
-    SENTRY_ENVIRONMENT = env.str('SENTRY_ENVIRONMENT', 'unknown')
-    SENTRY_DEBUG = env.bool('SENTRY_DEBUG', False)
-    SENTRY_DENY_URLS = env.list('SENTRY_DENY_URLS', default=[])
+## Development settings
 
-See [setup guide](./setup-error-performance-monitoring.md) for sentry.
+These can be set in `local.py` when using the development settings.
 
-## S3 settings
-
-----
-
-    AWS_ACCESS_KEY_ID = env.str('AWS_ACCESS_KEY_ID', None)
-    AWS_SECRET_ACCESS_KEY = env.str('AWS_SECRET_ACCESS_KEY', None)
-    AWS_STORAGE_BUCKET_NAME = env.str('AWS_STORAGE_BUCKET_NAME', None)
-    AWS_PRIVATE_CUSTOM_DOMAIN = env.str('AWS_PRIVATE_CUSTOM_DOMAIN', None)
-    AWS_QUERYSTRING_EXPIRE = env.str('AWS_QUERYSTRING_EXPIRE', None)
-
-
-## Basic auth settings
-
-----
-
-It is possible to set Hypha behind basic authentication with IP whitelisting support. Good for test sites etc.
-
-See <https://github.com/tm-kn/django-basic-auth-ip-whitelist>
-
-    BASIC_AUTH_LOGIN = env.str('BASIC_AUTH_LOGIN', None)
-    BASIC_AUTH_PASSWORD = env.str('BASIC_AUTH_PASSWORD', None)
-    BASIC_AUTH_WHITELISTED_HTTP_HOSTS = env.list('BASIC_AUTH_WHITELISTED_HTTP_HOSTS', [])
-    BASIC_AUTH_WHITELISTED_IP_NETWORKS = env.list('BASIC_AUTH_WHITELISTED_IP_NETWORKS', [])
-
-
-## Django Elevate settings
-
-----
-
-[How this works?](https://django-elevate.readthedocs.io/en/latest/how/index.html) 
-
-How long should Elevate mode be active for?
-
-    ELEVATE_COOKIE_AGE = env.int("ELEVATE_COOKIE_AGE", 900)  # 15 minutes
-
-----
-
-An extra salt to be added into the cookie signature.
-    
-    ELEVATE_COOKIE_SALT = env.str("ELEVATE_COOKIE_SALT", SECRET_KEY)
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `DEBUG` | `true` | Django debug mode. Also enables the Django Debug Toolbar. |
+| `RELOAD` | `true` | Reload the browser automatically when files change (only when `DEBUG` is on). |
+| `LOCAL_FILE_EMAIL` | `false` | Write e-mails to files in `var/mail/` instead of the console. |
+| `LOCAL_FILE_LOGGING` | `false` | Write debug logs to `var/log/debug.log`. |
