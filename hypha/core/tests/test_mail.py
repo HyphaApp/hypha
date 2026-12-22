@@ -50,3 +50,9 @@ class TestLanguageContextManager(SimpleTestCase):
         except ValueError:
             pass
         self.assertEqual(translation.get_language(), original)
+
+    def test_restores_deactivated_translations(self):
+        with translation.override(None):
+            with language("de"):
+                pass
+            self.assertIsNone(translation.get_language())

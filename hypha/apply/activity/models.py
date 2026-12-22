@@ -11,6 +11,7 @@ from django.db.models import Case, Q, Value, When
 from django.db.models.functions import Concat
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import Promise
 from django.utils.text import get_valid_filename
 from django.utils.translation import gettext_lazy as _
 
@@ -178,7 +179,7 @@ class ActivityAttachment(models.Model):
 
     @property
     def filename(self):
-        return os.path.basename(self.file.name)
+        return os.path.basename(self.file.name or "")
 
     def __str__(self):
         return self.filename
@@ -291,7 +292,7 @@ class Activity(models.Model):
     @classmethod
     def visibility_choices_for(
         cls, user, has_coapplicants=False
-    ) -> List[Tuple[str, str]]:
+    ) -> List[Tuple[str, str | Promise]]:
         """Gets activity visibility choices for the specified user
 
         Args:
@@ -311,7 +312,9 @@ class Activity(models.Model):
             ]
 
         if user.is_applicant:
-            applicant_choices = [(APPLICANT, VISIBILITY[APPLICANT])]
+            applicant_choices: List[Tuple[str, str | Promise]] = [
+                (APPLICANT, VISIBILITY[APPLICANT])
+            ]
             if has_coapplicants:
                 applicant_choices.append((TEAM, VISIBILITY[TEAM]))
             return applicant_choices

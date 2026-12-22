@@ -22,6 +22,9 @@ class StreamFieldFile(File):
     see django.db.models.fields.files for the inspiration
     """
 
+    # Only None after the file has been deleted.
+    name: str
+
     def __init__(
         self, instance, field, *args, filename=None, storage=default_storage, **kwargs
     ):
@@ -127,7 +130,7 @@ class StreamFieldFile(File):
         name = self.generate_filename()
         name = self.storage.generate_filename(name)
         if not self._committed:
-            self.name = self.storage.save(name, self.file)
+            self.name = self.storage.save(name, self.file)  # ty: ignore[invalid-argument-type]
         self._committed = True
 
     def delete(self, save=True):

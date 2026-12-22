@@ -177,7 +177,7 @@ class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
         if defaults is None:
             defaults = {}
 
-        email = kwargs.get("email")
+        email = kwargs["email"]
         redirect_url = ""
         if "redirect_url" in kwargs:
             redirect_url = kwargs.pop("redirect_url")

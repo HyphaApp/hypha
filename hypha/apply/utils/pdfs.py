@@ -1,7 +1,7 @@
 from io import BytesIO
 
 from django.core.files import File
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -28,7 +28,7 @@ def html_to_pdf(html_body: str) -> BytesIO:
 
 def render_as_pdf(
     template_name: str, filename: str, context: dict, request=None
-) -> HttpResponse:
+) -> FileResponse:
     """Convert HTML template to PDF file and return as a downloadable file.
 
     Args:
@@ -38,7 +38,7 @@ def render_as_pdf(
         request: Request object, defaults to None
 
     Returns:
-        HttpResponse: PDF file as downloadable response
+        FileResponse: PDF file as downloadable response
 
     Example:
         response = render_as_pdf(

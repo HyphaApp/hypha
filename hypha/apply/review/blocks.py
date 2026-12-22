@@ -41,7 +41,7 @@ class ScoreFieldBlock(OptionalFormFieldBlock):
         kwargs["initial"] = ["", NA]
         return kwargs
 
-    def render(self, value, context=None):
+    def render(self, value, context):
         try:
             comment, score = context["data"]
         except ValueError:
@@ -86,7 +86,7 @@ class ScoreFieldWithoutTextBlock(OptionalFormFieldBlock):
         kwargs["choices"] = self.get_choices(RATE_CHOICES)
         return kwargs
 
-    def render(self, value, context=None):
+    def render(self, value, context):
         data = context.get("data", None)
         if data:
             context["data"] = RATE_CHOICES_DICT.get(int(data), RATE_CHOICE_NA)
@@ -123,7 +123,7 @@ class RecommendationBlock(ReviewMustIncludeFieldBlock):
         kwargs["choices"] = RECOMMENDATION_CHOICES
         return kwargs
 
-    def render(self, value, context=None):
+    def render(self, value, context):
         data = int(context["data"])
         choices = dict(RECOMMENDATION_CHOICES)
         context["data"] = choices[data]

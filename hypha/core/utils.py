@@ -22,4 +22,4 @@ def markdown_to_html(text: str) -> str:
         plugins=["strikethrough", "footnotes", "table", "url"],
     )
 
-    return md(text)
+    return md(text)  # ty: ignore[invalid-explicit-return]

@@ -24,6 +24,7 @@ from ..forms.project import (
     ChangePAFStatusForm,
     ProjectCreateForm,
     StaffUploadContractForm,
+    UpdateProjectDatesForm,
     UploadContractForm,
 )
 from ..models.invoice import (
@@ -36,7 +37,7 @@ from ..models.invoice import (
     SUBMITTED,
     invoice_status_user_choices,
 )
-from ..models.project import APPROVE, ProjectSettings
+from ..models.project import APPROVE, INVOICING_AND_REPORTING, ProjectSettings
 from .factories import (
     DocumentCategoryFactory,
     InvoiceFactory,
@@ -71,6 +72,38 @@ class TestProjectCreateForm(TestCase):
         project = form.save()
         self.assertEqual(project.title, "Second bucket")
         self.assertEqual(submission.projects.count(), 2)
+
+
+class TestUpdateProjectDatesForm(TestCase):
+    def get_form(self, start, end):
+        # The start date is always shown for projects in this status.
+        project = ProjectFactory(
+            status=INVOICING_AND_REPORTING,
+            proposed_start=datetime.date(2026, 1, 1),
+            proposed_end=datetime.date(2026, 12, 31),
+        )
+        return UpdateProjectDatesForm(
+            {"proposed_start": start, "proposed_end": end}, instance=project
+        )
+
+    def test_end_after_start_is_valid(self):
+        form = self.get_form("2026-01-01", "2026-02-01")
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_end_before_start_is_invalid(self):
+        form = self.get_form("2026-02-01", "2026-01-01")
+        self.assertFalse(form.is_valid())
+        self.assertIn("proposed_end", form.errors)
+
+    def test_blank_date_is_invalid(self):
+        form = self.get_form("2026-01-01", "")
+        self.assertFalse(form.is_valid())
+        self.assertEqual(list(form.errors), ["proposed_end"])
+
+    def test_malformed_date_is_invalid(self):
+        form = self.get_form("not a date", "2026-02-01")
+        self.assertFalse(form.is_valid())
+        self.assertEqual(list(form.errors), ["proposed_start"])
 
 
 class TestChangeInvoiceStatusFormForm(TestCase):

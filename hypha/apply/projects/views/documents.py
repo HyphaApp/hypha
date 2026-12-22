@@ -36,7 +36,7 @@ from .mixins import ProjectByIdMixin
 class UploadDocumentView(ProjectByIdMixin, CreateView):
     form_class = UploadDocumentForm
     model = Project
-    template_name = "application_projects/modals/supporting_documents_upload.html"
+    template_name: str = "application_projects/modals/supporting_documents_upload.html"
 
     def dispatch(self, request, *args, **kwargs):
         self.project = self.get_object()
@@ -53,7 +53,7 @@ class UploadDocumentView(ProjectByIdMixin, CreateView):
     def get(self, *args, **kwargs):
         upload_document_form = self.form_class(
             instance=self.project, initial={"category": self.category}
-        )
+        )  # ty: ignore[not-callable]
         return render(
             self.request,
             self.template_name,
@@ -71,7 +71,7 @@ class UploadDocumentView(ProjectByIdMixin, CreateView):
             request.FILES,
             instance=self.project,
             initial={"category": self.category},
-        )
+        )  # ty: ignore[not-callable]
         if form.is_valid():
             form.instance.project = self.project
             form.save()

@@ -169,9 +169,8 @@ class MetaTermForm(WagtailAdminModelForm):
             self.fields["parent"].empty_label = gettext("N/A - Root Term")
             self.fields["parent"].widget = forms.HiddenInput()
 
-            self.fields["name"].label += gettext(
-                " (Root - First term can be named root)"
-            )
+            root_hint = gettext(" (Root - First term can be named root)")
+            self.fields["name"].label = f"{self.fields['name'].label}{root_hint}"
         elif instance.id:
             self.fields["parent"].initial = instance.get_parent()
 

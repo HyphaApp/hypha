@@ -2,7 +2,7 @@ from typing import Literal
 
 from django import template
 from django.conf import settings
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext as _
 
 from hypha.apply.funds.models.submissions import ApplicationSubmission
 from hypha.apply.funds.permissions import can_view_submission_pii, has_permission

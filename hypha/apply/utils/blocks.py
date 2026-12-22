@@ -1,6 +1,7 @@
 from collections import Counter
 
 import nh3
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from wagtail.admin import messages
 from wagtail.blocks import (
@@ -104,7 +105,7 @@ class CustomFormFieldsBlock(StreamBlock):
 
     def clean(self, value):
         block_errors = {}
-        all_errors = []
+        all_errors: list[ValidationError | str] = []
         try:
             value = super().clean(value)
         except StreamBlockValidationError as e:
@@ -201,7 +202,7 @@ class SingleIncludeMixin:
             self._meta_class.label if self._meta_class.label else self.name.title()
         )
         child_blocks = [("info", SingleIncludeStatic(label=info_name))]
-        super().__init__(child_blocks, *args, **kwargs)
+        super().__init__(child_blocks, *args, **kwargs)  # ty: ignore[too-many-positional-arguments]
 
 
 class SingleIncludeBlock(SingleIncludeMixin, OptionalFormFieldBlock):

@@ -8,7 +8,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db import transaction
 from django.db.models import Q
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -500,12 +500,12 @@ class InvoicePrivateMedia(InvoiceAccessMixin, PrivateMediaView):
 class BatchUpdateInvoiceStatusView(DelegatedViewMixin, FormView):
     form_class = BatchUpdateInvoiceStatusForm
     context_name = "batch_invoice_status_form"
-    template_name = "application_projects/modals/batch_invoice_status_update.html"
+    template_name: str = "application_projects/modals/batch_invoice_status_update.html"
 
     def get(self, *args, **kwargs):
         selected_ids = self.request.GET.getlist("selected_ids", "")
         invoices = Invoice.objects.filter(id__in=selected_ids)
-        form = self.form_class(user=self.request.user)
+        form = self.form_class(user=self.request.user)  # ty: ignore[not-callable]
         return render(
             self.request,
             self.template_name,
@@ -513,7 +513,7 @@ class BatchUpdateInvoiceStatusView(DelegatedViewMixin, FormView):
         )
 
     def post(self, *args, **kwargs):
-        form = self.form_class(self.request.POST, user=self.request.user)
+        form = self.form_class(self.request.POST, user=self.request.user)  # ty: ignore[not-callable]
         if form.is_valid():
             new_status = form.cleaned_data["invoice_action"]
             invoices = form.cleaned_data["invoices"]
@@ -548,7 +548,7 @@ class BatchUpdateInvoiceStatusView(DelegatedViewMixin, FormView):
 
 
 @login_required
-def invoice_export_status(request: HttpResponse) -> HttpResponse:
+def invoice_export_status(request: HttpRequest) -> HttpResponse:
     """Partial view returning the current state of the invoice CSV export button."""
     ctx = {}
     status = None
@@ -559,12 +559,14 @@ def invoice_export_status(request: HttpResponse) -> HttpResponse:
         ).first():
             status = export_manager.status
             if status == EXPORT_STATUS_GENERATING:
-                ctx["poll_time"] = get_export_polling_time(export_manager.total_export)
+                ctx["poll_time"] = get_export_polling_time(
+                    export_manager.total_export or 0
+                )
     else:
         ctx["not_async"] = True
 
     if status is None or status == EXPORT_STATUS_ERROR:
-        all_url = urlparse(request.headers.get("Hx-Current-Url"))
+        all_url = urlparse(request.headers.get("Hx-Current-Url", ""))
         url_list = list(all_url)
         url_list[4] = urlencode(
             {**parse_qs(all_url.query), "format": "csv"},
@@ -582,7 +584,7 @@ def invoice_export_status(request: HttpResponse) -> HttpResponse:
 
 
 @login_required
-def invoice_export_download(request: HttpResponse) -> HttpResponse:
+def invoice_export_download(request: HttpRequest) -> HttpResponse:
     export_manager = get_object_or_404(InvoiceExportManager, user=request.user)
     if export_manager.status == EXPORT_STATUS_SUCCESS:
         response = HttpResponse(export_manager.export_data, content_type="text/csv")

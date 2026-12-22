@@ -117,7 +117,7 @@ class BaseSubmissionEditView(UpdateView):
 
     def buttons(
         self,
-    ) -> Generator[Tuple[str, str, str], Tuple[str, str, str], Tuple[str, str, str]]:
+    ) -> Generator[Tuple[str, str, str], None, None]:
         """The buttons to be presented to the in the EditView
 
         Returns:
@@ -307,7 +307,7 @@ class BaseSubmissionEditView(UpdateView):
 class AdminSubmissionEditView(BaseSubmissionEditView):
     def buttons(
         self,
-    ) -> Generator[Tuple[str, str, str], Tuple[str, str, str], Tuple[str, str, str]]:
+    ) -> Generator[Tuple[str, str, str], None, None]:
         """The buttons to be presented in the `AdminSubmissionEditView`
 
         Admins shouldn't be required to preview, but should have the option.

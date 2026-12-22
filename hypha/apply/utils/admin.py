@@ -38,15 +38,16 @@ class ListRelatedMixin:
                 icon_name = AdminIcon.FUND
             case "round":
                 icon_name = AdminIcon.ROUND
-            case "_":
-                icon_name = None
-
-        if not icon_name:
-            return ""
+            case _:
+                return ""
 
         return f'<svg width="0.85rem" height="0.85rem" aria-hidden="true"><use href="#icon-{icon_name}"></use></svg> '
 
-    def _get_used_by_html(self, values: Dict[str, str | int], field: str) -> str | None:
+    def _get_used_by_html(
+        self,
+        values: Dict[str, str | int],
+        field: Literal["lab", "application", "round"],
+    ) -> str | None:
         """Get the HTML for an object in the "Used By" column.
 
         Attempts to insert a title, icon & edit URL if possible

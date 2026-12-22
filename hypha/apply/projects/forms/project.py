@@ -483,14 +483,15 @@ class UpdateProjectDatesForm(forms.ModelForm):
         model = Project
 
     def clean(self):
-        cleaned_data = super().clean()
-        if (
-            show_start_date(self.instance)
-            and cleaned_data["proposed_start"] >= cleaned_data["proposed_end"]
-        ):
+        super().clean()
+        # Dates that did not validate are missing from cleaned_data.
+        start = self.cleaned_data.get("proposed_start")
+        end = self.cleaned_data.get("proposed_end")
+        if show_start_date(self.instance) and start and end and start >= end:
             self.add_error(
                 "proposed_end", _("The end date must be after the start date.")
             )
+        return self.cleaned_data
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
