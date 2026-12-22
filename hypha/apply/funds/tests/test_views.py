@@ -43,6 +43,7 @@ from hypha.apply.users.roles import REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
     ApplicantFactory,
     CommunityReviewerFactory,
+    FinanceFactory,
     GroupFactory,
     ReviewerFactory,
     StaffFactory,
@@ -2262,6 +2263,16 @@ class TestPartialReviewsCardVisibility(TestCase):
         self.assertContains(response, "Visible Shared-Reviewer")
         self.assertNotContains(response, "Hidden Private-Reviewer")
 
+    @override_settings(REVIEW_OTHERS_VISIBLE="always")
+    def test_finance_reviewer_does_not_see_private_reviews(self):
+        finance = FinanceFactory()
+        finance.groups.add(GroupFactory(name=REVIEWER_GROUP_NAME))
+        self.client.force_login(finance)
+        response = self.client.get(self.url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Visible Shared-Reviewer")
+        self.assertNotContains(response, "Hidden Private-Reviewer")
+
 
 class TestPartialReviewsCardApplicant(TestCase):
     def test_applicant_gets_nothing(self):
@@ -2315,6 +2326,18 @@ class TestPartialReviewsDecisions(TestCase):
         self.assertNotContains(self.get(self.submission), "recommendation: Yes")
         self.client.force_login(StaffFactory())
         self.assertContains(self.get(self.submission), "recommendation: Yes")
+
+    @override_settings(REVIEW_OTHERS_VISIBLE="always")
+    def test_private_review_not_in_finance_reviewer_recommendation(self):
+        ReviewFactory(
+            submission=self.submission, visibility_private=True, recommendation_yes=True
+        )
+        finance = FinanceFactory()
+        finance.groups.add(GroupFactory(name=REVIEWER_GROUP_NAME))
+        self.client.force_login(finance)
+        response = self.get(self.submission)
+        self.assertContains(response, f'id="r{self.submission.id}"')
+        self.assertNotContains(response, "recommendation: Yes")
 
     def test_shared_review_in_reviewer_recommendation(self):
         ReviewFactory(

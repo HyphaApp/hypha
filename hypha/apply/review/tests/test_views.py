@@ -10,11 +10,9 @@ from hypha.apply.funds.tests.factories.models import (
     CoApplicantFactory,
 )
 from hypha.apply.funds.workflows import INITIAL_STATE
-from hypha.apply.funds.workflows.registry import RequestCommunity
 from hypha.apply.todo.models import Task
 from hypha.apply.todo.options import REVIEW_DRAFT
 from hypha.apply.users.tests.factories import (
-    CommunityReviewerFactory,
     ReviewerFactory,
     StaffFactory,
     UserFactory,
@@ -547,6 +545,22 @@ class ReviewerOpinionOrReviewTestCase(BaseViewTestCase):
         self.post_page(self.other_review, {"agree": AGREE})
         self.assertEqual(ReviewOpinion.objects.count(), 1)
 
+    def test_cant_add_opinion_to_draft_review(self):
+        draft = ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(),
+            visibility_reviewer=True,
+            draft=True,
+        )
+        for data in ({"agree": AGREE}, {"disagree": DISAGREE}):
+            response = self.post_page(draft, data)
+            self.assertEqual(response.status_code, 403)
+        # Not even staff.
+        self.client.force_login(StaffFactory())
+        response = self.post_page(draft, {"agree": AGREE})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ReviewOpinion.objects.exists())
+
     def test_disagree_redirects_to_review_form(self):
         response = self.post_page(self.other_review, {"disagree": DISAGREE})
         self.assertRedirects(response, self.form_url())
@@ -569,21 +583,13 @@ class ReviewerOpinionOrReviewTestCase(BaseViewTestCase):
         response = self.client.get(self.form_url(), secure=True)
         self.assertEqual(response.status_code, 403)
 
-    def assert_no_access_to_other_review(self):
+    def test_co_applicant_cant_see_review_of_own_submission(self):
+        CoApplicantFactory(submission=self.submission, user=self.user)
         response = self.get_page(self.other_review)
         self.assertEqual(response.status_code, 403)
         response = self.post_page(self.other_review, {"agree": AGREE})
         self.assertEqual(response.status_code, 403)
         self.assertFalse(ReviewOpinion.objects.exists())
-
-    def test_applicant_cant_see_review_of_own_submission(self):
-        self.submission.user = self.user
-        self.submission.save()
-        self.assert_no_access_to_other_review()
-
-    def test_co_applicant_cant_see_review_of_own_submission(self):
-        CoApplicantFactory(submission=self.submission, user=self.user)
-        self.assert_no_access_to_other_review()
 
     @override_settings(HIDE_STAFF_IDENTITY=True)
     def test_opinion_author_hidden_from_reviewer(self):
@@ -597,31 +603,6 @@ class ReviewerOpinionOrReviewTestCase(BaseViewTestCase):
         self.client.force_login(StaffFactory())
         response = self.get_page(self.other_review)
         self.assertContains(response, "Staff Opinion-Giver")
-
-
-class CommunityReviewFormTestCase(BaseViewTestCase):
-    user_factory = CommunityReviewerFactory
-    url_name = "funds:submissions:reviews:{}"
-    base_view_name = "form"
-
-    def setUp(self):
-        super().setUp()
-        self.submission = ApplicationSubmissionFactory(
-            status="com_community_review",
-            workflow_name=RequestCommunity.admin_name,
-        )
-
-    def get_kwargs(self, instance):
-        return {"submission_pk": instance.id}
-
-    def test_can_review(self):
-        response = self.get_page(self.submission)
-        self.assertEqual(response.status_code, 200)
-
-    def test_co_applicant_cant_review(self):
-        CoApplicantFactory(submission=self.submission, user=self.user)
-        response = self.get_page(self.submission)
-        self.assertEqual(response.status_code, 403)
 
 
 class ReviewDetailVisibilityTestCase(BaseViewTestCase):

@@ -262,7 +262,7 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
     )
 
     if is_submission_applicant(request.user, submission) and not (
-        request.user.is_org_faculty
+        request.user.is_apply_staff
     ):
         # Applicants and co-applicants never see the reviews of their own
         # submission.
@@ -280,9 +280,9 @@ def partial_reviews_card(request: HttpRequest, pk: str) -> HttpResponse:
         # REVIEW_OTHERS_VISIBLE is "never": only list the user's own review.
         assigned_reviewers = assigned_reviewers.filter(reviewer=request.user)
         recommendation = None
-    elif not request.user.is_org_faculty:
-        # Only show reviewers, community reviewers and others outside the
-        # organisation info on reviews that have visibility set to REVIEWER
+    elif not request.user.is_apply_staff:
+        # Only show non-staff users (reviewers, community reviewers, finance,
+        # contracting) info on reviews that have visibility set to REVIEWER
         assigned_reviewers = assigned_reviewers.filter(
             Q(review__visibility=REVIEWER) | Q(reviewer=request.user)
         )

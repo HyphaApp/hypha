@@ -28,7 +28,8 @@ def can_view_others_review(user, review):
     """Can the user, who is not staff, see this review written by someone else."""
     submission = review.submission
     if (
-        not review.reviewer_visibility
+        review.is_draft
+        or not review.reviewer_visibility
         or not has_access_to_reviews(user, submission)
         or is_submission_applicant(user, submission)
         or submission.reviews_hidden_from(user)
@@ -44,8 +45,12 @@ def can_give_opinion(user, review):
     """Can the user agree or disagree with the review.
 
     Reviewers either agree with someone else's review or submit their own, never
-    both. Disagreeing is followed by writing their own review.
+    both. Disagreeing is followed by writing their own review. Draft reviews
+    can still change, so nobody gives an opinion on them.
     """
+    if review.is_draft:
+        return False
+
     if user.is_apply_staff:
         return True
 

@@ -174,6 +174,8 @@ class ApplicationSubmissionQueryset(JSONOrderable):
         if assigned:
             qs = qs.filter(reviewers=user)
             qs = qs._exclude_agreed_by(user)
+        # Applicants and co-applicants never review their own submission.
+        qs = qs.exclude(user=user).exclude(co_applicants__user=user)
         return qs.distinct()
 
     def for_reviewer_settings(self, user, reviewer_settings):
@@ -977,13 +979,16 @@ class ApplicationSubmission(
         if user.is_apply_staff:
             return True
 
+        # Applicants and co-applicants never review their own submission.
+        if is_submission_applicant(user, self):
+            return False
+
         if user in self.reviewers_not_reviewed:
             return True
 
         if (
             user.is_community_reviewer
             and self.community_review
-            and not is_submission_applicant(user, self)
             and not self.reviewed_by(user)
         ):
             return True

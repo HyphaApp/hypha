@@ -303,8 +303,8 @@ def annotate_review_recommendation_and_count(
 ) -> QuerySet:
     """Annotate the review counts and the overall review recommendation.
 
-    When a user outside the organisation is given, only the reviews shared with
-    reviewers, and their own, count towards the recommendation.
+    When a non-staff user is given, only the reviews shared with reviewers, and
+    their own, count towards the recommendation.
     """
     Review = apps.get_model("review", "Review")
     ReviewOpinion = apps.get_model("review", "ReviewOpinion")
@@ -312,7 +312,7 @@ def annotate_review_recommendation_and_count(
 
     reviews = Review.objects.filter(submission=OuterRef("id"))
     opinions = ReviewOpinion.objects.filter(review__submission=OuterRef("id"))
-    if user is not None and not user.is_org_faculty:
+    if user is not None and not user.is_apply_staff:
         reviews = reviews.filter(Q(visibility=REVIEWER) | Q(author__reviewer=user))
         opinions = opinions.filter(
             Q(review__visibility=REVIEWER) | Q(review__author__reviewer=user)
