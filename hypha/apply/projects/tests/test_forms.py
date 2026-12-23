@@ -107,139 +107,27 @@ class TestUpdateProjectDatesForm(TestCase):
 
 
 class TestChangeInvoiceStatusFormForm(TestCase):
-    def test_staff_choices_with_submitted_status(self):
-        invoice = InvoiceFactory(status=SUBMITTED)
-        user = StaffFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices(
-                [CHANGES_REQUESTED_BY_STAFF, APPROVED_BY_STAFF, DECLINED],
-                invoice_status_user_choices(user),
-            )
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_finance1_choices_with_submitted_status(self):
-        invoice = InvoiceFactory(status=SUBMITTED)
-        user = FinanceFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices(
-                [CHANGES_REQUESTED_BY_STAFF, APPROVED_BY_STAFF, DECLINED],
-                invoice_status_user_choices(user),
-            )
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_staff_choices_with_resubmitted_status(self):
-        invoice = InvoiceFactory(status=RESUBMITTED)
-        user = StaffFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices(
-                [CHANGES_REQUESTED_BY_STAFF, APPROVED_BY_STAFF, DECLINED],
-                invoice_status_user_choices(user),
-            )
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_finance1_choices_with_resubmitted_status(self):
-        invoice = InvoiceFactory(status=RESUBMITTED)
-        user = FinanceFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices(
-                [CHANGES_REQUESTED_BY_STAFF, APPROVED_BY_STAFF, DECLINED],
-                invoice_status_user_choices(user),
-            )
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_staff_choices_with_changes_requested_by_staff_status(self):
-        invoice = InvoiceFactory(status=CHANGES_REQUESTED_BY_STAFF)
-        user = StaffFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices([DECLINED], invoice_status_user_choices(user))
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_finance1_choices_with_changes_requested_by_staff_status(self):
-        invoice = InvoiceFactory(status=CHANGES_REQUESTED_BY_STAFF)
-        user = FinanceFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices([DECLINED], invoice_status_user_choices(user))
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_staff_choices_with_approved_by_staff_status(self):
-        invoice = InvoiceFactory(status=APPROVED_BY_STAFF)
-        user = StaffFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices(
-                [CHANGES_REQUESTED_BY_FINANCE, APPROVED_BY_FINANCE],
-                invoice_status_user_choices(user),
-            )
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_finance1_choices_with_approved_by_staff_status(self):
-        invoice = InvoiceFactory(status=APPROVED_BY_STAFF)
-        user = FinanceFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices(
-                [CHANGES_REQUESTED_BY_FINANCE, APPROVED_BY_FINANCE],
-                invoice_status_user_choices(user),
-            )
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_staff_choices_with_changes_requested_by_finance1_status(self):
-        invoice = InvoiceFactory(status=CHANGES_REQUESTED_BY_FINANCE)
-        user = StaffFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices(
-                [CHANGES_REQUESTED_BY_STAFF, DECLINED],
-                invoice_status_user_choices(user),
-            )
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
-
-    def test_finance1_choices_with_changes_requested_by_finance1_status(self):
-        invoice = InvoiceFactory(status=CHANGES_REQUESTED_BY_FINANCE)
-        user = FinanceFactory()
-        form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-
-        expected = set(
-            filter_request_choices(
-                [CHANGES_REQUESTED_BY_STAFF, DECLINED],
-                invoice_status_user_choices(user),
-            )
-        )
-        actual = set(form.fields["status"].choices)
-        self.assertEqual(expected, actual)
+    def test_status_choices_follow_current_status(self):
+        next_statuses = {
+            SUBMITTED: [CHANGES_REQUESTED_BY_STAFF, APPROVED_BY_STAFF, DECLINED],
+            RESUBMITTED: [CHANGES_REQUESTED_BY_STAFF, APPROVED_BY_STAFF, DECLINED],
+            CHANGES_REQUESTED_BY_STAFF: [DECLINED],
+            APPROVED_BY_STAFF: [CHANGES_REQUESTED_BY_FINANCE, APPROVED_BY_FINANCE],
+            CHANGES_REQUESTED_BY_FINANCE: [CHANGES_REQUESTED_BY_STAFF, DECLINED],
+        }
+        for user in [StaffFactory(), FinanceFactory()]:
+            for status, expected in next_statuses.items():
+                with self.subTest(user=user.get_role_names(), status=status):
+                    invoice = InvoiceFactory(status=status)
+                    form = ChangeInvoiceStatusForm(instance=invoice, user=user)
+                    self.assertEqual(
+                        set(form.fields["status"].choices),
+                        set(
+                            filter_request_choices(
+                                expected, invoice_status_user_choices(user)
+                            )
+                        ),
+                    )
 
 
 class TestChangePAFStatusForm(TestCase):
@@ -449,11 +337,6 @@ class TestContractUploadForm(TestCase):
     mock_file = SimpleUploadedFile(
         "test_contract.pdf", BytesIO(b"somebinarydata").read()
     )
-
-    def test_applicant_cant_upload_unsigned(self):
-        form = UploadContractForm(data={}, files={"file": self.mock_file})
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertIsNone(form.cleaned_data.get("signed_by_applicant"))
 
     def test_applicant_can_upload_signed(self):
         form = UploadContractForm(

@@ -19,9 +19,12 @@ class TestEditComment(TestCase):
 
     def test_new_message_updates_activity(self):
         comment = CommentFactory(message="old")
-        edit_comment(comment, "new")
+        result = edit_comment(comment, "new")
         comment.refresh_from_db()
         self.assertEqual(comment.message, "new")
+        self.assertTrue(result.current)
+        self.assertIsNotNone(result.edited)
+        self.assertIsNotNone(result.previous)
 
     def test_edit_creates_clone_with_current_false(self):
         comment = CommentFactory(message="original")
@@ -31,21 +34,6 @@ class TestEditComment(TestCase):
         clone = Activity.objects.get(pk__gt=pk_before - 1, current=False)
         self.assertFalse(clone.current)
         self.assertEqual(clone.message, "original")
-
-    def test_edited_activity_remains_current(self):
-        comment = CommentFactory(message="old")
-        result = edit_comment(comment, "new")
-        self.assertTrue(result.current)
-
-    def test_edited_activity_has_edited_timestamp(self):
-        comment = CommentFactory(message="old")
-        result = edit_comment(comment, "new")
-        self.assertIsNotNone(result.edited)
-
-    def test_previous_link_set_on_edited_activity(self):
-        comment = CommentFactory(message="old")
-        result = edit_comment(comment, "new")
-        self.assertIsNotNone(result.previous)
 
     def test_double_edit_creates_chain(self):
         comment = CommentFactory(message="v1")
@@ -64,12 +52,8 @@ class TestDeleteComment(TestCase):
         delete_comment(comment)
         comment.refresh_from_db()
         self.assertEqual(comment.message, "")
-
-    def test_deleted_timestamp_set(self):
-        comment = CommentFactory()
-        delete_comment(comment)
-        comment.refresh_from_db()
         self.assertIsNotNone(comment.deleted)
+        self.assertTrue(comment.current)
 
     def test_edited_timestamp_cleared(self):
         from django.utils import timezone
@@ -88,19 +72,8 @@ class TestDeleteComment(TestCase):
         self.assertIsNotNone(clone)
         self.assertEqual(clone.message, "original text")
 
-    def test_activity_remains_current_after_delete(self):
-        comment = CommentFactory()
-        result = delete_comment(comment)
-        self.assertTrue(result.current)
-
 
 class TestGetCommentCount(TestCase):
-    def test_count_for_submission_with_no_comments(self):
-        staff = StaffFactory()
-        submission = ApplicationSubmissionFactory()
-        count = get_comment_count(submission, staff)
-        self.assertEqual(count, 0)
-
     def test_count_includes_visible_comments(self):
         staff = StaffFactory()
         submission = ApplicationSubmissionFactory()

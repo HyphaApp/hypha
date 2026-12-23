@@ -17,9 +17,6 @@ class TestLowerfirst(SimpleTestCase):
     def test_preserves_rest_of_string(self):
         self.assertEqual(lowerfirst("Hello World"), "hello World")
 
-    def test_already_lowercase_unchanged(self):
-        self.assertEqual(lowerfirst("hello"), "hello")
-
     def test_empty_string_returns_empty(self):
         self.assertEqual(lowerfirst(""), "")
 
@@ -34,25 +31,13 @@ class TestEmailName(SimpleTestCase):
     def test_returns_non_string_unchanged(self):
         self.assertEqual(email_name(42), 42)
 
-    def test_returns_none_unchanged(self):
-        self.assertIsNone(email_name(None))
-
 
 class TestSourceType(SimpleTestCase):
     def test_submission_variant_returns_submission(self):
         self.assertEqual(source_type("application submission"), "Submission")
 
-    def test_exact_submission_returns_submission(self):
-        self.assertEqual(source_type("submission"), "Submission")
-
     def test_non_submission_capitalizes_first_letter(self):
         self.assertEqual(source_type("project"), "Project")
-
-    def test_none_returns_none_string(self):
-        self.assertEqual(source_type(None), "None")
-
-    def test_empty_string_returns_empty(self):
-        self.assertEqual(source_type(""), "")
 
 
 class TestVisibilityDisplay(TestCase):

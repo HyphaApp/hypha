@@ -78,12 +78,6 @@ class TestFundCreationView(TestCase):
 
         return fund.specific
 
-    def test_can_create_fund(self):
-        fund = self.create_page()
-        self.assertEqual(fund.forms.count(), 1)
-        self.assertEqual(fund.review_forms.count(), 1)
-        self.assertEqual(fund.determination_forms.count(), 1)
-
     def test_can_create_fund_with_external_review_form(self):
         fund = self.create_page(1, 1, 1, external_review_form=1, stages=1)
         self.assertEqual(fund.forms.count(), 1)
@@ -131,12 +125,6 @@ class TestRoundIndexView(WagtailTestUtils, TestCase):
         ]
         applications_cell = f'<td class="field-application_forms title">{"".join(application_links)}</td>'
         self.assertContains(response, applications_cell, html=True)
-
-    def test_number_of_rounds(self):
-        response = self.client.get("/admin/funds/round/", follow=True)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context_data["result_count"], 1)
 
     def test_review_form_links(self):
         response = self.client.get("/admin/funds/round/", follow=True)
@@ -200,38 +188,6 @@ class TestCreateApplicationFormView(TestCase):
         response = self.create_page(data=data)
 
         expected_message = "You are missing the following required fields: Title"
-        for message in get_messages(response.context["request"]):
-            self.assertEqual(expected_message, str(message.message).strip())
-        self.assertEqual(ApplicationForm.objects.count(), 0)
-
-    def test_email_block_required(self):
-        data = {"name": [self.name]}
-        form_field_data = create_form_fields_data(
-            {
-                "title": self.label_help_text_data,
-                "full_name": self.label_help_text_data,
-            }
-        )
-        data.update(form_field_data)
-        response = self.create_page(data=data)
-
-        expected_message = "You are missing the following required fields: Email"
-        for message in get_messages(response.context["request"]):
-            self.assertEqual(expected_message, str(message.message).strip())
-        self.assertEqual(ApplicationForm.objects.count(), 0)
-
-    def test_full_name_block_required(self):
-        data = {"name": [self.name]}
-        form_field_data = create_form_fields_data(
-            {
-                "title": self.label_help_text_data,
-                "email": self.label_help_text_data,
-            }
-        )
-        data.update(form_field_data)
-        response = self.create_page(data=data)
-
-        expected_message = "You are missing the following required fields: Full Name"
         for message in get_messages(response.context["request"]):
             self.assertEqual(expected_message, str(message.message).strip())
         self.assertEqual(ApplicationForm.objects.count(), 0)

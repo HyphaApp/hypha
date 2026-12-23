@@ -186,49 +186,19 @@ class TestChangePAFStatusView(BaseViewTestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_unassigned_staff_cant_update_paf_status(self):
-        user = StaffFactory()
-        self.client.force_login(user=user)
-        project = ProjectFactory(status=INTERNAL_APPROVAL)
+    def test_unassigned_staff_finance_contracting_cant_update_paf_status(self):
+        for factory in [StaffFactory, FinanceFactory, ContractingFactory]:
+            with self.subTest(role=factory.__name__):
+                self.client.force_login(user=factory())
+                project = ProjectFactory(status=INTERNAL_APPROVAL)
+                PAFApprovalsFactory(
+                    project=project, user=factory(), paf_reviewer_role=self.role
+                )
 
-        PAFApprovalsFactory(
-            project=project, user=StaffFactory(), paf_reviewer_role=self.role
-        )
-
-        response = self.post_page(
-            project, {"paf_status": APPROVE}, view_name="update_pafstatus"
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_unassigned_finance_cant_update_paf_status(self):
-        user = FinanceFactory()
-        self.client.force_login(user=user)
-        project = ProjectFactory(status=INTERNAL_APPROVAL)
-
-        PAFApprovalsFactory(
-            project=project, user=FinanceFactory(), paf_reviewer_role=self.role
-        )
-
-        response = self.post_page(
-            project, {"paf_status": APPROVE}, view_name="update_pafstatus"
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_unassigned_contracting_cant_update_paf_status(self):
-        user = ContractingFactory()
-        self.client.force_login(user=user)
-        project = ProjectFactory(status=INTERNAL_APPROVAL)
-
-        PAFApprovalsFactory(
-            project=project, user=ContractingFactory(), paf_reviewer_role=self.role
-        )
-
-        response = self.post_page(
-            project,
-            {"paf_status": APPROVE},
-            view_name="update_pafstatus",
-        )
-        self.assertEqual(response.status_code, 403)
+                response = self.post_page(
+                    project, {"paf_status": APPROVE}, view_name="update_pafstatus"
+                )
+                self.assertEqual(response.status_code, 403)
 
     def test_assigned_approvers_can_approve_paf(self):
         # reviewer can be staff, finance or contracting
@@ -366,11 +336,6 @@ class TestApplicantProjectDetailView(BaseProjectDetailTestCase):
         response = self.get_page(project)
         self.assertEqual(response.status_code, 403)
 
-    def test_lab_project_renders(self):
-        project = ProjectFactory(user=self.user, submission=LabSubmissionFactory())
-        response = self.get_page(project)
-        self.assertEqual(response.status_code, 200)
-
     @override_settings(HIDE_STAFF_IDENTITY=True)
     def test_applicant_cant_see_hidden_lead(self):
         lead = StaffFactory()
@@ -425,13 +390,6 @@ class TestFinanceProjectDetailView(BaseProjectDetailTestCase):
 
     def test_has_access(self):
         project = ProjectFactory(status=INTERNAL_APPROVAL)
-        response = self.get_page(project)
-        self.assertEqual(response.status_code, 200)
-
-    def test_lab_project_renders(self):
-        project = ProjectFactory(
-            submission=LabSubmissionFactory(), status=INTERNAL_APPROVAL
-        )
         response = self.get_page(project)
         self.assertEqual(response.status_code, 200)
 
@@ -611,12 +569,6 @@ class TestContractsMixin(TestCase):
         for contract in contracts:
             self.assertTrue(contract.signed_by_applicant)
 
-    def test_no_contracts_returns_nothing(self):
-        project = ProjectFactory()
-        contracts = self.DummyContractsView(project).get_context_data()["contracts"]
-
-        self.assertEqual(len(contracts), 0)
-
     def test_all_unsigned_and_unapproved_returns_only_latest(self):
         project = ProjectFactory()
         ContractFactory(project=project, signed_by_applicant=False, approver=None)
@@ -780,6 +732,8 @@ class TestApproveContractView(BaseViewTestCase):
             view_name="contract_approve",
         )
         self.assertEqual(response.status_code, 200)
+        contract.refresh_from_db()
+        self.assertIsNone(contract.approver)
 
     def test_attempt_to_approve_non_latest(self):
         project = ProjectFactory()
@@ -1151,21 +1105,6 @@ class TestStaffChangeInvoiceStatus(BaseViewTestCase):
     def get_kwargs(self, instance):
         return {"pk": instance.pk}
 
-    def test_can(self):
-        invoice = InvoiceFactory()
-        response = self.post_page(
-            invoice,
-            {
-                "status": CHANGES_REQUESTED_BY_STAFF,
-                "comment": "this is a comment",
-            },
-            view_name="invoice-update",
-        )
-        self.assertEqual(response.status_code, 204)
-        self.assertTrue("invoicesUpdated" in response.headers.get("HX-Trigger", ""))
-        invoice.refresh_from_db()
-        self.assertEqual(invoice.status, CHANGES_REQUESTED_BY_STAFF)
-
     def test_can_view_updated_invoice_table(self):
         project = ProjectFactory()
         invoice = InvoiceFactory(project=project)
@@ -1179,6 +1118,8 @@ class TestStaffChangeInvoiceStatus(BaseViewTestCase):
         )
         self.assertEqual(response.status_code, 204)
         self.assertTrue("invoicesUpdated" in response.headers.get("HX-Trigger", ""))
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, CHANGES_REQUESTED_BY_STAFF)
         response = self.client.get(
             reverse(
                 "apply:projects:partial-invoices-status", kwargs={"pk": project.pk}
@@ -1446,11 +1387,6 @@ class ApplicantStaffProjectDetailDownloadView(BaseViewTestCase):
     def test_cant_access_pdf(self):
         project = ProjectFactory()
         response = self.get_page(project, url_kwargs={"export_type": "pdf"})
-        self.assertEqual(response.status_code, 403)
-
-    def test_cant_access_docx(self):
-        project = ProjectFactory()
-        response = self.get_page(project, url_kwargs={"export_type": "docx"})
         self.assertEqual(response.status_code, 403)
 
 

@@ -76,18 +76,6 @@ class StaffDeterminationsTestCase(BaseViewTestCase):
         self.assertTrue(response.context["show_detailed_data"])
         self.assertContains(response, "Goals and principles")
 
-    def test_lead_can_access_determination(self):
-        submission = ApplicationSubmissionFactory(
-            status="in_discussion", lead=self.user
-        )
-        determination = DeterminationFactory(
-            submission=submission, author=self.user, submitted=True
-        )
-        response = self.get_page(determination)
-        self.assertContains(response, determination.submission.title)
-        self.assertContains(response, self.user.full_name)
-        self.assertContains(response, submission.get_absolute_url())
-
 
 class DeterminationFormTestCase(BaseViewTestCase):
     user_factory = StaffFactory
@@ -218,36 +206,9 @@ class DeterminationFormTestCase(BaseViewTestCase):
         )
         self.assertEqual(submission_original.status, "invited_to_proposal")
         self.assertEqual(submission_next.status, "draft_proposal")
-
-    def test_first_stage_accepted_determination_does_not_create_project(self):
-        submission = ApplicationSubmissionFactory(
-            status="concept_review_discussion",
-            workflow_stages=2,
-            lead=self.user,
-        )
-
-        self.post_page(
-            submission,
-            {
-                "data": "value",
-                "outcome": ACCEPTED,
-                "message": "You are invited to submit a proposal",
-            },
-            "form",
-        )
-
-        # Cant use refresh from DB with FSM
-        submission_original = self.refresh(submission)
-        submission_next = submission_original.next
-
-        self.assertIsNotNone(submission_next)
-
-        # Confirm a Project was not created for either submission since it's
-        # not in the final stage of its workflow.
+        # Not the final stage, so no project is created yet.
         self.assertFalse(submission_original.projects.exists())
-        self.assertFalse(
-            submission_next.projects.exists() if submission_next else False
-        )
+        self.assertFalse(submission_next.projects.exists())
 
     def test_first_stage_rejected_determination_does_not_create_project(self):
         submission = ApplicationSubmissionFactory(

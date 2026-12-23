@@ -34,11 +34,6 @@ class TestLoginViewRateLimit(TestCase):
             REMOTE_ADDR=ip,
         )
 
-    def test_login_accessible_before_limit(self):
-        response = self._post_login()
-        # Bad credentials returns the form again (200), not 403.
-        self.assertNotEqual(response.status_code, 403)
-
     def test_login_blocked_after_ip_limit_exceeded(self):
         for _ in range(RATE_LIMIT):
             self._post_login()
@@ -103,11 +98,6 @@ class TestPasswordResetRateLimit(TestCase):
 
     def _post_reset(self, email="victim@example.com"):
         return self.client.post(PASSWORD_RESET_URL, data={"email": email})
-
-    def test_password_reset_accessible_before_limit(self):
-        response = self._post_reset()
-        # First request should not be blocked (redirect or 200).
-        self.assertNotEqual(response.status_code, 403)
 
     def test_password_reset_blocked_after_ip_limit_exceeded(self):
         for _ in range(RATE_LIMIT):

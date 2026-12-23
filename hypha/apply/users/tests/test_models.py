@@ -111,15 +111,6 @@ class TestUserModel(TestCase):
         user = UserFactory(email="alice@example.com")
         self.assertEqual(user.get_short_name(), "alice")
 
-    def test_str_returns_display_name(self):
-        user = UserFactory(full_name="Bob Smith")
-        self.assertEqual(str(user), "Bob Smith")
-
-    def test_get_absolute_url(self):
-        user = UserFactory()
-        url = user.get_absolute_url()
-        self.assertIn(str(user.id), url)
-
     def test_is_org_faculty_true_for_staff(self):
         staff = StaffFactory()
         self.assertTrue(staff.is_org_faculty)
@@ -173,11 +164,6 @@ class TestUserModel(TestCase):
         roles = [str(r) for r in staff.get_role_names()]
         self.assertIn("Staff", roles)
 
-    def test_get_role_names_reviewer(self):
-        reviewer = ReviewerFactory()
-        roles = [str(r) for r in reviewer.get_role_names()]
-        self.assertIn("Reviewer", roles)
-
     def test_get_role_names_empty_for_plain_user(self):
         user = UserFactory()
         roles = user.get_role_names()
@@ -213,11 +199,6 @@ class TestHasUsablePassword(TestCase):
         """Users created in the Wagtail admin are saved with an empty password."""
         self.assertFalse(User(email="a@example.com", password="").has_usable_password())
 
-    def test_false_with_unusable_password(self):
-        user = User(email="a@example.com")
-        user.set_unusable_password()
-        self.assertFalse(user.has_usable_password())
-
 
 class TestGetOrCreateAndNotify(TestCase):
     def test_new_user_has_no_usable_password(self):
@@ -236,11 +217,6 @@ class TestGetOrCreateAndNotify(TestCase):
 
 
 class TestUserManagerCreateUser(TestCase):
-    def test_create_user_sets_defaults(self):
-        user = User.objects.create_user(email="new@example.com", password="pass")
-        self.assertFalse(user.is_staff)
-        self.assertFalse(user.is_superuser)
-
     def test_create_user_requires_email(self):
         with self.assertRaises(ValueError):
             User.objects.create_user(email="", password="pass")

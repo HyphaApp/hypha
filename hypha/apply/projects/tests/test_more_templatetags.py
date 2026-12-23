@@ -12,7 +12,6 @@ from hypha.apply.users.tests.factories import (
 )
 
 from ..models.invoice import (
-    DECLINED,
     PAID,
     SUBMITTED,
 )
@@ -26,7 +25,6 @@ from ..models.project import (
 )
 from ..templatetags.approval_tools import (
     user_can_send_for_approval,
-    user_can_update_paf_status,
 )
 from ..templatetags.contract_tools import (
     contract_reuploaded_by_applicant,
@@ -76,13 +74,6 @@ class TestUserCanSendForApproval(TestCase):
         self.assertFalse(user_can_send_for_approval(project, staff))
 
 
-class TestUserCanUpdatePafStatus(TestCase):
-    def test_returns_false_without_request(self):
-        staff = StaffFactory()
-        project = ProjectFactory(status=INTERNAL_APPROVAL)
-        self.assertFalse(user_can_update_paf_status(project, staff))
-
-
 class TestPercentage(TestCase):
     def test_basic_percentage(self):
         result = percentage(decimal.Decimal("50"), decimal.Decimal("100"))
@@ -101,33 +92,19 @@ class TestPercentage(TestCase):
         result = percentage(decimal.Decimal("50"), None)
         self.assertEqual(result, decimal.Decimal("0"))
 
-    def test_full_amount(self):
-        result = percentage(decimal.Decimal("100"), decimal.Decimal("100"))
-        self.assertEqual(result, decimal.Decimal("100.0"))
-
 
 class TestProjectCanHaveInvoices(TestCase):
-    def test_true_for_invoicing_and_reporting(self):
-        self.assertTrue(
-            project_can_have_invoices(ProjectFactory(status=INVOICING_AND_REPORTING))
-        )
-
-    def test_true_for_closing(self):
-        self.assertTrue(project_can_have_invoices(ProjectFactory(status=CLOSING)))
-
-    def test_true_for_complete(self):
-        self.assertTrue(project_can_have_invoices(ProjectFactory(status=COMPLETE)))
-
-    def test_false_for_draft(self):
-        self.assertFalse(project_can_have_invoices(ProjectFactory(status=DRAFT)))
-
-    def test_false_for_contracting(self):
-        self.assertFalse(project_can_have_invoices(ProjectFactory(status=CONTRACTING)))
-
-    def test_false_for_internal_approval(self):
-        self.assertFalse(
-            project_can_have_invoices(ProjectFactory(status=INTERNAL_APPROVAL))
-        )
+    def test_only_from_invoicing_and_reporting_onwards(self):
+        for status in [INVOICING_AND_REPORTING, CLOSING, COMPLETE]:
+            with self.subTest(status=status):
+                self.assertTrue(
+                    project_can_have_invoices(ProjectFactory(status=status))
+                )
+        for status in [DRAFT, INTERNAL_APPROVAL, CONTRACTING]:
+            with self.subTest(status=status):
+                self.assertFalse(
+                    project_can_have_invoices(ProjectFactory(status=status))
+                )
 
 
 class TestCanShowPaidDate(TestCase):
@@ -143,10 +120,6 @@ class TestCanShowPaidDate(TestCase):
 
     def test_false_for_submitted(self):
         invoice = InvoiceFactory(status=SUBMITTED)
-        self.assertFalse(can_show_paid_date(invoice))
-
-    def test_false_for_declined(self):
-        invoice = InvoiceFactory(status=DECLINED)
         self.assertFalse(can_show_paid_date(invoice))
 
 

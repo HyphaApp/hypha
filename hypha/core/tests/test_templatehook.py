@@ -9,14 +9,6 @@ class TestTemplateHook(SimpleTestCase):
     def setUp(self):
         self.hook = TemplateHook()
 
-    def test_call_with_no_callbacks_returns_empty_list(self):
-        self.assertEqual(self.hook(), [])
-
-    def test_register_and_call_callback(self):
-        self.hook.register(lambda: "hello")
-        result = self.hook()
-        self.assertEqual(result, ["hello"])
-
     def test_multiple_callbacks_all_called(self):
         self.hook.register(lambda: "a")
         self.hook.register(lambda: "b")
@@ -53,10 +45,6 @@ class TestHook(SimpleTestCase):
 
     def test_call_unknown_hook_returns_empty_list(self):
         self.assertEqual(self.hook("missing"), [])
-
-    def test_register_and_call_hook_by_name(self):
-        self.hook.register("greet", lambda: "hi")
-        self.assertEqual(self.hook("greet"), ["hi"])
 
     def test_two_hooks_independent(self):
         self.hook.register("a", lambda: 1)

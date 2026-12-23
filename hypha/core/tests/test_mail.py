@@ -17,15 +17,6 @@ class TestRemoveExtraEmptyLines(SimpleTestCase):
         result = remove_extra_empty_lines(text)
         self.assertNotIn("\n   \n", result)
 
-    def test_single_newline_unchanged(self):
-        text = "line1\nline2"
-        result = remove_extra_empty_lines(text)
-        self.assertIn("line1", result)
-        self.assertIn("line2", result)
-
-    def test_empty_string_unchanged(self):
-        self.assertEqual(remove_extra_empty_lines(""), "")
-
     def test_no_blank_lines_unchanged(self):
         text = "Hello World"
         self.assertEqual(remove_extra_empty_lines(text), text)

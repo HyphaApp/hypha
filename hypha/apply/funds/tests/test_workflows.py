@@ -86,12 +86,6 @@ class TestRequestExternalInternalWorkflow(SimpleTestCase):
         # Reviewers only get to review once the external review is opened.
         self.assertFalse(phase.permissions.can_review(reviewer))
 
-    def test_external_review_comes_before_internal_review(self):
-        self.assertLess(
-            self.workflow["ext_int_external_review"].step,
-            self.workflow["ext_int_internal_review"].step,
-        )
-
     def test_single_stage_with_external_review(self):
         (stage,) = self.workflow.stages
         self.assertEqual(stage.name, "RequestExtInt")

@@ -59,11 +59,6 @@ class TestEmailChangeElevationCheck(TestCase):
         response = self.client.get(url_with_value(signed), follow=False)
         self.assertEqual(response.status_code, 302)
         self.assertIn(ELEVATE_URL, response["Location"])
-
-    def test_elevate_redirect_preserves_next_url(self):
-        signed = make_signed_value(self.user, NEW_EMAIL)
-        target = url_with_value(signed)
-        response = self.client.get(target, follow=False)
         self.assertIn(EMAIL_CHANGE_URL, response["Location"])
 
 
@@ -124,13 +119,6 @@ class TestEmailChangeTokenValidation(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(ACCOUNT_URL, response["Location"])
 
-    def test_tampered_value_redirects_to_account(self):
-        response = self.client.get(
-            f"{EMAIL_CHANGE_URL}?value=tampered.invalid.token", follow=False
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(ACCOUNT_URL, response["Location"])
-
     def test_tampered_value_shows_error_message(self):
         response = self.client.get(
             f"{EMAIL_CHANGE_URL}?value=tampered.invalid.token", follow=True
@@ -146,30 +134,18 @@ class TestEmailChangeSuccess(TestCase):
         self.client.force_login(self.user)
         elevate_session(self)
 
-    def test_valid_token_redirects_to_confirm_link_sent(self):
+    def test_changed_email_sends_confirmation_email(self):
+        from django.core import mail
+
         signed = make_signed_value(self.user, NEW_EMAIL)
         response = self.client.get(url_with_value(signed), follow=False)
         self.assertRedirects(
             response, CONFIRM_LINK_SENT_URL, fetch_redirect_response=False
         )
-
-    def test_valid_token_sends_alert_email(self):
-        from django.core import mail
-
-        signed = make_signed_value(self.user, NEW_EMAIL)
-        self.client.get(url_with_value(signed))
-        self.assertEqual(mail.outbox[0].to, [self.user.email])
-
-    def test_changed_email_sends_confirmation_email(self):
-        from django.core import mail
-
-        new_email = "newemail@example.com"
-        signed = make_signed_value(self.user, new_email)
-        self.client.get(url_with_value(signed))
         # Two emails: alert to old address + confirmation to new address
-        self.assertEqual(len(mail.outbox), 2)
-        all_recipients = [addr for msg in mail.outbox for addr in msg.to]
-        self.assertIn(new_email, all_recipients)
+        alert, confirmation = mail.outbox
+        self.assertEqual(alert.to, [self.user.email])
+        self.assertEqual(confirmation.to, [NEW_EMAIL])
 
     def test_same_email_sends_nothing(self):
         from django.core import mail

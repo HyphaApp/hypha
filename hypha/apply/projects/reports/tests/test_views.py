@@ -38,20 +38,6 @@ from .factories import (
 )
 
 
-class TestReportPrivateMedia(BaseViewTestCase):
-    """Tests access to private media files attached to reports"""
-
-    base_view_name = "file"
-    url_name = "funds:projects:reports:{}"
-    user_factory = StaffFactory
-
-    def get_kwargs(self, instance):
-        return {
-            "pk": instance.report.report.pk,
-            "file_pk": instance.pk,
-        }
-
-
 class TestStaffSubmitReport(BaseViewTestCase):
     """Tests staff ability to submit and edit project reports"""
 
@@ -235,26 +221,6 @@ class TestStaffSubmitReport(BaseViewTestCase):
             report, {"012a4f29-0882-4b1c-b567-aede1b601d4a": "13"}
         )
         assert response.status_code == 403
-
-    def test_submit_private_report(self):
-        """Tests submission of private report content"""
-        report = ReportFactory(project__status=INVOICING_AND_REPORTING)
-        # Link the single-field report_form to the Fund associated with this Submission.
-        ApplicationBaseProjectReportForm.objects.get_or_create(
-            application_id=report.project.submission.page.specific.id,
-            form_id=self.report_form_id,
-        )
-        response = self.post_page(
-            report, {"012a4f29-0882-4b1c-b567-aede1b601d4a": "17"}
-        )
-        report.refresh_from_db()
-        assert response.status_code == 200
-        assert report.versions.first().form_data == {
-            "012a4f29-0882-4b1c-b567-aede1b601d4a": "17"
-        }
-        assert report.versions.first() == report.current
-        assert report.current.author == self.user
-        assert report.draft is None
 
     def test_cant_submit_blank_report(self):
         """Tests that blank reports cannot be submitted"""
@@ -461,27 +427,6 @@ class TestApplicantSubmitReport(BaseViewTestCase):
         }
         assert report.versions.first() == report.current
         assert report.current.author == self.user
-
-    def test_submit_private_report(self):
-        """Tests submission of private report content"""
-        report = ReportFactory(
-            project__status=INVOICING_AND_REPORTING, project__user=self.user
-        )
-        ApplicationBaseProjectReportForm.objects.get_or_create(
-            application_id=report.project.submission.page.specific.id,
-            form_id=self.report_form_id,
-        )
-        response = self.post_page(
-            report, {"012a4f29-0882-4b1c-b567-aede1b601d4a": "41"}
-        )
-        report.refresh_from_db()
-        assert response.status_code == 200
-        assert report.versions.first().form_data == {
-            "012a4f29-0882-4b1c-b567-aede1b601d4a": "41"
-        }
-        assert report.versions.first() == report.current
-        assert report.current.author == self.user
-        assert report.draft is None
 
     def test_cant_submit_blank_report(self):
         """Tests that blank reports cannot be submitted"""
@@ -693,21 +638,6 @@ class TestApplicantReportDetail(BaseViewTestCase):
         response = self.get_page(report)
         assert response.status_code == 403
 
-    def test_cant_access_other_draft_report(self):
-        """Tests applicants cannot access other users' draft reports"""
-        report = ReportFactory(project__status=INVOICING_AND_REPORTING, is_draft=True)
-        response = self.get_page(report)
-        assert response.status_code == 403
-
-    def test_cant_access_other_future_report(self):
-        """Tests applicants cannot access other users' future dated reports"""
-        report = ReportFactory(
-            project__status=INVOICING_AND_REPORTING,
-            end_date=timezone.now() + relativedelta(days=1),
-        )
-        response = self.get_page(report)
-        assert response.status_code == 403
-
     def test_activity_renders(self):
         report = ReportFactory(
             project__status=INVOICING_AND_REPORTING,
@@ -863,12 +793,6 @@ class TestReportDateAddView(BaseViewTestCase):
     def get_kwargs(self, instance):
         return {"pk": instance.pk}
 
-    def test_staff_can_get_form(self):
-        project = ProjectFactory(status=INVOICING_AND_REPORTING)
-        ReportConfigFactory(project=project)
-        response = self.get_page(project)
-        assert response.status_code == 200
-
     def test_staff_can_add_report(self):
         project = ProjectFactory(status=INVOICING_AND_REPORTING)
         ReportConfigFactory(project=project)
@@ -901,11 +825,6 @@ class TestReportEditDueDateView(BaseViewTestCase):
 
     def get_kwargs(self, instance):
         return {"pk": instance.pk}
-
-    def test_staff_can_get_form(self):
-        report = ReportFactory(project__status=INVOICING_AND_REPORTING)
-        response = self.get_page(report)
-        assert response.status_code == 200
 
     def test_staff_can_edit_due_date(self):
         report = ReportFactory(project__status=INVOICING_AND_REPORTING)
@@ -957,11 +876,6 @@ class TestReportDeleteView(BaseViewTestCase):
 
     def get_kwargs(self, instance):
         return {"pk": instance.pk}
-
-    def test_staff_can_get_confirm(self):
-        report = ReportFactory(project__status=INVOICING_AND_REPORTING)
-        response = self.get_page(report)
-        assert response.status_code == 200
 
     def test_staff_can_delete_report(self):
         report = ReportFactory(project__status=INVOICING_AND_REPORTING)

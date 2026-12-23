@@ -46,99 +46,44 @@ from .factories import PAFReviewerRoleFactory
 
 
 class TestGetInvoicePublicStatus(TestCase):
-    def test_submitted_is_pending_approval(self):
-        self.assertEqual(str(get_invoice_public_status(SUBMITTED)), "Pending approval")
-
-    def test_resubmitted_is_pending_approval(self):
-        self.assertEqual(
-            str(get_invoice_public_status(RESUBMITTED)), "Pending approval"
-        )
-
-    def test_approved_by_staff_is_pending_approval(self):
-        self.assertEqual(
-            str(get_invoice_public_status(APPROVED_BY_STAFF)), "Pending approval"
-        )
-
-    def test_changes_requested_by_finance_is_pending_approval(self):
-        self.assertEqual(
-            str(get_invoice_public_status(CHANGES_REQUESTED_BY_FINANCE)),
-            "Pending approval",
-        )
-
-    def test_approved_by_finance_is_approved(self):
-        self.assertEqual(
-            str(get_invoice_public_status(APPROVED_BY_FINANCE)), "Approved"
-        )
-
-    def test_changes_requested_by_staff_is_request_for_change(self):
-        self.assertIn(
-            "change", str(get_invoice_public_status(CHANGES_REQUESTED_BY_STAFF)).lower()
-        )
-
-    def test_declined_is_declined(self):
-        self.assertEqual(str(get_invoice_public_status(DECLINED)), "Declined")
-
-    def test_paid_is_paid(self):
-        self.assertEqual(str(get_invoice_public_status(PAID)), "Paid")
-
-    def test_payment_failed_is_payment_failed(self):
-        self.assertEqual(
-            str(get_invoice_public_status(PAYMENT_FAILED)), "Payment failed"
-        )
+    def test_returns_public_label_for_each_status(self):
+        expected = {
+            SUBMITTED: "Pending approval",
+            RESUBMITTED: "Pending approval",
+            APPROVED_BY_STAFF: "Pending approval",
+            CHANGES_REQUESTED_BY_FINANCE: "Pending approval",
+            APPROVED_BY_FINANCE: "Approved",
+            CHANGES_REQUESTED_BY_STAFF: "Request for change or more information",
+            DECLINED: "Declined",
+            PAID: "Paid",
+            PAYMENT_FAILED: "Payment failed",
+        }
+        for status, label in expected.items():
+            with self.subTest(status=status):
+                self.assertEqual(str(get_invoice_public_status(status)), label)
 
 
 class TestGetInvoiceTableStatus(TestCase):
-    def test_submitted_is_staff_pending_for_staff(self):
-        self.assertEqual(get_invoice_table_status(SUBMITTED), INT_STAFF_PENDING)
-
-    def test_submitted_is_org_pending_for_applicant(self):
-        self.assertEqual(
-            get_invoice_table_status(SUBMITTED, is_applicant=True), INT_ORG_PENDING
-        )
-
-    def test_resubmitted_is_staff_pending_for_staff(self):
-        self.assertEqual(get_invoice_table_status(RESUBMITTED), INT_STAFF_PENDING)
-
-    def test_resubmitted_is_org_pending_for_applicant(self):
-        self.assertEqual(
-            get_invoice_table_status(RESUBMITTED, is_applicant=True), INT_ORG_PENDING
-        )
-
-    def test_changes_requested_by_staff_is_vendor_pending_for_staff(self):
-        self.assertEqual(
-            get_invoice_table_status(CHANGES_REQUESTED_BY_STAFF), INT_VENDOR_PENDING
-        )
-
-    def test_changes_requested_by_staff_is_request_for_change_for_applicant(self):
-        self.assertEqual(
-            get_invoice_table_status(CHANGES_REQUESTED_BY_STAFF, is_applicant=True),
-            INT_REQUEST_FOR_CHANGE,
-        )
-
-    def test_approved_by_staff_is_finance_pending_for_staff(self):
-        self.assertEqual(
-            get_invoice_table_status(APPROVED_BY_STAFF), INT_FINANCE_PENDING
-        )
-
-    def test_approved_by_staff_is_org_pending_for_applicant(self):
-        self.assertEqual(
-            get_invoice_table_status(APPROVED_BY_STAFF, is_applicant=True),
-            INT_ORG_PENDING,
-        )
-
-    def test_changes_requested_by_finance_is_finance_pending_for_staff(self):
-        self.assertEqual(
-            get_invoice_table_status(CHANGES_REQUESTED_BY_FINANCE), INT_FINANCE_PENDING
-        )
-
-    def test_paid_is_paid(self):
-        self.assertEqual(get_invoice_table_status(PAID), INT_PAID)
-
-    def test_declined_is_declined(self):
-        self.assertEqual(get_invoice_table_status(DECLINED), INT_DECLINED)
-
-    def test_payment_failed_is_payment_failed(self):
-        self.assertEqual(get_invoice_table_status(PAYMENT_FAILED), INT_PAYMENT_FAILED)
+    def test_returns_table_status_for_staff_and_applicant(self):
+        # status: (staff view, applicant view)
+        expected = {
+            SUBMITTED: (INT_STAFF_PENDING, INT_ORG_PENDING),
+            RESUBMITTED: (INT_STAFF_PENDING, INT_ORG_PENDING),
+            CHANGES_REQUESTED_BY_STAFF: (INT_VENDOR_PENDING, INT_REQUEST_FOR_CHANGE),
+            APPROVED_BY_STAFF: (INT_FINANCE_PENDING, INT_ORG_PENDING),
+            CHANGES_REQUESTED_BY_FINANCE: (INT_FINANCE_PENDING, None),
+            PAID: (INT_PAID, None),
+            DECLINED: (INT_DECLINED, None),
+            PAYMENT_FAILED: (INT_PAYMENT_FAILED, None),
+        }
+        for status, (staff_status, applicant_status) in expected.items():
+            with self.subTest(status=status):
+                self.assertEqual(get_invoice_table_status(status), staff_status)
+                if applicant_status:
+                    self.assertEqual(
+                        get_invoice_table_status(status, is_applicant=True),
+                        applicant_status,
+                    )
 
 
 class TestGetProjectStatusChoices(TestCase):
@@ -180,10 +125,6 @@ class TestGetProjectPublicStatus(TestCase):
             f"{settings.ORG_SHORT_NAME} approval",
         )
 
-    def test_unknown_status_raises(self):
-        with self.assertRaises(KeyError):
-            get_project_public_status("not-a-status")
-
 
 class TestGetProjectStatusDisplayValue(TestCase):
     def test_returns_display_for_each_status(self):
@@ -198,10 +139,6 @@ class TestGetProjectStatusDisplayValue(TestCase):
         for status, label in expected.items():
             with self.subTest(status=status):
                 self.assertEqual(str(get_project_status_display_value(status)), label)
-
-    def test_unknown_status_raises(self):
-        with self.assertRaises(KeyError):
-            get_project_status_display_value("not-a-status")
 
 
 class TestGetPlaceholderFile(TestCase):

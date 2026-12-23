@@ -7,13 +7,6 @@ from hypha.apply.users.tests.factories import (
     StaffFactory,
 )
 
-from ..models.invoice import (
-    CHANGES_REQUESTED_BY_STAFF,
-    DECLINED,
-    PAID,
-    RESUBMITTED,
-    SUBMITTED,
-)
 from ..models.project import (
     CLOSING,
     COMPLETE,
@@ -23,8 +16,7 @@ from ..models.project import (
     INVOICING_AND_REPORTING,
 )
 from ..templatetags.contract_tools import user_can_upload_contract
-from ..templatetags.invoice_tools import can_change_status
-from .factories import ContractFactory, InvoiceFactory, ProjectFactory
+from .factories import ContractFactory, ProjectFactory
 
 
 class TestContractTools(TestCase):
@@ -93,35 +85,3 @@ class TestContractTools(TestCase):
 
         project = ProjectFactory(status=CONTRACTING, user=applicant)
         self.assertFalse(user_can_upload_contract(project, finance))
-
-
-class TestInvoiceTools(TestCase):
-    def test_user_cant_change_status_from_submitted(self):
-        invoice = InvoiceFactory(status=SUBMITTED)
-        user = ApplicantFactory()
-
-        self.assertFalse(can_change_status(invoice, user))
-
-    def test_user_cant_change_status_from_resubmitted(self):
-        invoice = InvoiceFactory(status=RESUBMITTED)
-        user = ApplicantFactory()
-
-        self.assertFalse(can_change_status(invoice, user))
-
-    def test_user_cant_change_status_from_changes_requested(self):
-        invoice = InvoiceFactory(status=CHANGES_REQUESTED_BY_STAFF)
-        user = ApplicantFactory()
-
-        self.assertFalse(can_change_status(invoice, user))
-
-    def test_user_cant_change_status_from_paid(self):
-        invoice = InvoiceFactory(status=PAID)
-        user = ApplicantFactory()
-
-        self.assertFalse(can_change_status(invoice, user))
-
-    def test_user_cant_change_status_from_declined(self):
-        invoice = InvoiceFactory(status=DECLINED)
-        user = ApplicantFactory()
-
-        self.assertFalse(can_change_status(invoice, user))

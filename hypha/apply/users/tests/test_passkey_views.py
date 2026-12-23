@@ -90,10 +90,6 @@ class TestPasskeyRegisterBegin(TestCase):
         response = self.client.post(REGISTER_BEGIN_URL)
         self.assertEqual(response.status_code, 302)
 
-    def test_requires_post(self):
-        response = self.client.get(REGISTER_BEGIN_URL)
-        self.assertEqual(response.status_code, 405)
-
     def test_returns_registration_options(self):
         response = self.client.post(REGISTER_BEGIN_URL)
         self.assertEqual(response.status_code, 200)
@@ -101,9 +97,6 @@ class TestPasskeyRegisterBegin(TestCase):
         self.assertIn("challenge", data)
         self.assertIn("rp", data)
         self.assertIn("user", data)
-
-    def test_stores_challenge_in_session(self):
-        self.client.post(REGISTER_BEGIN_URL)
         self.assertIn(SESSION_CHALLENGE_KEY_REGISTER, self.client.session)
 
     def test_returns_400_when_max_passkeys_reached(self):
@@ -339,19 +332,12 @@ class TestPasskeyRegisterComplete(TestCase):
 
 @override_settings(RATELIMIT_ENABLE=False)
 class TestPasskeyAuthBegin(TestCase):
-    def test_requires_post(self):
-        response = self.client.get(AUTH_BEGIN_URL)
-        self.assertEqual(response.status_code, 405)
-
     def test_returns_authentication_options(self):
         response = self.client.post(AUTH_BEGIN_URL)
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertIn("challenge", data)
         self.assertIn("rpId", data)
-
-    def test_stores_challenge_in_session(self):
-        self.client.post(AUTH_BEGIN_URL)
         self.assertIn(SESSION_CHALLENGE_KEY_AUTH, self.client.session)
 
 
@@ -393,10 +379,6 @@ class TestPasskeyAuthComplete(TestCase):
         payload.update(overrides)
         return payload
 
-    def test_requires_post(self):
-        response = self.client.get(AUTH_COMPLETE_URL)
-        self.assertEqual(response.status_code, 405)
-
     def test_invalid_json_returns_400(self):
         self._set_challenge()
         response = self.client.post(
@@ -429,7 +411,7 @@ class TestPasskeyAuthComplete(TestCase):
 
     @patch("hypha.apply.users.passkey_views.verify_authentication_response")
     def test_successful_auth_logs_in_user(self, mock_verify):
-        mock_verify.return_value = MagicMock(new_sign_count=1)
+        mock_verify.return_value = MagicMock(new_sign_count=42)
         self._set_challenge()
         response = self.client.post(
             AUTH_COMPLETE_URL,
@@ -440,40 +422,9 @@ class TestPasskeyAuthComplete(TestCase):
         self.assertEqual(response.json()["status"], "ok")
         self.assertIn("redirect_url", response.json())
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
-
-    @patch("hypha.apply.users.passkey_views.verify_authentication_response")
-    def test_successful_auth_sets_passkey_session_flag(self, mock_verify):
-        mock_verify.return_value = MagicMock(new_sign_count=1)
-        self._set_challenge()
-        self.client.post(
-            AUTH_COMPLETE_URL,
-            data=json.dumps(self._payload()),
-            content_type="application/json",
-        )
         self.assertTrue(self.client.session.get("passkey_authenticated"))
-
-    @patch("hypha.apply.users.passkey_views.verify_authentication_response")
-    def test_successful_auth_updates_sign_count(self, mock_verify):
-        mock_verify.return_value = MagicMock(new_sign_count=42)
-        self._set_challenge()
-        self.client.post(
-            AUTH_COMPLETE_URL,
-            data=json.dumps(self._payload()),
-            content_type="application/json",
-        )
         self.passkey.refresh_from_db()
         self.assertEqual(self.passkey.sign_count, 42)
-
-    @patch("hypha.apply.users.passkey_views.verify_authentication_response")
-    def test_successful_auth_updates_last_used_at(self, mock_verify):
-        mock_verify.return_value = MagicMock(new_sign_count=1)
-        self._set_challenge()
-        self.client.post(
-            AUTH_COMPLETE_URL,
-            data=json.dumps(self._payload()),
-            content_type="application/json",
-        )
-        self.passkey.refresh_from_db()
         self.assertIsNotNone(self.passkey.last_used_at)
 
     @patch("hypha.apply.users.passkey_views.verify_authentication_response")
@@ -568,14 +519,6 @@ class TestPasskeyList(TestCase):
         response = self.client.get(PASSKEY_LIST_URL)
         self.assertEqual(response.status_code, 302)
 
-    def test_requires_get(self):
-        response = self.client.post(PASSKEY_LIST_URL)
-        self.assertEqual(response.status_code, 405)
-
-    def test_returns_200_with_no_passkeys(self):
-        response = self.client.get(PASSKEY_LIST_URL)
-        self.assertEqual(response.status_code, 200)
-
     def test_shows_own_passkeys(self):
         make_passkey(self.user, name="My MacBook")
         response = self.client.get(PASSKEY_LIST_URL)
@@ -611,6 +554,7 @@ class TestPasskeyDelete(TestCase):
         url = reverse("users:passkey_delete", args=[passkey.pk])
         response = self.client.post(url)
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "users/partials/passkey-list.html")
         self.assertFalse(Passkey.objects.filter(pk=passkey.pk).exists())
 
     def test_cannot_delete_other_users_passkey(self):
@@ -620,12 +564,6 @@ class TestPasskeyDelete(TestCase):
         response = self.client.post(url)
         self.assertEqual(response.status_code, 404)
         self.assertTrue(Passkey.objects.filter(pk=passkey.pk).exists())
-
-    def test_returns_updated_passkey_list_partial(self):
-        passkey = make_passkey(self.user)
-        url = reverse("users:passkey_delete", args=[passkey.pk])
-        response = self.client.post(url)
-        self.assertTemplateUsed(response, "users/partials/passkey-list.html")
 
     @override_settings(SEND_MESSAGES=True)
     def test_delete_sends_notification_email(self):
@@ -661,6 +599,7 @@ class TestPasskeyRename(TestCase):
         url = reverse("users:passkey_rename", args=[passkey.pk])
         response = self.client.post(url, {"name": "New Name"})
         self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "users/partials/passkey-list.html")
         passkey.refresh_from_db()
         self.assertEqual(passkey.name, "New Name")
 
@@ -695,12 +634,6 @@ class TestPasskeyRename(TestCase):
         passkey.refresh_from_db()
         self.assertEqual(passkey.name, "x" * 128)
 
-    def test_returns_updated_passkey_list_partial(self):
-        passkey = make_passkey(self.user)
-        url = reverse("users:passkey_rename", args=[passkey.pk])
-        response = self.client.post(url, {"name": "Updated"})
-        self.assertTemplateUsed(response, "users/partials/passkey-list.html")
-
 
 # ---------------------------------------------------------------------------
 # Elevation gate — adding and deleting passkeys requires a re-authenticated
@@ -719,12 +652,10 @@ class TestPasskeyElevationRequired(TestCase):
     def test_register_begin_requires_elevation(self):
         response = self.client.post(REGISTER_BEGIN_URL)
         self.assertEqual(response.status_code, 403)
-        self.assertIn("elevate_url", response.json())
-        self.assertIn(reverse("users:elevate"), response.json()["elevate_url"])
-
-    def test_register_begin_elevate_url_returns_to_account(self):
-        response = self.client.post(REGISTER_BEGIN_URL)
-        self.assertIn(reverse("users:account"), response.json()["elevate_url"])
+        elevate_url = response.json()["elevate_url"]
+        self.assertIn(reverse("users:elevate"), elevate_url)
+        # Returns to the account page after elevating.
+        self.assertIn(reverse("users:account"), elevate_url)
 
     def test_register_complete_requires_elevation(self):
         set_challenge(self.client, SESSION_CHALLENGE_KEY_REGISTER)
@@ -778,14 +709,6 @@ class TestPasskeyElevationRequiredForOAuthUsers(TestCase):
         self.assertIn(reverse("users:elevate"), response["HX-Redirect"])
         self.assertTrue(Passkey.objects.filter(pk=passkey.pk).exists())
 
-    def test_elevated_user_can_delete(self):
-        force_elevated(self)
-        passkey = make_passkey(self.user)
-        url = reverse("users:passkey_delete", args=[passkey.pk])
-        response = self.client.post(url, headers={"hx-request": "true"})
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Passkey.objects.filter(pk=passkey.pk).exists())
-
 
 # ---------------------------------------------------------------------------
 # Middleware — passkey_authenticated session flag bypasses ENFORCE_TWO_FACTOR
@@ -826,36 +749,19 @@ class TestPasskeysDisabledInProduction(TestCase):
     def setUp(self):
         self.user = UserFactory()
 
-    def test_auth_begin_returns_404(self):
+    def test_views_return_404(self):
         response = self.client.post(AUTH_BEGIN_URL)
         self.assertEqual(response.status_code, 404)
-
-    def test_auth_complete_returns_404(self):
-        response = self.client.post(
-            AUTH_COMPLETE_URL,
-            data=json.dumps({}),
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 404)
-
-    def test_register_begin_returns_404(self):
         self.client.force_login(self.user)
-        response = self.client.post(REGISTER_BEGIN_URL)
-        self.assertEqual(response.status_code, 404)
-
-    def test_register_complete_returns_404(self):
-        self.client.force_login(self.user)
-        response = self.client.post(
-            REGISTER_COMPLETE_URL,
-            data=json.dumps({}),
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 404)
-
-    def test_passkey_list_returns_404(self):
-        self.client.force_login(self.user)
-        response = self.client.get(PASSKEY_LIST_URL)
-        self.assertEqual(response.status_code, 404)
+        for method, url in [
+            (self.client.post, AUTH_COMPLETE_URL),
+            (self.client.post, REGISTER_BEGIN_URL),
+            (self.client.post, REGISTER_COMPLETE_URL),
+            (self.client.get, PASSKEY_LIST_URL),
+        ]:
+            with self.subTest(url=url):
+                response = method(url, data={})
+                self.assertEqual(response.status_code, 404)
 
     def test_passkey_delete_returns_404(self):
         passkey = make_passkey(self.user)

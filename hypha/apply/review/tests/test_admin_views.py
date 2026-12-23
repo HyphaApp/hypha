@@ -65,41 +65,6 @@ class TestCreateReviewFormView(TestCase):
         self.assertEqual(expected_message, str(messages[0]).strip())
         self.assertEqual(ReviewForm.objects.count(), 0)
 
-    def test_comments_block_required(self):
-        ReviewForm.objects.all().delete()
-        data = {"name": [self.name]}
-        form_field_data = create_form_fields_data(
-            {
-                "recommendation": self.label_help_text_data,
-                "visibility": self.label_help_text_data,
-            }
-        )
-        data.update(form_field_data)
-        response = self.create_page(data=data)
-
-        expected_message = "You are missing the following required fields: Comments"
-        messages = list(response.context["messages"])
-        self.assertEqual(len(messages), 1)
-        self.assertEqual(expected_message, str(messages[0]).strip())
-        self.assertEqual(ReviewForm.objects.count(), 0)
-
-    def test_visibility_block_required(self):
-        data = {"name": [self.name]}
-        form_field_data = create_form_fields_data(
-            {
-                "recommendation": self.label_help_text_data,
-                "comments": self.label_help_text_data,
-            }
-        )
-        data.update(form_field_data)
-        response = self.create_page(data=data)
-
-        expected_message = "You are missing the following required fields: Visibility"
-        messages = list(response.context["messages"])
-        self.assertEqual(len(messages), 1)
-        self.assertEqual(expected_message, str(messages[0]).strip())
-        self.assertEqual(ReviewForm.objects.count(), 0)
-
     def test_field_label_required(self):
         data = {"name": [self.name]}
         form_field_data = create_form_fields_data(

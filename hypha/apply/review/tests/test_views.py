@@ -305,9 +305,7 @@ class TestReviewScore(BaseViewTestCase):
     def test_na_included_in_review_average(self):
         review = self.submit_review_scores((NA, 5))
         self.assertEqual(review.score, 2.5)
-
-    def test_na_counts_as_zero_in_total_score(self):
-        review = self.submit_review_scores((NA, 5))
+        # NA counts as zero in the total score.
         self.assertEqual(review.total_score, 5)
 
     def test_na_included_reviews_average(self):

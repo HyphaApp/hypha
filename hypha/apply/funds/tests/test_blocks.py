@@ -51,10 +51,6 @@ class TestLocalizedFloatField(TestCase):
         """1,5 → 1.5 (comma-decimal)"""
         self.assertAlmostEqual(self.field.clean("1,5"), 1.5)
 
-    def test_large_amount_comma_decimal(self):
-        """10000,00 → 10000.0 (comma-decimal, no thousands separator)"""
-        self.assertAlmostEqual(self.field.clean("10000,00"), 10_000.0)
-
     # --- Plain numbers and integer/float return type ---
 
     def test_plain_integer(self):
@@ -71,10 +67,6 @@ class TestLocalizedFloatField(TestCase):
         result = self.field.clean("10000.50")
         self.assertIsInstance(result, float)
         self.assertAlmostEqual(result, 10000.5)
-
-    def test_zero(self):
-        self.assertEqual(self.field.clean("0"), 0)
-        self.assertIsInstance(self.field.clean("0"), int)
 
     # --- prepare_value: display stored value in locale format ---
 

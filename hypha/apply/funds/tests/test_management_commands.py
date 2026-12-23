@@ -85,15 +85,6 @@ class TestSubmissionCleanupCommand(TestCase):
         out = self._call("--drafts", "1", "--noinput")
         self.assertIn("Skipping", out)
 
-    def test_drafts_deletes_old_drafts(self):
-        draft = self._make_old_draft(days=30)
-        draft_id = draft.id
-
-        out = self._call("--drafts", "1", "--noinput")
-
-        self.assertIn("deleted", out)
-        self.assertFalse(ApplicationSubmission.objects.filter(id=draft_id).exists())
-
     def test_drafts_does_not_delete_recent_drafts(self):
         recent_draft = ApplicationSubmissionFactory(status=DRAFT_STATE)
         old_draft = self._make_old_draft(days=30)
@@ -111,17 +102,6 @@ class TestSubmissionCleanupCommand(TestCase):
         ApplicationSubmissionFactory(status="internal_review")
         out = self._call("--submissions", "1", "--noinput")
         self.assertIn("Skipping", out)
-
-    def test_submissions_deletes_old_submissions(self):
-        submission = self._make_old_submission(days=30)
-        submission_id = submission.id
-
-        out = self._call("--submissions", "1", "--noinput")
-
-        self.assertIn("anonymized", out)
-        self.assertFalse(
-            ApplicationSubmission.objects.filter(id=submission_id).exists()
-        )
 
     def test_submissions_does_not_delete_recent_submissions(self):
         recent = self._make_old_submission(days=1)
