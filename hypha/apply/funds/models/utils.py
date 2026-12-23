@@ -104,6 +104,8 @@ class WorkflowStreamForm(WorkflowHelpers, AbstractStreamForm):
     """
 
     wagtail_reference_index_ignore = True
+    # Application forms, plugins can hide fields (form_field_hidden hook).
+    allow_hidden_fields = True
 
     class Meta:
         abstract = True

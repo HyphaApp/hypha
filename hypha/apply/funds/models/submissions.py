@@ -472,6 +472,8 @@ class ApplicationSubmission(
     AbstractFormSubmission,
     metaclass=ApplicationSubmissionMetaclass,
 ):
+    # The edit form, plugins can hide fields (form_field_hidden hook).
+    allow_hidden_fields = True
     form_data = models.JSONField(encoder=StreamFieldDataEncoder)
     form_fields = StreamField(ApplicationCustomFormFieldsBlock())
     public_id = models.CharField(

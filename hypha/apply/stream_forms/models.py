@@ -21,6 +21,11 @@ from .blocks import (
 )
 from .forms import BlockFieldWrapper, PageStreamBaseForm
 
+# Blocks plugins can never hide with the form_field_hidden hook: the applicant's
+# account needs name and e-mail, and hiding a group toggle would leave its
+# grouped fields always visible and required.
+NEVER_HIDDEN_BLOCKS = (FullNameBlock, EmailBlock, GroupToggleBlock)
+
 
 class BaseStreamForm:
     """Base class for creating dynamic forms using Wagtail StreamField.
@@ -31,6 +36,9 @@ class BaseStreamForm:
 
     submission_form_class = PageStreamBaseForm
     wagtail_reference_index_ignore = True
+    # Whether plugins can hide fields with the form_field_hidden hook. Only
+    # application forms allow it, other forms look up all their fields by id.
+    allow_hidden_fields = False
 
     @classmethod
     def from_db(cls, db, field_names, values):
@@ -123,8 +131,12 @@ class BaseStreamForm:
             block = struct_child.block
             struct_value = struct_child.value
             if isinstance(block, FormFieldBlock):
-                if djp.pm.hook.form_field_hidden(
-                    form=self, block=block, struct_value=struct_value
+                if (
+                    self.allow_hidden_fields
+                    and not isinstance(block, NEVER_HIDDEN_BLOCKS)
+                    and djp.pm.hook.form_field_hidden(
+                        form=self, block=block, struct_value=struct_value
+                    )
                 ):
                     continue
                 field_from_block = block.get_field(struct_value)
