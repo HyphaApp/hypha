@@ -2,6 +2,7 @@ import operator
 from functools import partialmethod, reduce
 from typing import Any, Dict, Optional, Self
 
+import djp
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -823,6 +824,9 @@ class ApplicationSubmission(
     def clean_submission(self):
         self.process_form_data()
         self.ensure_user_has_account()
+        # Plugins can change form data, after ensure_user_has_account() so
+        # they see the account's full name and e-mail.
+        djp.pm.hook.submission_clean(submission=self)
         # New submissions have no id yet, save() stores their files once it has one.
         # Pass current submission data to avoid file save on every submit(if file is not updated)
         if self.id:

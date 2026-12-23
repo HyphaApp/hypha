@@ -20,6 +20,17 @@ Plugins can add content to these places in Hypha's templates by registering a ca
 
 See `hypha_translate` in [hypha-plugins](https://github.com/HyphaApp/hypha-plugins) for a plugin using these hooks, djp entry points and its own urls, templates and management commands.
 
+## Plugin hooks
+
+Besides DJP's own hooks Hypha has these, defined in `hypha/core/hookspecs.py`. Implement them with `@djp.hookimpl` in the module of the plugin's `djp` entry point, like DJP's hooks. That module is imported while settings load, so import Django and Hypha code inside the hook functions, not at the top of the module.
+
+| Hook | When | Arguments |
+|------|------|-----------|
+| `form_field_hidden` | For each field when a stream form is built: applying, editing a submission, reviews, determinations, project forms. Return `True` to leave the field out of the form; the first plugin to return a value decides. | `form` (the object building the form, e.g. a round or lab page or a submission), `block` (the field's block), `struct_value` (the field's settings) |
+| `submission_clean` | On every save of an application submission and its revisions, after form data is keyed by field name (e.g. `form_data["title"]`) and the applicant's account details are applied. Change `submission.form_data` in place. | `submission` |
+
+A hidden field's value is not posted, so set it server side with `submission_clean`. See `hypha_auto_title` in [hypha-plugins](https://github.com/HyphaApp/hypha-plugins) for a plugin that uses both.
+
 ## URL ordering
 
 URLs contributed through the DJP `urlpatterns()` hook are added to the root urlconf **after** Hypha's own routes but **before** Wagtail's page-serving catch-all (`path("", include(wagtail_urls))`). This means:

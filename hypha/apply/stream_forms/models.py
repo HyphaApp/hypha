@@ -2,6 +2,7 @@
 import copy
 from collections import OrderedDict
 
+import djp
 from django.utils.translation import gettext_lazy as _
 from wagtail.contrib.forms.models import AbstractForm
 
@@ -122,6 +123,10 @@ class BaseStreamForm:
             block = struct_child.block
             struct_value = struct_child.value
             if isinstance(block, FormFieldBlock):
+                if djp.pm.hook.form_field_hidden(
+                    form=self, block=block, struct_value=struct_value
+                ):
+                    continue
                 field_from_block = block.get_field(struct_value)
                 disabled_help_text = _(
                     "You are logged in so this information is fetched from your user account."
