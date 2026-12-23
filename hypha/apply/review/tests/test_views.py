@@ -1,3 +1,4 @@
+from django.test import override_settings
 from django.urls import reverse
 
 from hypha.apply.activity.models import Activity
@@ -6,11 +7,16 @@ from hypha.apply.funds.models.reviewer_role import ReviewerSettings
 from hypha.apply.funds.tests.factories.models import (
     ApplicationSubmissionFactory,
     AssignedReviewersFactory,
+    CoApplicantFactory,
 )
 from hypha.apply.funds.workflows import INITIAL_STATE
 from hypha.apply.todo.models import Task
 from hypha.apply.todo.options import REVIEW_DRAFT
-from hypha.apply.users.tests.factories import ReviewerFactory, StaffFactory, UserFactory
+from hypha.apply.users.tests.factories import (
+    ReviewerFactory,
+    StaffFactory,
+    UserFactory,
+)
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 from hypha.home.factories import ApplySiteFactory
 
@@ -488,6 +494,117 @@ class NonStaffReviewOpinionCase(BaseViewTestCase):
         self.assertEqual(response.status_code, 403)
 
 
+class ReviewerOpinionOrReviewTestCase(BaseViewTestCase):
+    """Reviewers agree with another review or submit their own, never both."""
+
+    user_factory = ReviewerFactory
+    url_name = "funds:submissions:reviews:{}"
+    base_view_name = "review"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+        self.other_review = self.create_shared_review()
+
+    def get_kwargs(self, instance):
+        return {"pk": instance.id, "submission_pk": instance.submission.id}
+
+    def create_shared_review(self):
+        return ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(),
+            visibility_reviewer=True,
+        )
+
+    def form_url(self):
+        return self.url_from_pattern(
+            "funds:submissions:reviews:form",
+            kwargs={"submission_pk": self.submission.id},
+        )
+
+    def test_cant_add_opinion_with_own_review(self):
+        ReviewFactory(submission=self.submission, author__reviewer=self.user)
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'name="agree"')
+        for data in ({"agree": AGREE}, {"disagree": DISAGREE}):
+            response = self.post_page(self.other_review, data)
+            self.assertEqual(response.status_code, 403)
+        self.assertFalse(ReviewOpinion.objects.exists())
+
+    def test_staff_can_add_opinion_with_own_review(self):
+        staff = StaffFactory()
+        ReviewFactory(
+            submission=self.submission, author__reviewer=staff, author__staff=True
+        )
+        self.client.force_login(staff)
+        response = self.get_page(self.other_review)
+        self.assertContains(response, 'name="agree"')
+        self.post_page(self.other_review, {"agree": AGREE})
+        self.assertEqual(ReviewOpinion.objects.count(), 1)
+
+    def test_cant_add_opinion_to_draft_review(self):
+        draft = ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(),
+            visibility_reviewer=True,
+            draft=True,
+        )
+        for data in ({"agree": AGREE}, {"disagree": DISAGREE}):
+            response = self.post_page(draft, data)
+            self.assertEqual(response.status_code, 403)
+        # Not even staff.
+        self.client.force_login(StaffFactory())
+        response = self.post_page(draft, {"agree": AGREE})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ReviewOpinion.objects.exists())
+
+    def test_disagree_redirects_to_review_form(self):
+        response = self.post_page(self.other_review, {"disagree": DISAGREE})
+        self.assertRedirects(response, self.form_url())
+
+    def test_disagree_redirects_to_review_when_agreed_with_another(self):
+        self.post_page(self.create_shared_review(), {"agree": AGREE})
+        response = self.post_page(self.other_review, {"disagree": DISAGREE})
+        self.assertRedirects(response, self.url(self.other_review))
+        self.assertEqual(self.other_review.opinions.get().opinion, DISAGREE)
+
+    def test_cant_edit_draft_after_agreeing(self):
+        draft = ReviewFactory(
+            submission=self.submission, author__reviewer=self.user, draft=True
+        )
+        response = self.get_page(draft, "edit")
+        self.assertEqual(response.status_code, 200)
+        self.post_page(self.other_review, {"agree": AGREE})
+        response = self.get_page(draft, "edit")
+        self.assertEqual(response.status_code, 403)
+        response = self.client.get(self.form_url(), secure=True)
+        self.assertEqual(response.status_code, 403)
+
+    def test_co_applicant_cant_see_review_of_own_submission(self):
+        CoApplicantFactory(submission=self.submission, user=self.user)
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 403)
+        response = self.post_page(self.other_review, {"agree": AGREE})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ReviewOpinion.objects.exists())
+
+    @override_settings(HIDE_STAFF_IDENTITY=True)
+    def test_opinion_author_hidden_from_reviewer(self):
+        staff = StaffFactory(full_name="Staff Opinion-Giver")
+        ReviewOpinionFactory(
+            review=self.other_review, author__reviewer=staff, opinion_agree=True
+        )
+        response = self.get_page(self.other_review)
+        self.assertContains(response, 'id="review-opinions"')
+        self.assertNotContains(response, "Staff Opinion-Giver")
+        self.client.force_login(StaffFactory())
+        response = self.get_page(self.other_review)
+        self.assertContains(response, "Staff Opinion-Giver")
+
+
 class ReviewDetailVisibilityTestCase(BaseViewTestCase):
     user_factory = ReviewerFactory
     url_name = "funds:submissions:reviews:{}"
@@ -517,6 +634,93 @@ class ReviewDetailVisibilityTestCase(BaseViewTestCase):
         self.client.force_login(self.user_factory())
         response = self.get_page(review)
         self.assertEqual(response.status_code, 200)
+
+
+@override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
+class HideReviewsUntilOwnReviewTestCase(BaseViewTestCase):
+    user_factory = ReviewerFactory
+    url_name = "funds:submissions:reviews:{}"
+    base_view_name = "review"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2
+        )
+        self.other_review = ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(),
+            visibility_reviewer=True,
+        )
+
+    def get_kwargs(self, instance):
+        return {"pk": instance.id, "submission_pk": instance.submission.id}
+
+    def test_cant_see_others_review_without_own_review(self):
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 403)
+
+    def test_cant_see_others_review_with_draft_review(self):
+        ReviewFactory(
+            submission=self.submission, author__reviewer=self.user, draft=True
+        )
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 403)
+
+    def test_can_see_others_review_with_own_review(self):
+        ReviewFactory(submission=self.submission, author__reviewer=self.user)
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 200)
+
+    def test_can_see_others_review_after_agreeing_with_it(self):
+        # Possible if the setting was "always" when the user agreed.
+        ReviewOpinionFactory(
+            review=self.other_review,
+            author=AssignedReviewersFactory(
+                submission=self.submission, reviewer=self.user
+            ),
+            opinion_agree=True,
+        )
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 200)
+
+
+@override_settings(REVIEW_OTHERS_VISIBLE="never")
+class OthersReviewsNeverVisibleTestCase(BaseViewTestCase):
+    user_factory = ReviewerFactory
+    url_name = "funds:submissions:reviews:{}"
+    base_view_name = "review"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2
+        )
+        self.other_review = ReviewFactory(
+            submission=self.submission,
+            author__reviewer=ReviewerFactory(),
+            visibility_reviewer=True,
+        )
+        self.own_review = ReviewFactory(
+            submission=self.submission, author__reviewer=self.user
+        )
+
+    def get_kwargs(self, instance):
+        return {"pk": instance.id, "submission_pk": instance.submission.id}
+
+    def test_cant_see_others_review_with_own_review(self):
+        response = self.get_page(self.other_review)
+        self.assertEqual(response.status_code, 403)
+
+    def test_can_see_own_review_with_others_opinions(self):
+        ReviewOpinionFactory(
+            review=self.own_review,
+            author__reviewer=StaffFactory(full_name="Staff Opinion-Giver"),
+            opinion_agree=True,
+        )
+        response = self.get_page(self.own_review)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Staff Opinion-Giver")
 
 
 class ReviewWorkFlowActionTestCase(BaseViewTestCase):

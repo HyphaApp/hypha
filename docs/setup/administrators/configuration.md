@@ -321,6 +321,18 @@ Boolean, default `false`.
 
 Show the total (sum) of a review's scored answers instead of their average. Affects the "Reviews & assignees" block on the submission page, the review page and the all-reviews comparison table. The overall score in the "Reviews & assignees" block is then the sum of every review's total, rather than the average of their averages.
 
+### `REVIEW_OTHERS_VISIBLE`
+
+String, default `always`.
+
+Control if reviewers and community reviewers can see other people's reviews, opinions, scores and recommendations on a submission. Staff always see all reviews.
+
+* `always`: the visibility set on each review decides.
+* `after_own_review`: hidden until the user has submitted their own review of the submission. Draft reviews do not count. Agreeing with another review, possible if the setting was `always` before, counts as a review.
+* `never`: always hidden. The "Reviews & assignees" block only lists the user's own review, once they have submitted it, and the opinions others have added to it.
+
+Both `after_own_review` and `never` override the visibility set on each review, so even reviews shared with "Reviewers and Staff" are hidden. They affect the "Reviews & assignees" block and the review pages. Reviewers can not add opinions either: a reviewer agrees with another review or submits their own, never both, and here they only see other reviews after submitting their own, if at all. The reviews column is removed from all submission lists for reviewers and community reviewers, also on submissions they have reviewed.
+
 ### `REVIEW_RATE_CHOICES`
 
 JSON, default `{}`.

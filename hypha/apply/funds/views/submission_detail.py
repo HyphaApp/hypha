@@ -121,6 +121,13 @@ class ReviewerSubmissionDetailView(
 
         return super().dispatch(request, *args, **kwargs)
 
+    def get_context_data(self, **kwargs):
+        # REVIEW_OTHERS_VISIBLE: don't load the reviews card at all.
+        return super().get_context_data(
+            reviews_hidden=self.object.reviews_card_hidden_from(self.request.user),
+            **kwargs,
+        )
+
 
 class CommunitySubmissionDetailView(
     SubmissionDetailQuerysetMixin, ActivityContextMixin, DetailView
@@ -149,6 +156,13 @@ class CommunitySubmissionDetailView(
         if submission.status == DRAFT_STATE:
             raise Http404
         return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        # REVIEW_OTHERS_VISIBLE: don't load the reviews card at all.
+        return super().get_context_data(
+            reviews_hidden=self.object.reviews_card_hidden_from(self.request.user),
+            **kwargs,
+        )
 
 
 class ApplicantSubmissionDetailView(

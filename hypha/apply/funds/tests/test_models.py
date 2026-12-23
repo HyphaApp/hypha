@@ -41,6 +41,7 @@ from .factories import (
     ApplicationRevisionFactory,
     ApplicationSubmissionFactory,
     AssignedReviewersFactory,
+    CoApplicantFactory,
     CustomFormFieldsFactory,
     FundTypeFactory,
     InvitedToProposalFactory,
@@ -888,6 +889,35 @@ class TestApplicationSubmission(TestCase):
 
         submission = InvitedToProposalFactory()
         self.assertTrue(submission.in_final_stage)
+
+
+class TestHasPermissionToReview(TestCase):
+    def setUp(self):
+        self.reviewer = ReviewerFactory()
+
+    def test_assigned_co_applicant_cant_review(self):
+        submission = ApplicationSubmissionFactory(reviewers=[self.reviewer])
+        CoApplicantFactory(submission=submission, user=self.reviewer)
+        self.assertFalse(submission.has_permission_to_review(self.reviewer))
+        self.assertFalse(submission.can_review(self.reviewer))
+
+    def test_own_submissions_not_in_review_for(self):
+        submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.reviewer]
+        )
+        ApplicationSubmissionFactory(
+            status="external_review",
+            workflow_stages=2,
+            user=self.reviewer,
+            reviewers=[self.reviewer],
+        )
+        co_applied = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.reviewer]
+        )
+        CoApplicantFactory(submission=co_applied, user=self.reviewer)
+        self.assertQuerySetEqual(
+            ApplicationSubmission.objects.in_review_for(self.reviewer), [submission]
+        )
 
 
 class TestAnonymizedSubmission(TestCase):

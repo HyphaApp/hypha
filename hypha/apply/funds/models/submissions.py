@@ -133,17 +133,32 @@ class ApplicationSubmissionQueryset(JSONOrderable):
     def inactive(self):
         return self.exclude(Q(status__in=active_statuses) | Q(is_archive=True))
 
+    def _exclude_agreed_by(self, user):
+        """Leave out submissions where the user has agreed with a review.
+
+        Agreeing replaces the user's own review. After disagreeing they are still
+        expected to write one, see AssignedReviewersQuerySet.reviewed().
+        """
+        AssignedReviewers = self.model.assigned.field.model
+        return self.exclude(
+            Exists(
+                AssignedReviewers.objects.filter(
+                    submission=OuterRef("pk"),
+                    reviewer=user,
+                    opinions__opinion=AGREE,
+                )
+            )
+        )
+
     def in_community_review(self, user):
         qs = self.filter(
             Q(status__in=COMMUNITY_REVIEW_PHASES),
             ~Q(user=user),
-            ~Q(reviews__author=user)
-            | (Q(reviews__author=user) & Q(reviews__is_draft=True)),
+            ~Q(reviews__author__reviewer=user)
+            | (Q(reviews__author__reviewer=user) & Q(reviews__is_draft=True)),
         )
-        qs = qs.exclude(
-            reviews__opinions__opinion=AGREE, reviews__opinions__author=user
-        )
-        return qs.distinct()
+        qs = qs.exclude(co_applicants__user=user)
+        return qs._exclude_agreed_by(user).distinct()
 
     def in_review(self):
         return self.filter(status__in=review_statuses)
@@ -158,11 +173,9 @@ class ApplicationSubmissionQueryset(JSONOrderable):
         )
         if assigned:
             qs = qs.filter(reviewers=user)
-            # If this user has agreed with a review, then they have reviewed this submission already
-            qs = qs.exclude(
-                reviews__opinions__opinion=AGREE,
-                reviews__opinions__author__reviewer=user,
-            )
+            qs = qs._exclude_agreed_by(user)
+        # Applicants and co-applicants never review their own submission.
+        qs = qs.exclude(user=user).exclude(co_applicants__user=user)
         return qs.distinct()
 
     def for_reviewer_settings(self, user, reviewer_settings):
@@ -257,7 +270,7 @@ class ApplicationSubmissionQueryset(JSONOrderable):
             submission=OuterRef("id")
         )
 
-        qs = annotate_review_recommendation_and_count(self.with_latest_update())
+        qs = annotate_review_recommendation_and_count(self.with_latest_update(), user)
         qs = annotate_comments_count(qs, user)
         return (
             qs.annotate(
@@ -928,6 +941,30 @@ class ApplicationSubmission(
     def reviewed_by(self, user):
         return self.assigned.reviewed().filter(reviewer=user).exists()
 
+    def reviews_hidden_from(self, user):
+        """Should other people's reviews, opinions and scores be hidden from user.
+
+        See REVIEW_OTHERS_VISIBLE. With "after_own_review" non-staff users only
+        see them once they have reviewed the submission: submitted (not drafted)
+        their own review or agreed with another one, see reviewed_by(). With
+        "never" they don't see them at all.
+        """
+        if settings.REVIEW_OTHERS_VISIBLE == "always" or user.is_apply_staff:
+            return False
+        if settings.REVIEW_OTHERS_VISIBLE == "never":
+            return True
+        return not self.reviewed_by(user)
+
+    def reviews_card_hidden_from(self, user):
+        """Should the "Reviews & assignees" card be hidden from user.
+
+        When other people's reviews are hidden the card is only shown once the
+        user has submitted their own review, and then only lists that.
+        """
+        return (
+            self.reviews_hidden_from(user) and not self.reviews.by_user(user).exists()
+        )
+
     def flagged_by(self, user):
         return self.flags.filter(user=user, type=Flag.USER).exists()
 
@@ -936,15 +973,21 @@ class ApplicationSubmission(
         return self.flags.filter(type=Flag.STAFF).exists()
 
     def has_permission_to_review(self, user):
+        # Imported here as funds.permissions imports this module.
+        from ..permissions import is_submission_applicant
+
         if user.is_apply_staff:
             return True
+
+        # Applicants and co-applicants never review their own submission.
+        if is_submission_applicant(user, self):
+            return False
 
         if user in self.reviewers_not_reviewed:
             return True
 
         if (
             user.is_community_reviewer
-            and self.user != user
             and self.community_review
             and not self.reviewed_by(user)
         ):

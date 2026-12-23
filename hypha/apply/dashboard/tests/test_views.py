@@ -1,11 +1,13 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from hypha.apply.funds.tests.factories import (
     ApplicationRevisionFactory,
     ApplicationSubmissionFactory,
+    CoApplicantFactory,
     InvitedToProposalFactory,
 )
+from hypha.apply.funds.workflows.registry import RequestCommunity
 from hypha.apply.projects.models.invoice import (
     APPROVED_BY_STAFF,
     CHANGES_REQUESTED_BY_STAFF,
@@ -24,14 +26,18 @@ from hypha.apply.projects.tests.factories import (
     InvoiceFactory,
     ProjectFactory,
 )
+from hypha.apply.review.options import AGREE
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
 from hypha.apply.todo.options import REVIEW_DRAFT
 from hypha.apply.todo.views import add_task_to_user
+from hypha.apply.users.roles import COMMUNITY_REVIEWER_GROUP_NAME, REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
     AdminFactory,
     ApplicantFactory,
+    CommunityReviewerFactory,
     ContractingFactory,
     FinanceFactory,
+    GroupFactory,
     ReviewerFactory,
     StaffFactory,
     StaffWithoutWagtailAdminAccessFactory,
@@ -228,6 +234,24 @@ class TestReviewerDashboard(BaseViewTestCase):
         self.assertNotContains(response, submission.title)
         self.assertEqual(response.context["in_review_count"], 0)
 
+    def test_waiting_for_review_after_opinion(self):
+        submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+        review = ReviewFactory(submission=submission)
+        # Someone else agreeing does not matter.
+        ReviewOpinionFactory(review=review, opinion_agree=True)
+        opinion = ReviewOpinionFactory(
+            review=review, author__reviewer=self.user, opinion_disagree=True
+        )
+        response = self.get_page()
+        self.assertEqual(response.context["in_review_count"], 1)
+
+        opinion.opinion = AGREE
+        opinion.save()
+        response = self.get_page()
+        self.assertEqual(response.context["in_review_count"], 0)
+
     def test_review_draft_task_shown(self):
         submission = ApplicationSubmissionFactory(
             status="external_review", workflow_stages=2, reviewers=[self.user]
@@ -304,6 +328,129 @@ class TestContractingDashboard(BaseViewTestCase):
         response = self.get_page()
         ctx = response.context["projects_in_contracting"]
         self.assertEqual(ctx["waiting_for_contract"]["count"], 0)
+
+
+class TestReviewerDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = ReviewerFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+
+    @override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
+    def test_reviews_column_hidden(self):
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertNotContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "funds:submissions:partial-reviews-card", args=[self.submission.id]
+            ),
+        )
+
+    @override_settings(REVIEW_OTHERS_VISIBLE="always")
+    def test_reviews_column_shown_when_also_community_reviewer(self):
+        self.user.groups.add(GroupFactory(name=COMMUNITY_REVIEWER_GROUP_NAME))
+        response = self.get_page()
+        self.assertContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
+
+
+class TestCommunityDashboardWaitingForReview(BaseViewTestCase):
+    user_factory = CommunityReviewerFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="com_community_review",
+            workflow_name=RequestCommunity.admin_name,
+        )
+
+    def assert_waiting_count(self, count):
+        response = self.get_page()
+        self.assertEqual(response.context["my_community_review_count"], count)
+
+    def test_waiting_after_disagreeing(self):
+        review = ReviewFactory(submission=self.submission)
+        ReviewOpinionFactory(review=review, opinion_agree=True)
+        ReviewOpinionFactory(
+            review=review, author__reviewer=self.user, opinion_disagree=True
+        )
+        self.assert_waiting_count(1)
+
+    def test_not_waiting_after_agreeing(self):
+        self.assert_waiting_count(1)
+        ReviewOpinionFactory(
+            review=ReviewFactory(submission=self.submission),
+            author__reviewer=self.user,
+            opinion_agree=True,
+        )
+        self.assert_waiting_count(0)
+
+    def test_not_waiting_for_co_applicant(self):
+        CoApplicantFactory(submission=self.submission, user=self.user)
+        self.assert_waiting_count(0)
+
+
+class TestCommunityDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = CommunityReviewerFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="com_community_review",
+            workflow_name=RequestCommunity.admin_name,
+        )
+        # Listed under "Your previous reviews".
+        ReviewFactory(submission=self.submission, author__reviewer=self.user)
+
+    def test_reviews_column_hidden(self):
+        # Community reviewers can't load the column, see partial_reviews_decisions,
+        # so it is hidden also with REVIEW_OTHERS_VISIBLE "always".
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertNotContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
+        self.assertNotContains(
+            response,
+            reverse(
+                "funds:submissions:partial-reviews-card", args=[self.submission.id]
+            ),
+        )
+
+
+class TestStaffReviewerDashboardReviewsColumn(BaseViewTestCase):
+    user_factory = StaffFactory
+    url_name = "dashboard:{}"
+    base_view_name = "dashboard"
+
+    def setUp(self):
+        super().setUp()
+        self.user.groups.add(GroupFactory(name=REVIEWER_GROUP_NAME))
+        self.submission = ApplicationSubmissionFactory(
+            status="external_review", workflow_stages=2, reviewers=[self.user]
+        )
+
+    @override_settings(REVIEW_OTHERS_VISIBLE="after_own_review")
+    def test_reviews_column_shown(self):
+        response = self.get_page()
+        self.assertContains(response, self.submission.title)
+        self.assertContains(
+            response, reverse("funds:submissions:partial-reviews-decisions")
+        )
 
 
 class TestReviewerDashboardRedirect(BaseViewTestCase):
