@@ -26,10 +26,10 @@ Besides DJP's own hooks Hypha has these, defined in `hypha/core/hookspecs.py`. I
 
 | Hook | When | Arguments |
 |------|------|-----------|
-| `form_field_hidden` | For each field when a stream form is built: applying, editing a submission, reviews, determinations, project forms. Return `True` to leave the field out of the form; the first plugin to return a value decides. | `form` (the object building the form, e.g. a round or lab page or a submission), `block` (the field's block), `struct_value` (the field's settings) |
+| `form_field_hidden` | For each field when an application form is built: applying and editing a submission. Return `True` to leave the field out of the form; the first plugin to return a value decides. Not called for review, determination or project forms, nor for full name, e-mail and group toggle fields, which can't be hidden. | `form` (the object building the form: a round, lab or fund page, or a submission), `block` (the field's block), `struct_value` (the field's settings) |
 | `submission_clean` | On every save of an application submission and its revisions, after form data is keyed by field name (e.g. `form_data["title"]`) and the applicant's account details are applied. Change `submission.form_data` in place. | `submission` |
 
-A hidden field's value is not posted, so set it server side with `submission_clean`. See `hypha_auto_title` in [hypha-plugins](https://github.com/HyphaApp/hypha-plugins) for a plugin that uses both.
+A hidden field's value is not posted, so set it server side with `submission_clean`. This includes edits: when a submission is edited, the new form data holds only the posted fields, so a hidden field's stored value is dropped unless `submission_clean` sets it again on every save. See `hypha_auto_title` in [hypha-plugins](https://github.com/HyphaApp/hypha-plugins) for a plugin that uses both.
 
 ## URL ordering
 

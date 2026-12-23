@@ -1,12 +1,13 @@
 import djp
 from django.test import TestCase
 
-from hypha.apply.funds.blocks import TitleBlock
+from hypha.apply.funds.blocks import EmailBlock, FullNameBlock, TitleBlock
 from hypha.apply.funds.tests.factories import (
     ApplicationSubmissionFactory,
     LabFactory,
     RoundFactory,
 )
+from hypha.apply.review.tests.factories import ReviewFactory
 
 
 class TitlePlugin:
@@ -24,25 +25,28 @@ class TitlePlugin:
         submission.form_data["title"] = self.title
 
 
+class HideAllPlugin:
+    """Tries to hide every field."""
+
+    @djp.hookimpl
+    def form_field_hidden(self, form, block, struct_value):
+        return True
+
+
+def field_id(fields, block_class):
+    return next(field.id for field in fields if isinstance(field.block, block_class))
+
+
 def title_field_id(fields):
-    return next(field.id for field in fields if isinstance(field.block, TitleBlock))
+    return field_id(fields, TitleBlock)
 
 
 class TestPluginHooks(TestCase):
-    def register(self):
-        plugin = TitlePlugin()
+    def register(self, plugin_class=TitlePlugin):
+        plugin = plugin_class()
         djp.pm.register(plugin)
         self.addCleanup(djp.pm.unregister, plugin)
         return plugin
-
-    def test_no_plugin_changes_nothing(self):
-        round_page = RoundFactory()
-        fields = round_page.get_form_fields()
-        self.assertIn(title_field_id(round_page.get_defined_fields()), fields)
-
-        submission = ApplicationSubmissionFactory(form_data__title="My title")
-        submission.refresh_from_db()
-        self.assertEqual(submission.title, "My title")
 
     def test_field_hidden_on_apply_page(self):
         self.register()
@@ -59,16 +63,13 @@ class TestPluginHooks(TestCase):
         self.assertNotIn(title_field_id(submission.form_fields), fields)
         self.assertTrue(fields)
 
-    def test_submission_clean_on_create(self):
-        self.register()
+    def test_submission_clean_on_create_and_revision(self):
+        plugin = self.register()
         submission = ApplicationSubmissionFactory(form_data__title="My title")
         submission.refresh_from_db()
         self.assertEqual(submission.title, "Set by plugin")
         self.assertEqual(submission.live_revision.form_data["title"], "Set by plugin")
 
-    def test_submission_clean_on_revision(self):
-        plugin = self.register()
-        submission = ApplicationSubmissionFactory()
         plugin.title = "Changed by plugin"
         submission.create_revision(by=submission.user)
         submission.refresh_from_db()
@@ -76,3 +77,19 @@ class TestPluginHooks(TestCase):
         self.assertEqual(
             submission.live_revision.form_data["title"], "Changed by plugin"
         )
+
+    def test_never_hidden_blocks_kept(self):
+        round_page = RoundFactory()
+        defined = round_page.get_defined_fields()
+        self.register(HideAllPlugin)
+        fields = round_page.get_form_fields()
+        self.assertIn(field_id(defined, FullNameBlock), fields)
+        self.assertIn(field_id(defined, EmailBlock), fields)
+        self.assertNotIn(title_field_id(defined), fields)
+
+    def test_non_application_forms_unaffected(self):
+        review = ReviewFactory()
+        fields = list(review.get_form_fields())
+        self.assertTrue(fields)
+        self.register(HideAllPlugin)
+        self.assertEqual(list(review.get_form_fields()), fields)

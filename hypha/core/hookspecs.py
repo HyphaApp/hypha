@@ -11,14 +11,21 @@ from djp.hookspecs import hookspec
 
 @hookspec(firstresult=True)
 def form_field_hidden(form, block, struct_value):
-    """Return True to leave a field out of a rendered stream form.
+    """Return True to leave a field out of a rendered application form.
+
+    Only called for application forms (applying and editing a submission),
+    never for review, determination or project forms, and never for full
+    name, e-mail or group toggle fields.
 
     The value of a hidden field is not posted, set it server side instead,
-    e.g. with the submission_clean hook.
+    e.g. with the submission_clean hook. This includes edits: editing a
+    submission replaces its form data with the posted fields, so a hidden
+    field's stored value is dropped unless the plugin sets it again on every
+    save.
 
     Args:
-        form: The object building the form, e.g. a round or lab page, an
-            application submission, or a review or determination view.
+        form: The object building the form: a round, lab or fund page, or an
+            application submission.
         block: The field's FormFieldBlock.
         struct_value: The field's settings, from the form builder.
     """
