@@ -29,11 +29,13 @@ from hypha.apply.funds.tests.factories import (
     SealedSubmissionFactory,
 )
 from hypha.apply.funds.views.submission_detail import SubmissionDetailView
+from hypha.apply.funds.views.submission_edit import BaseSubmissionEditView
 from hypha.apply.funds.workflows import DRAFT_STATE, INITIAL_STATE
 from hypha.apply.projects.models import Project
 from hypha.apply.projects.models.project import CONTRACTING
 from hypha.apply.projects.tests.factories import ProjectFactory
 from hypha.apply.review.tests.factories import ReviewFactory
+from hypha.apply.stream_forms.files import StreamFieldFile
 from hypha.apply.users.tests.factories import (
     ApplicantFactory,
     CommunityReviewerFactory,
@@ -1620,6 +1622,40 @@ class TestRevisionsView(BaseSubmissionViewTestCase):
 
         self.assertEqual(submission.title, newer_title)
 
+    def test_draft_can_be_changed_back_to_live_data(self):
+        submission = ApplicationSubmissionFactory(
+            status="draft_proposal", workflow_stages=2, user=self.user
+        )
+
+        def post(action, title):
+            data = prepare_form_data(self.refresh(submission), title=title)
+            for field_id in submission.file_field_ids:
+                # Uploading a file is a change, leave the existing ones in place.
+                data.pop(field_id, None)
+            self.post_page(submission, {action: True, **data}, "edit")
+
+        # Store the data as the form cleans it, so posting it again is identical.
+        post("submit", "Live title")
+        ApplicationSubmission.objects.filter(pk=submission.pk).update(
+            status="draft_proposal"
+        )
+
+        for action in ["save", "preview"]:
+            with self.subTest(action=action):
+                post("save", "Draft title")
+                draft = self.refresh(submission).draft_revision
+                self.assertEqual(draft.form_data["title"], "Draft title")
+
+                post(action, "Live title")
+                draft = self.refresh(submission).draft_revision
+                self.assertEqual(draft.form_data["title"], "Live title")
+
+        post("save", "Draft title")
+        post("submit", "Live title")
+        updated = self.refresh(submission)
+        self.assertEqual(updated.title, "Live title")
+        self.assertEqual(updated.live_revision.form_data["title"], "Live title")
+
 
 class TestSubmitEditNotifications(BaseSubmissionViewTestCase):
     """Submitting an edit sends one notification, not one per thing that happened."""
@@ -1901,6 +1937,16 @@ class TestSuperUserSubmissionView(BaseSubmissionViewTestCase):
         ).first()
         assert activity
         self.assertEqual(activity.visibility, TEAM)
+
+
+class TestSubmissionEditPlaceholderFile(TestCase):
+    def test_empty_entries_in_list_are_skipped(self):
+        # Older form_data can have e.g. null in lists, deserialised as [].
+        stream_file = StreamFieldFile(
+            None, None, None, name="submission/1/field/a.pdf", filename="a.pdf"
+        )
+        placeholders = BaseSubmissionEditView().get_placeholder_file([stream_file, []])
+        self.assertEqual([p.file_id for p in placeholders], [stream_file.name])
 
 
 class BaseSubmissionFileViewTestCase(BaseViewTestCase):

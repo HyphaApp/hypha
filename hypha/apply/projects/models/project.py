@@ -418,18 +418,12 @@ class Project(BaseStreamForm, AccessFormData, models.Model):
                 _("Proposed End Date must be after Proposed Start Date")
             )
 
-    def save(self, *args, **kwargs):
-        creating = not self.pk
-
-        if creating:
-            files = self.extract_files()
-        else:
+    def save(self, *args, update_fields=None, **kwargs):
+        # Files are stored under the submission id, which is known before the
+        # first insert. Saves that don't write form_data leave the files alone.
+        if update_fields is None or "form_data" in update_fields:
             self.process_file_data(self.form_data)
-
-        super().save(*args, **kwargs)
-
-        if creating:
-            self.process_file_data(files)
+        super().save(*args, update_fields=update_fields, **kwargs)
 
     def editable_by(self, user):
         if self.editable:

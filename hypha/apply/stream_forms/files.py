@@ -45,6 +45,10 @@ class StreamFieldFile(File):
         return os.path.basename(self.name)
 
     def __eq__(self, other):
+        if isinstance(other, StreamFieldFile) and self.name != other.name:
+            # Stored at different paths, the content can differ even if the
+            # filename and size are the same.
+            return False
         if isinstance(other, File):
             return self.filename == other.filename and self.size == other.size
         # Rely on the other object to know how to check equality
@@ -89,12 +93,14 @@ class StreamFieldFile(File):
         return self.storage.size(self.name)
 
     def _check_exists(self):
-        """Fetch modification time once; caches both existence and the date."""
+        """Fetch modification time once; caches both existence and the time."""
         if not hasattr(self, "_exists_cache"):
             try:
+                # Keep the full datetime, a date is read as midnight UTC by
+                # <relative-time> and makes the file look hours older.
                 self._modification_time_cache = self.storage.get_modified_time(
                     self.name
-                ).date()
+                )
                 self._exists_cache = True
             except Exception:
                 self._modification_time_cache = "–"

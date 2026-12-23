@@ -39,13 +39,33 @@ class PrivateStreamFieldFile(StreamFieldFile):
         return entity_id
 
     def generate_filename(self):
-        path_start = "submission"
+        # Files from another path, e.g. stored before #4580, are copied in by
+        # their basename, url() and the media view only look there.
+        name = self.name if self.is_own_file() else os.path.basename(self.name)
         return generate_private_file_path(
             self.get_entity_id(),
             self.field.id,
-            self.name,
-            path_start=path_start,
+            name,
+            path_start="submission",
         )
+
+    def is_own_file(self):
+        """
+        True if the file is stored directly in this instance's own folder.
+        """
+        entity_id = self.get_entity_id()
+        if not self.name or entity_id is None:
+            return False
+        own_name = generate_private_file_path(entity_id, self.field.id, self.basename)
+        # Reject paths that use ".." or similar to point somewhere else.
+        return os.path.normpath(self.name) == self.name and self.name == own_name
+
+    def save(self):
+        # Files in storage already are kept as is, saving would make a renamed copy.
+        if self.is_own_file():
+            self._committed = True
+            return
+        super().save()
 
     @property
     def url(self):
