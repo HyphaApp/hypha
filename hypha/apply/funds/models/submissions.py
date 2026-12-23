@@ -777,6 +777,7 @@ class ApplicationSubmission(
         """
         ApplicationRevision = apps.get_model("funds", "ApplicationRevision")
         self.clean_submission()
+        self.run_submission_clean_hook()
         current_submission = ApplicationSubmission.objects.get(id=self.id)
         current_data = current_submission.form_data
         has_open_draft = self.live_revision != self.draft_revision
@@ -826,9 +827,6 @@ class ApplicationSubmission(
     def clean_submission(self):
         self.process_form_data()
         self.ensure_user_has_account()
-        # Plugins can change form data, after ensure_user_has_account() so
-        # they see the account's full name and e-mail.
-        djp.pm.hook.submission_clean(submission=self)
         # New submissions have no id yet, save() stores their files once it has one.
         # Pass current submission data to avoid file save on every submit(if file is not updated)
         if self.id:
@@ -836,6 +834,17 @@ class ApplicationSubmission(
             self.process_file_data(
                 self.form_data, current_submission.from_draft().raw_data
             )
+
+    def run_submission_clean_hook(self):
+        """Let plugins change form data (submission_clean hook).
+
+        Only called when content is saved: on create, once the submission has
+        its id and public_id, and in create_revision(). Not from save(), so
+        transitions and other saves never change form data without a revision.
+        Runs after clean_submission(), so form data is keyed by field name and
+        the applicant's account details are applied.
+        """
+        djp.pm.hook.submission_clean(submission=self)
 
     def get_assigned_meta_terms(self):
         """Returns assigned meta terms excluding the 'root' term"""
@@ -892,6 +901,12 @@ class ApplicationSubmission(
             ApplicationRevision = apps.get_model("funds", "ApplicationRevision")
 
             self.process_file_data(files)
+            # Set public_id now so plugins see it, the save below then skips it.
+            if not self.public_id:
+                self.public_id = (
+                    f"{self.get_from_parent('submission_id_prefix')}{self.id}"
+                )
+            self.run_submission_clean_hook()
             AssignedReviewers.objects.bulk_create_reviewers(
                 list(self.get_from_parent("reviewers").all()),
                 self,
