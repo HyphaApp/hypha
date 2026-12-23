@@ -15,13 +15,13 @@ def form_field_hidden(form, block, struct_value):
 
     Only called for application forms (applying and editing a submission),
     never for review, determination or project forms, and never for full
-    name, e-mail or group toggle fields.
+    name, e-mail, group toggle, file or image fields.
 
     The value of a hidden field is not posted, set it server side instead,
     e.g. with the submission_clean hook. This includes edits: editing a
     submission replaces its form data with the posted fields, so a hidden
     field's stored value is dropped unless the plugin sets it again on every
-    save.
+    edit.
 
     Args:
         form: The object building the form: a round, lab or fund page, or an
@@ -35,10 +35,12 @@ def form_field_hidden(form, block, struct_value):
 def submission_clean(submission):
     """Change an application submission's form data before it is saved.
 
-    Called from ApplicationSubmission.clean_submission() on every save of a
-    submission and revision, after form data is keyed by field name (e.g.
-    form_data["title"]) and the applicant's account details are applied.
-    Change submission.form_data in place.
+    Called when a submission is created, once it has its id and public_id,
+    and on each new revision (edits, saved drafts and previews). Not on other
+    saves, such as status transitions, so every change is in a revision.
+    Form data is keyed by field name (e.g. form_data["title"]) and the
+    applicant's account details are applied. Change submission.form_data in
+    place.
 
     Args:
         submission: The ApplicationSubmission.

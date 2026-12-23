@@ -18,13 +18,20 @@ from .blocks import (
     GroupToggleEndBlock,
     MultiInputCharFieldBlock,
     TextFieldBlock,
+    UploadableMediaBlock,
 )
 from .forms import BlockFieldWrapper, PageStreamBaseForm
 
 # Blocks plugins can never hide with the form_field_hidden hook: the applicant's
-# account needs name and e-mail, and hiding a group toggle would leave its
-# grouped fields always visible and required.
-NEVER_HIDDEN_BLOCKS = (FullNameBlock, EmailBlock, GroupToggleBlock)
+# account needs name and e-mail, hiding a group toggle would leave its grouped
+# fields always visible and required, and a hidden file or image field would
+# lose its stored files on every edit, a plugin can't set them server side.
+NEVER_HIDDEN_BLOCKS = (
+    FullNameBlock,
+    EmailBlock,
+    GroupToggleBlock,
+    UploadableMediaBlock,
+)
 
 
 class BaseStreamForm:
