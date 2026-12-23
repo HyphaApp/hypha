@@ -23,12 +23,10 @@ from hypha.apply.funds.models import (
     AnonymizedSubmission,
     ApplicationSubmission,
     AssignedReviewers,
-    Reminder,
 )
 from hypha.apply.funds.models.reviewer_role import ReviewerSettings
 from hypha.apply.funds.signals import revision_files_to_delete
 from hypha.apply.funds.tests.factories.models import ScreeningStatusFactory
-from hypha.apply.funds.workflows.constants import DRAFT_STATE
 from hypha.apply.funds.workflows.registry import Request
 from hypha.apply.review.options import AGREE, MAYBE, NO
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
@@ -46,7 +44,6 @@ from .factories import (
     FundTypeFactory,
     InvitedToProposalFactory,
     LabFactory,
-    ReminderFactory,
     RequestForPartnersFactory,
     RoundFactory,
     TodayRoundFactory,
@@ -113,9 +110,6 @@ class TestRoundModelDates(TestCase):
         data = {"parent": self.fund}
         data.update(kwargs)
         return RoundFactory(**data)
-
-    def test_normal_start_end_doesnt_error(self):
-        self.make_round()
 
     def test_not_open_without_start_date(self):
         new_round = self.make_round()
@@ -816,10 +810,6 @@ class TestApplicationSubmission(TestCase):
         self.assertEqual(submission.revisions.count(), 1)
         self.assertDictEqual(submission.live_revision.form_data, submission.form_data)
 
-    def test_is_draft_property(self):
-        submission = ApplicationSubmissionFactory(status=DRAFT_STATE)
-        self.assertTrue(submission.is_draft, True)
-
     def test_can_get_draft_data(self):
         submission = ApplicationSubmissionFactory()
         title = "My new title"
@@ -921,77 +911,10 @@ class TestHasPermissionToReview(TestCase):
 
 
 class TestAnonymizedSubmission(TestCase):
-    def test_create_from_submission_no_user(self):
-        screening_outcome = ScreeningStatusFactory()
-        screening_outcome.yes = True
-        screening_outcome.default = True
-        screening_outcome.save()
-
+    def test_create_keeps_only_anonymous_values(self):
+        screening_outcome = ScreeningStatusFactory(yes=True, default=True)
         submission = ApplicationSubmissionFactory()
         submission.screening_statuses.add(screening_outcome)
-        submission.save()
-
-        anonymized = AnonymizedSubmission.from_submission(submission)
-        submission_values_dict = {
-            "value": submission.form_data["value"],
-            "page": submission.page.id,
-            "status": submission.status,
-            "round": submission.round.id,
-            "submit_time": submission.submit_time,
-            "screening_status": submission.get_current_screening_status(),
-        }
-        anonymized_values_dict = {
-            "value": anonymized.value,
-            "page": anonymized.page.id,
-            "status": anonymized.status,
-            "round": anonymized.round.id,
-            "submit_time": anonymized.submit_time,
-            "screening_status": anonymized.screening_status,
-        }
-        self.assertDictEqual(submission_values_dict, anonymized_values_dict)
-        self.assertIsNone(anonymized.user)
-
-    def test_create_from_submission_with_user(self):
-        screening_outcome = ScreeningStatusFactory()
-        screening_outcome.yes = True
-        screening_outcome.default = True
-        screening_outcome.save()
-
-        submission = ApplicationSubmissionFactory()
-        submission.screening_statuses.add(screening_outcome)
-        submission.save()
-
-        anonymized = AnonymizedSubmission.from_submission(submission, save_user=True)
-        submission_values_dict = {
-            "value": submission.form_data["value"],
-            "page": submission.page.id,
-            "status": submission.status,
-            "round": submission.round.id,
-            "submit_time": submission.submit_time,
-            "screening_status": submission.get_current_screening_status(),
-            "user": submission.user,
-        }
-        anonymized_values_dict = {
-            "value": anonymized.value,
-            "page": anonymized.page.id,
-            "status": anonymized.status,
-            "round": anonymized.round.id,
-            "submit_time": anonymized.submit_time,
-            "screening_status": anonymized.screening_status,
-            "user": anonymized.user,
-        }
-        self.assertDictEqual(submission_values_dict, anonymized_values_dict)
-
-    def test_create_from_dict_no_user(self):
-        screening_outcome = ScreeningStatusFactory()
-        screening_outcome.yes = True
-        screening_outcome.default = True
-        screening_outcome.save()
-
-        submission = ApplicationSubmissionFactory()
-        submission.screening_statuses.add(screening_outcome)
-        submission.save()
-
         submission_dict = dict(
             ApplicationSubmission.objects.filter(id=submission.id)
             .values(
@@ -1005,9 +928,7 @@ class TestAnonymizedSubmission(TestCase):
             )
             .first()
         )
-
-        anonymized = AnonymizedSubmission.from_dict(submission_dict, save_user=False)
-        submission_values_dict = {
+        expected = {
             "value": submission.form_data["value"],
             "page": submission.page.id,
             "status": submission.status,
@@ -1015,61 +936,31 @@ class TestAnonymizedSubmission(TestCase):
             "submit_time": submission.submit_time,
             "screening_status": submission.get_current_screening_status(),
         }
-        anonymized_values_dict = {
-            "value": anonymized.value,
-            "page": anonymized.page.id,
-            "status": anonymized.status,
-            "round": anonymized.round.id,
-            "submit_time": anonymized.submit_time,
-            "screening_status": anonymized.screening_status,
-        }
-        self.assertDictEqual(submission_values_dict, anonymized_values_dict)
-        self.assertIsNone(anonymized.user)
-
-    def test_create_from_dict_with_user(self):
-        screening_outcome = ScreeningStatusFactory()
-        screening_outcome.yes = True
-        screening_outcome.default = True
-        screening_outcome.save()
-
-        submission = ApplicationSubmissionFactory()
-        submission.screening_statuses.add(screening_outcome)
-        submission.save()
-
-        submission_dict = dict(
-            ApplicationSubmission.objects.filter(id=submission.id)
-            .values(
-                "form_data",
-                "page_id",
-                "round_id",
-                "status",
-                "submit_time",
-                "screening_statuses",
-                "user_id",
-            )
-            .first()
-        )
-
-        anonymized = AnonymizedSubmission.from_dict(submission_dict, save_user=True)
-        submission_values_dict = {
-            "value": submission.form_data["value"],
-            "page": submission.page.id,
-            "status": submission.status,
-            "round": submission.round.id,
-            "submit_time": submission.submit_time,
-            "screening_status": submission.get_current_screening_status(),
-            "user": submission.user,
-        }
-        anonymized_values_dict = {
-            "value": anonymized.value,
-            "page": anonymized.page.id,
-            "status": anonymized.status,
-            "round": anonymized.round.id,
-            "submit_time": anonymized.submit_time,
-            "screening_status": anonymized.screening_status,
-            "user": anonymized.user,
-        }
-        self.assertDictEqual(submission_values_dict, anonymized_values_dict)
+        for source in ["submission", "dict"]:
+            for save_user in [False, True]:
+                with self.subTest(source=source, save_user=save_user):
+                    if source == "submission":
+                        anonymized = AnonymizedSubmission.from_submission(
+                            submission, save_user=save_user
+                        )
+                    else:
+                        anonymized = AnonymizedSubmission.from_dict(
+                            submission_dict, save_user=save_user
+                        )
+                    self.assertDictEqual(
+                        {
+                            "value": anonymized.value,
+                            "page": anonymized.page.id,
+                            "status": anonymized.status,
+                            "round": anonymized.round.id,
+                            "submit_time": anonymized.submit_time,
+                            "screening_status": anonymized.screening_status,
+                        },
+                        expected,
+                    )
+                    self.assertEqual(
+                        anonymized.user, submission.user if save_user else None
+                    )
 
     def test_create_from_dict_all_none_returns_none(self):
         result = AnonymizedSubmission.from_dict(
@@ -1294,31 +1185,9 @@ class TestForTableQueryset(TestCase):
         self.assertEqual(submission.review_recommendation, NO)
 
 
-class TestReminderModel(TestCase):
-    def test_check_default_action(self):
-        reminder = ReminderFactory()
-        self.assertEqual(reminder.action, Reminder.REVIEW)
-
-    def test_reminder_action_message(self):
-        reminder = ReminderFactory()
-        self.assertEqual(
-            reminder.action_message,
-            Reminder.ACTION_MESSAGE[f"{reminder.action}-{reminder.medium}"],
-        )
-
-
 class TestAsJsonMixin(TestCase):
     def setUp(self):
         self.fund = FundTypeFactory(parent=None, description="A test fund description.")
-
-    def test_as_json_returns_expected_keys(self):
-        result = self.fund.as_json
-        self.assertIn("title", result)
-        self.assertIn("description", result)
-        self.assertIn("image", result)
-        self.assertIn("weight", result)
-        self.assertIn("next_deadline", result)
-        self.assertIn("url", result)
 
     def test_as_json_no_deadline_without_open_round(self):
         result = self.fund.as_json
@@ -1341,10 +1210,6 @@ class TestAsJsonMixin(TestCase):
             del self.fund.__dict__["as_json"]
         result = self.fund.as_json
         self.assertEqual(result["next_deadline"], open_round.end_date.isoformat())
-
-    def test_as_json_image_empty_string_when_no_image(self):
-        result = self.fund.as_json
-        self.assertEqual(result["image"], "")
 
 
 class TestSubmissionReviewedByQueryset(TestCase):

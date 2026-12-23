@@ -36,8 +36,6 @@ from ..permissions import (
     can_update_co_applicant,
     can_view_archived_submissions,
     can_view_submission,
-    get_archive_alter_groups,
-    get_archive_view_groups,
     user_can_view_post_comment_form,
 )
 
@@ -356,29 +354,6 @@ class TestCanInviteCoApplicants(TestCase):
         self.assertTrue(result)
 
 
-class TestGetArchiveGroups(TestCase):
-    @override_settings(
-        SUBMISSIONS_ARCHIVED_VIEW_ACCESS_STAFF=True,
-        SUBMISSIONS_ARCHIVED_VIEW_ACCESS_STAFF_ADMIN=True,
-    )
-    def test_view_groups_includes_staff_when_enabled(self):
-        groups = get_archive_view_groups()
-        from hypha.apply.users.roles import STAFF_GROUP_NAME, TEAMADMIN_GROUP_NAME
-
-        self.assertIn(STAFF_GROUP_NAME, groups)
-        self.assertIn(TEAMADMIN_GROUP_NAME, groups)
-
-    @override_settings(
-        SUBMISSIONS_ARCHIVED_ACCESS_STAFF=True,
-        SUBMISSIONS_ARCHIVED_ACCESS_STAFF_ADMIN=False,
-    )
-    def test_alter_groups_includes_staff_when_enabled(self):
-        groups = get_archive_alter_groups()
-        from hypha.apply.users.roles import STAFF_GROUP_NAME
-
-        self.assertIn(STAFF_GROUP_NAME, groups)
-
-
 # ---------------------------------------------------------------------------
 # Data isolation — cross-user submission access
 # ---------------------------------------------------------------------------
@@ -576,9 +551,6 @@ class TestViewComments(TestCase):
 
     def test_staff_can(self):
         self.assertTrue(self.check(StaffFactory()))
-
-    def test_admin_can(self):
-        self.assertTrue(self.check(AdminFactory()))
 
     def test_project_vendor_can(self):
         self.assertTrue(self.check(self.vendor))

@@ -39,9 +39,6 @@ class TestJoinWithCommas(SimpleTestCase):
         result = join_with_commas([Fruit("apple"), Fruit("banana")])
         self.assertEqual(result, "apple and banana")
 
-    def test_none_returns_empty_string(self):
-        self.assertEqual(join_with_commas(None), "")
-
 
 class TestShowApplicantIdentity(TestCase):
     @override_settings(HIDE_IDENTITY_FROM_REVIEWERS=False)

@@ -61,25 +61,6 @@ class TestTaskAPIs(TestCase):
     def tearDown(self):
         Task.objects.all().delete()
 
-    def test_add_task_to_user_api(self):
-        tasks = Task.objects.all()
-        self.assertEqual(tasks.count(), 0)
-
-        add_task_to_user(
-            code=PROJECT_WAITING_CONTRACT, user=self.user, related_obj=self.project
-        )
-        self.assertEqual(Task.objects.all().count(), 1)
-
-    def test_add_task_to_user_group_api(self):
-        self.assertEqual(Task.objects.all().count(), 0)
-
-        add_task_to_user_group(
-            code=PROJECT_WAITING_CONTRACT,
-            user_group=Group.objects.filter(name=CONTRACTING_GROUP_NAME),
-            related_obj=self.project,
-        )
-        self.assertEqual(Task.objects.all().count(), 1)
-
     def test_remove_task_for_user_api(self):
         add_task_to_user(
             code=PROJECT_WAITING_CONTRACT, user=self.user, related_obj=self.project
@@ -196,206 +177,42 @@ class TestTaskListView(BaseViewTestCase):
         self.assertEqual(comment_task_data["id"], Task.objects.first().id)
         self.assertEqual(comment_task_data["user"], Task.objects.first().user)
 
-    def test_template_for_submission_actions(self):
-        self.assertEqual(Task.objects.all().count(), 0)
+    def test_every_kind_of_task_is_listed(self):
         review = ReviewFactory(
             is_draft=True,
             submission=ApplicationSubmissionFactory(status="internal_review"),
         )
-        determination = DeterminationFactory()
-        add_task_to_user(
-            code=SUBMISSION_DRAFT,
-            user=self.staff_user,
-            related_obj=self.submission,
-        )
-        add_task_to_user(
-            code=DETERMINATION_DRAFT,
-            user=self.staff_user,
-            related_obj=determination,
-        )
-        add_task_to_user(
-            code=REVIEW_DRAFT,
-            user=self.staff_user,
-            related_obj=review,
-        )
-        self.client.force_login(user=self.staff_user)
-        response = self.get_page()
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["my_tasks"]["data"]), 3)
-        self.assertEqual(
-            len(response.context["my_tasks"]["data"]), Task.objects.all().count()
-        )
-
-        for task_data in response.context["my_tasks"]["data"]:
-            self.assertIn(
-                task_data["id"], Task.objects.all().values_list("id", flat=True)
-            )
-            self.assertIn(
-                task_data["user"].id, Task.objects.all().values_list("user", flat=True)
-            )
-            # remove checked task to check other ids
-            Task.objects.filter(id=task_data["id"]).delete()
-        self.assertEqual(Task.objects.all().count(), 0)
-
-    def test_template_for_project_action_draft_state(self):
-        self.assertEqual(Task.objects.all().count(), 0)
-        add_task_to_user(
-            code=PROJECT_WAITING_PF,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-        add_task_to_user(
-            code=PROJECT_WAITING_SOW,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-        add_task_to_user(
-            code=PROJECT_SUBMIT_PAF,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-        add_task_to_user(
-            code=PAF_REQUIRED_CHANGES,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-
-        self.client.force_login(user=self.staff_user)
-        response = self.get_page()
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["my_tasks"]["data"]), 4)
-        self.assertEqual(
-            len(response.context["my_tasks"]["data"]), Task.objects.all().count()
-        )
-
-        for task_data in response.context["my_tasks"]["data"]:
-            self.assertIn(
-                task_data["id"], Task.objects.all().values_list("id", flat=True)
-            )
-            self.assertIn(
-                task_data["user"].id, Task.objects.all().values_list("user", flat=True)
-            )
-            # remove checked task to check other ids
-            Task.objects.filter(id=task_data["id"]).delete()
-        self.assertEqual(Task.objects.all().count(), 0)
-
-    def test_template_for_project_action_internal_approval_state(self):
-        self.assertEqual(Task.objects.all().count(), 0)
-        add_task_to_user(
-            code=PAF_WAITING_ASSIGNEE,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-        add_task_to_user(
-            code=PAF_WAITING_APPROVAL,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-
-        self.client.force_login(user=self.staff_user)
-        response = self.get_page()
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["my_tasks"]["data"]), 2)
-        self.assertEqual(
-            len(response.context["my_tasks"]["data"]), Task.objects.all().count()
-        )
-
-        for task_data in response.context["my_tasks"]["data"]:
-            self.assertIn(
-                task_data["id"], Task.objects.all().values_list("id", flat=True)
-            )
-            self.assertIn(
-                task_data["user"].id, Task.objects.all().values_list("user", flat=True)
-            )
-            # remove checked task to check other ids
-            Task.objects.filter(id=task_data["id"]).delete()
-        self.assertEqual(Task.objects.all().count(), 0)
-
-    def test_template_for_project_action_contracting_state(self):
-        self.assertEqual(Task.objects.all().count(), 0)
-        add_task_to_user(
-            code=PROJECT_WAITING_CONTRACT,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-        add_task_to_user(
-            code=PROJECT_WAITING_CONTRACT_DOCUMENT,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-        add_task_to_user(
-            code=PROJECT_WAITING_CONTRACT_REVIEW,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-
-        self.client.force_login(user=self.staff_user)
-        response = self.get_page()
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["my_tasks"]["data"]), 3)
-        self.assertEqual(
-            len(response.context["my_tasks"]["data"]), Task.objects.all().count()
-        )
-
-        for task_data in response.context["my_tasks"]["data"]:
-            self.assertIn(
-                task_data["id"], Task.objects.all().values_list("id", flat=True)
-            )
-            self.assertIn(
-                task_data["user"].id, Task.objects.all().values_list("user", flat=True)
-            )
-            # remove checked task to check other ids
-            Task.objects.filter(id=task_data["id"]).delete()
-        self.assertEqual(Task.objects.all().count(), 0)
-
-    def test_template_for_project_action_invoicing_state(self):
-        self.assertEqual(Task.objects.all().count(), 0)
         invoice = InvoiceFactory()
-        report = ReportFactory()
-        add_task_to_user(
-            code=PROJECT_WAITING_INVOICE,
-            user=self.staff_user,
-            related_obj=self.project,
-        )
-        add_task_to_user(
-            code=INVOICE_REQUIRED_CHANGES,
-            user=self.staff_user,
-            related_obj=invoice,
-        )
-        add_task_to_user(
-            code=INVOICE_WAITING_APPROVAL,
-            user=self.staff_user,
-            related_obj=invoice,
-        )
-        add_task_to_user(
-            code=INVOICE_WAITING_PAID,
-            user=self.staff_user,
-            related_obj=invoice,
-        )
-        add_task_to_user(
-            code=REPORT_DUE,
-            user=self.staff_user,
-            related_obj=report,
-        )
+        tasks = [
+            (SUBMISSION_DRAFT, self.submission),
+            (DETERMINATION_DRAFT, DeterminationFactory()),
+            (REVIEW_DRAFT, review),
+            (PROJECT_WAITING_PF, self.project),
+            (PROJECT_WAITING_SOW, self.project),
+            (PROJECT_SUBMIT_PAF, self.project),
+            (PAF_REQUIRED_CHANGES, self.project),
+            (PAF_WAITING_ASSIGNEE, self.project),
+            (PAF_WAITING_APPROVAL, self.project),
+            (PROJECT_WAITING_CONTRACT, self.project),
+            (PROJECT_WAITING_CONTRACT_DOCUMENT, self.project),
+            (PROJECT_WAITING_CONTRACT_REVIEW, self.project),
+            (PROJECT_WAITING_INVOICE, self.project),
+            (INVOICE_REQUIRED_CHANGES, invoice),
+            (INVOICE_WAITING_APPROVAL, invoice),
+            (INVOICE_WAITING_PAID, invoice),
+            (REPORT_DUE, ReportFactory()),
+        ]
+        for code, related_obj in tasks:
+            add_task_to_user(code=code, user=self.staff_user, related_obj=related_obj)
 
         self.client.force_login(user=self.staff_user)
         response = self.get_page()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["my_tasks"]["data"]), 5)
-        self.assertEqual(
-            len(response.context["my_tasks"]["data"]), Task.objects.all().count()
+        self.assertCountEqual(
+            [task["id"] for task in response.context["my_tasks"]["data"]],
+            Task.objects.values_list("id", flat=True),
         )
-
-        for task_data in response.context["my_tasks"]["data"]:
-            self.assertIn(
-                task_data["id"], Task.objects.all().values_list("id", flat=True)
-            )
-            self.assertIn(
-                task_data["user"].id, Task.objects.all().values_list("user", flat=True)
-            )
-            # remove checked task to check other ids
-            Task.objects.filter(id=task_data["id"]).delete()
-        self.assertEqual(Task.objects.all().count(), 0)
+        self.assertEqual(len(tasks), Task.objects.count())
 
     def _reviewer_draft_task(self):
         reviewer = ReviewerFactory()

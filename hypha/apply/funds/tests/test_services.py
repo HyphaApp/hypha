@@ -24,30 +24,6 @@ class BulkActions(TestCase):
         request._messages = FallbackStorage(request)
         return request
 
-    def test_bulk_anonymize_submissions(self):
-        self.maxDiff = None
-        request = self.dummy_request("/apply/submissions/all/bulk_anonymize/")
-        user = StaffFactory()
-        submissions = ApplicationSubmissionFactory.create_batch(4)
-        submission_values = [
-            {
-                "id": submission.id,
-                "value": submission.form_data["value"],
-                "page": submission.page.id,
-                "status": submission.status,
-                "round": submission.round.id,
-                "submit_time": submission.submit_time,
-                "screening_status": submission.get_current_screening_status(),
-            }
-            for submission in submissions
-        ]
-        submission_qs = ApplicationSubmission.objects.filter(
-            id__in=[submission["id"] for submission in submission_values]
-        )
-
-        anonymized = bulk_anonymize_submissions(submission_qs, user, request)
-        self.assertEqual(len(submission_values), len(anonymized))
-
     def test_bulk_anonymize_deletes_original_submissions(self):
         request = self.dummy_request("/apply/submissions/all/bulk_anonymize/")
         user = StaffFactory()

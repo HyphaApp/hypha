@@ -109,13 +109,6 @@ class TestSendConfirmationEmail(TestCase):
         )
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("new@example.com", mail.outbox[0].to)
-
-    def test_email_subject_contains_new_address(self):
-        user = UserFactory(email="old@example.com")
-        send_confirmation_email(
-            user,
-            updated_email="new@example.com",
-        )
         self.assertIn("new@example.com", mail.outbox[0].subject)
 
 
@@ -125,11 +118,6 @@ class TestGetRedirectUrl(TestCase):
 
     def test_safe_relative_url_from_get(self):
         request = self.factory.get("/login/", {"next": "/dashboard/"})
-        result = get_redirect_url(request, "next")
-        self.assertEqual(result, "/dashboard/")
-
-    def test_safe_relative_url_from_post(self):
-        request = self.factory.post("/login/", {"next": "/dashboard/"})
         result = get_redirect_url(request, "next")
         self.assertEqual(result, "/dashboard/")
 
@@ -205,7 +193,3 @@ class TestStripHtmlAndNerfUrls(TestCase):
     def test_plain_text_unchanged(self):
         result = strip_html_and_nerf_urls("Just a plain name")
         self.assertEqual(result, "Just a plain name")
-
-    def test_empty_string(self):
-        result = strip_html_and_nerf_urls("")
-        self.assertEqual(result, "")

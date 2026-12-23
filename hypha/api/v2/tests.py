@@ -17,14 +17,6 @@ class TestOpenCallsJson(TestCase):
     def setUp(self):
         ApplySiteFactory()
 
-    def test_returns_200_for_anonymous_user(self):
-        response = self.client.get(OPEN_CALLS_URL)
-        self.assertEqual(response.status_code, 200)
-
-    def test_content_type_is_json(self):
-        response = self.client.get(OPEN_CALLS_URL)
-        self.assertIn("application/json", response["Content-Type"])
-
     def test_returns_empty_list_with_no_open_funds(self):
         response = self.client.get(OPEN_CALLS_URL)
         data = json.loads(response.content)
@@ -75,15 +67,8 @@ class TestOpenCallsJson(TestCase):
         response = self.client.get(OPEN_CALLS_URL)
         data = json.loads(response.content)
         self.assertEqual(len(data), 1)
-        item = data[0]
-        for key in ("title", "description", "image", "weight", "next_deadline", "url"):
-            self.assertIn(key, item)
-
-    def test_response_does_not_expose_private_fields(self):
-        fund = FundTypeFactory(parent=None, list_on_front_page=True, description="desc")
-        TodayRoundFactory(parent=fund)
-        response = self.client.get(OPEN_CALLS_URL)
-        data = json.loads(response.content)
-        item = data[0]
-        for private_field in ("slack_channel", "activity_digest_recipient_emails"):
-            self.assertNotIn(private_field, item)
+        # An exact match also guards against leaking private fields.
+        self.assertEqual(
+            set(data[0]),
+            {"title", "description", "image", "weight", "next_deadline", "url"},
+        )

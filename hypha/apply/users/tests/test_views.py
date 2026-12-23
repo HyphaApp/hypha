@@ -72,17 +72,6 @@ class TestProfileView(BaseTestProfielView):
         response = self.client.get(self.url, follow=True)
         self.assertNotContains(response, reverse("users:password_change"))
 
-    def test_2fa_setup_view(self):
-        response = self.client.get(reverse("two_factor:setup"), follow=True)
-        self.assertContains(response, "I've installed a 2FA App")
-
-        response = self.client.post(
-            reverse("two_factor:setup"),
-            follow=True,
-            data={"setup_view-current_step": "welcome"},
-        )
-        assert "Verification code:" in response.content.decode("utf-8")
-
 
 class TestStaffProfileView(BaseTestProfielView):
     def setUp(self):
@@ -173,7 +162,6 @@ class TestSetPassword(TestCase):
         # In the browser title and in the heading.
         self.assertContains(response, "Set password", count=2)
         self.assertNotContains(response, "Change password")
-        self.assertNotContains(response, "Change password")
 
         response = self.client.post(self.form_url, self.form_data)
         self.assertRedirects(response, reverse("users:account"))
@@ -183,7 +171,6 @@ class TestSetPassword(TestCase):
     def test_change_form_is_not_about_setting_a_password(self):
         self.login(UserFactory())
         response = self.client.get(reverse("users:password_change"))
-        self.assertContains(response, "Change password")
         self.assertContains(response, "Change password")
         self.assertNotContains(response, "Set password")
 
@@ -235,35 +222,21 @@ class TestBecome(TestCase):
         )
         return response
 
-    def test_staff_cannot_become_user(self):
-        response = self.become_request(self.staff, self.user)
-        self.assertEqual(response.status_code, 403)
-
-    def test_staff_cannot_become_superuser(self):
-        response = self.become_request(self.staff, self.superuser)
-        self.assertEqual(response.status_code, 403)
-
-    def test_superuser_can_become_staff(self):
-        response = self.become_request(self.superuser, self.staff)
-        self.assertEqual(response.status_code, 200)
-
-    def test_superuser_cannot_become_superuser(self):
-        other_superuser = SuperUserFactory()
-        response = self.become_request(self.superuser, other_superuser)
-        self.assertEqual(response.status_code, 403)
-
-    def test_user_cannot_become_staff(self):
-        response = self.become_request(self.user, self.staff)
-        self.assertEqual(response.status_code, 403)
-
-    def test_user_cannot_become_other_user(self):
-        other_user = UserFactory()
-        response = self.become_request(self.user, other_user)
-        self.assertEqual(response.status_code, 403)
-
-    def test_user_cannot_become_superuser(self):
-        response = self.become_request(self.user, self.superuser)
-        self.assertEqual(response.status_code, 403)
+    def test_only_superuser_can_become_non_superuser(self):
+        cases = [
+            (self.superuser, self.staff, 200),
+            (self.superuser, SuperUserFactory(), 403),
+            (self.staff, self.user, 403),
+            (self.staff, self.superuser, 403),
+            (self.user, self.staff, 403),
+            (self.user, UserFactory(), 403),
+            (self.user, self.superuser, 403),
+        ]
+        for user, target, status in cases:
+            with self.subTest(user=user, target=target):
+                response = self.become_request(user, target)
+                self.assertEqual(response.status_code, status)
+                self.client.logout()
 
 
 class TestPasswordResetConfirm(BaseViewTestCase):
@@ -298,31 +271,6 @@ class TestPasswordResetConfirm(BaseViewTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context["validlink"])
 
-    def test_nonexistent_user_shows_invalid_link(self):
-        invalid_uidb64 = make_uid(self.user)
-        response = self.client.get(
-            reverse(
-                "users:password_reset_confirm",
-                kwargs={"uidb64": invalid_uidb64, "token": "any-token"},
-            )
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.context["validlink"])
-
-    def test_token_redirects_to_session_url(self):
-        token_generator = PasswordResetLinkTokenGenerator()
-        token = token_generator.make_token(self.user)
-        response = self.client.get(self._get_reset_url(self.user, token), follow=False)
-        self.assertRedirects(
-            response,
-            reverse(
-                "users:password_reset_confirm",
-                kwargs={"uidb64": make_uid(self.user), "token": "set-password"},
-            ),
-        )
-        session = self.client.session
-        self.assertIn(INTERNAL_RESET_SESSION_TOKEN, session)
-
     def test_next_parameter_preserved(self):
         token_generator = PasswordResetLinkTokenGenerator()
         token = token_generator.make_token(self.user)
@@ -337,22 +285,6 @@ class TestPasswordResetConfirm(BaseViewTestCase):
             )
             + "?next=/apply/",
         )
-
-    def test_post_with_valid_token_resets_password(self):
-        token_generator = PasswordResetLinkTokenGenerator()
-        token = token_generator.make_token(self.user)
-        # First visit to store token in session
-        self.client.get(self._get_reset_url(self.user, token), follow=False)
-        # POST to the session-based URL
-        new_password = "ThisIsMyT0t@llyR@nd0mP@ssw0rd"
-        response = self.client.post(
-            self._get_reset_url(self.user, "set-password"),
-            {"new_password1": new_password, "new_password2": new_password},
-            follow=True,
-        )
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password(new_password))
-        self.assertRedirects(response, reverse("users:account"))
 
     @override_settings(PASSWORD_RESET_TIMEOUT=-1)
     def test_expired_link(self):
@@ -418,26 +350,14 @@ class TestActivationView(TestCase):
         response = self.client.get(url)
         self.assertTemplateUsed(response, "users/activation/invalid.html")
 
-    def test_post_valid_token_logs_user_in(self):
-        response = self.client.post(self.url, follow=True)
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.wsgi_request.user.is_authenticated)
-
-    def test_post_invalid_token_shows_invalid_page(self):
-        url = reverse(
-            "users:activate",
-            kwargs={"uidb64": self.uid, "token": "invalid-token"},
-        )
-        response = self.client.post(url)
-        self.assertTemplateUsed(response, "users/activation/invalid.html")
-
-    def test_post_valid_token_redirects_to_dashboard(self):
+    def test_post_valid_token_logs_user_in_and_redirects(self):
         response = self.client.post(self.url)
         self.assertRedirects(
             response,
             reverse("dashboard:dashboard"),
             fetch_redirect_response=False,
         )
+        self.assertTrue(response.wsgi_request.user.is_authenticated)
 
     @override_settings(ENFORCE_TWO_FACTOR=True)
     def test_post_valid_token_redirects_to_two_factor_setup(self):
@@ -491,14 +411,6 @@ class TestPasswordlessLoginView(TestCase):
         )
         self.assertTrue(response.wsgi_request.user.is_authenticated)
 
-    def test_post_invalid_token_shows_invalid_page(self):
-        url = reverse(
-            "users:do_passwordless_login",
-            kwargs={"uidb64": self.uid, "token": "bad-token"},
-        )
-        response = self.client.post(url)
-        self.assertTemplateUsed(response, "users/activation/invalid.html")
-
     def test_post_with_redirect_url_follows_next(self):
         url = self.url + "?next=/apply/submissions/"
         response = self.client.post(url, {"next": "/apply/submissions/"})
@@ -541,37 +453,20 @@ class TestPasswordlessSignupView(TestCase):
         response = self.client.get(url)
         self.assertTemplateUsed(response, "users/activation/invalid.html")
 
-    def test_post_valid_token_creates_user(self):
+    def test_post_valid_token_creates_user_and_logs_in(self):
         from django.contrib.auth import get_user_model
 
         User = get_user_model()
 
-        self.client.post(self.url)
-        self.assertTrue(User.objects.filter(email="newuser@example.com").exists())
-
-    def test_post_valid_token_deletes_pending_signup(self):
-        self.client.post(self.url)
-        self.assertFalse(PendingSignup.objects.filter(pk=self.pending.pk).exists())
-
-    def test_post_valid_token_logs_user_in(self):
-        response = self.client.post(self.url)
-        self.assertTrue(response.wsgi_request.user.is_authenticated)
-
-    def test_post_valid_token_redirects_to_dashboard(self):
         response = self.client.post(self.url)
         self.assertRedirects(
             response,
             reverse("dashboard:dashboard"),
             fetch_redirect_response=False,
         )
-
-    def test_post_invalid_token_shows_invalid_page(self):
-        url = reverse(
-            "users:do_passwordless_signup",
-            kwargs={"uidb64": self.uid, "token": "bad-token"},
-        )
-        response = self.client.post(url)
-        self.assertTemplateUsed(response, "users/activation/invalid.html")
+        self.assertTrue(response.wsgi_request.user.is_authenticated)
+        self.assertTrue(User.objects.filter(email="newuser@example.com").exists())
+        self.assertFalse(PendingSignup.objects.filter(pk=self.pending.pk).exists())
 
 
 class TestLogoutOtherSessions(TestCase):

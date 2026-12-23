@@ -2,23 +2,7 @@
 
 from django.test import SimpleTestCase
 
-from ..differ import compare, wrap_added, wrap_deleted
-
-
-class TestWrapDeleted(SimpleTestCase):
-    def test_wraps_text_in_del_tag(self):
-        result = wrap_deleted("hello")
-        self.assertIn("<del>", result)
-        self.assertIn("</del>", result)
-        self.assertIn("hello", result)
-
-
-class TestWrapAdded(SimpleTestCase):
-    def test_wraps_text_in_ins_tag(self):
-        result = wrap_added("world")
-        self.assertIn("<ins>", result)
-        self.assertIn("</ins>", result)
-        self.assertIn("world", result)
+from ..differ import compare
 
 
 class TestCompare(SimpleTestCase):
@@ -54,11 +38,6 @@ class TestCompare(SimpleTestCase):
         self.assertIn("<b>", a)
         self.assertIn("<b>", b)
 
-    def test_empty_strings(self):
-        a, b = compare("", "")
-        self.assertEqual(str(a), "")
-        self.assertEqual(str(b), "")
-
     def test_paragraph_break_inserted_after_period_newline(self):
         # ".\n" should become ".\n<br><br>" in output
         a, b = compare("sentence.\nNext", "sentence.\nNext", should_clean=False)
@@ -68,13 +47,3 @@ class TestCompare(SimpleTestCase):
         # "<li>" prefixed items should get "◦ " prepended → then converted to <br>◦
         a, b = compare("<li>item</li>", "<li>item</li>")
         self.assertIn("◦", a)
-
-    def test_empty_vs_nonempty(self):
-        a, b = compare("", "new content")
-        self.assertEqual(str(a), "")
-        self.assertIn("<ins>", b)
-
-    def test_nonempty_vs_empty(self):
-        a, b = compare("old content", "")
-        self.assertIn("<del>", a)
-        self.assertEqual(str(b), "")

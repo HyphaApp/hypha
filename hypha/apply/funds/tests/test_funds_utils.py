@@ -33,11 +33,6 @@ class TestGetExportPollingTime(SimpleTestCase):
         self.assertGreater(result, 2)
         self.assertLess(result, 45)
 
-    def test_boundary_at_min_interval(self):
-        # 300 / 150 = 2 == min_interval; neither strict branch matches → falls to else → max
-        result = get_export_polling_time(300)
-        self.assertEqual(result, 45)
-
     def test_boundary_upper(self):
         # 6750 / 150 = 45 → max_interval == interval, returns max
         result = get_export_polling_time(6750)
@@ -54,10 +49,6 @@ class TestGetStatusesAsParams(SimpleTestCase):
         self.assertIn("status=received", result)
         self.assertIn("status=in-discussion", result)
         self.assertTrue(result.startswith("?"))
-
-    def test_empty_list(self):
-        result = get_statuses_as_params([])
-        self.assertEqual(result, "?")
 
 
 class TestGetOrCreateDefaultScreeningStatuses(TestCase):

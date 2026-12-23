@@ -15,14 +15,6 @@ class TestHomeView(TestCase):
     def setUp(self):
         ApplySiteFactory()
 
-    def test_home_returns_200_for_anonymous_user(self):
-        response = self.client.get(reverse("home"))
-        self.assertEqual(response.status_code, 200)
-
-    def test_home_uses_correct_template(self):
-        response = self.client.get(reverse("home"))
-        self.assertTemplateUsed(response, "home/home.html")
-
     def test_home_funds_empty_with_no_open_rounds(self):
         response = self.client.get(reverse("home"))
         self.assertEqual(response.context["funds"], [])

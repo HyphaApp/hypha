@@ -48,115 +48,35 @@ ALL_STATUSES = [
 ]
 
 
-class TestProjectShowReportsSection(TestCase):
-    def test_true_for_invoicing_and_reporting(self):
-        project = ProjectFactory(status=INVOICING_AND_REPORTING)
-        self.assertTrue(project_show_reports_section(project))
+class StatusFilterTestCase(TestCase):
+    def assert_true_only_for(self, func, statuses):
+        for status in ALL_STATUSES:
+            with self.subTest(status=status):
+                self.assertEqual(
+                    bool(func(ProjectFactory(status=status))), status in statuses
+                )
 
-    def test_true_for_closing(self):
-        project = ProjectFactory(status=CLOSING)
-        self.assertTrue(project_show_reports_section(project))
 
-    def test_true_for_complete(self):
-        project = ProjectFactory(status=COMPLETE)
-        self.assertTrue(project_show_reports_section(project))
-
-    def test_false_for_draft(self):
-        self.assertFalse(project_show_reports_section(ProjectFactory(status=DRAFT)))
-
-    def test_false_for_contracting(self):
-        self.assertFalse(
-            project_show_reports_section(ProjectFactory(status=CONTRACTING))
+class TestStatusFilters(StatusFilterTestCase):
+    def test_project_show_reports_section(self):
+        self.assert_true_only_for(
+            project_show_reports_section, [INVOICING_AND_REPORTING, CLOSING, COMPLETE]
         )
 
-    def test_false_for_internal_approval(self):
-        self.assertFalse(
-            project_show_reports_section(ProjectFactory(status=INTERNAL_APPROVAL))
+    def test_project_can_have_contracting_section(self):
+        self.assert_true_only_for(
+            project_can_have_contracting_section,
+            [CONTRACTING, INVOICING_AND_REPORTING, CLOSING, COMPLETE],
         )
 
-
-class TestProjectCanHaveContractingSection(TestCase):
-    def test_false_for_draft(self):
-        self.assertFalse(
-            project_can_have_contracting_section(ProjectFactory(status=DRAFT))
+    def test_can_access_supporting_documents_section(self):
+        self.assert_true_only_for(
+            can_access_supporting_documents_section,
+            [DRAFT, INTERNAL_APPROVAL, CONTRACTING],
         )
 
-    def test_false_for_internal_approval(self):
-        self.assertFalse(
-            project_can_have_contracting_section(
-                ProjectFactory(status=INTERNAL_APPROVAL)
-            )
-        )
-
-    def test_true_for_contracting(self):
-        self.assertTrue(
-            project_can_have_contracting_section(ProjectFactory(status=CONTRACTING))
-        )
-
-    def test_true_for_invoicing_and_reporting(self):
-        self.assertTrue(
-            project_can_have_contracting_section(
-                ProjectFactory(status=INVOICING_AND_REPORTING)
-            )
-        )
-
-    def test_true_for_closing(self):
-        self.assertTrue(
-            project_can_have_contracting_section(ProjectFactory(status=CLOSING))
-        )
-
-    def test_true_for_complete(self):
-        self.assertTrue(
-            project_can_have_contracting_section(ProjectFactory(status=COMPLETE))
-        )
-
-
-class TestCanAccessSupportingDocumentsSection(TestCase):
-    def test_true_for_draft(self):
-        self.assertTrue(
-            can_access_supporting_documents_section(ProjectFactory(status=DRAFT))
-        )
-
-    def test_true_for_contracting(self):
-        self.assertTrue(
-            can_access_supporting_documents_section(ProjectFactory(status=CONTRACTING))
-        )
-
-    def test_false_for_invoicing_and_reporting(self):
-        self.assertFalse(
-            can_access_supporting_documents_section(
-                ProjectFactory(status=INVOICING_AND_REPORTING)
-            )
-        )
-
-    def test_false_for_closing(self):
-        self.assertFalse(
-            can_access_supporting_documents_section(ProjectFactory(status=CLOSING))
-        )
-
-    def test_false_for_complete(self):
-        self.assertFalse(
-            can_access_supporting_documents_section(ProjectFactory(status=COMPLETE))
-        )
-
-
-class TestShowClosingBanner(TestCase):
-    def test_true_for_complete(self):
-        self.assertTrue(show_closing_banner(ProjectFactory(status=COMPLETE)))
-
-    def test_true_for_closing(self):
-        self.assertTrue(show_closing_banner(ProjectFactory(status=CLOSING)))
-
-    def test_false_for_draft(self):
-        self.assertFalse(show_closing_banner(ProjectFactory(status=DRAFT)))
-
-    def test_false_for_contracting(self):
-        self.assertFalse(show_closing_banner(ProjectFactory(status=CONTRACTING)))
-
-    def test_false_for_invoicing_and_reporting(self):
-        self.assertFalse(
-            show_closing_banner(ProjectFactory(status=INVOICING_AND_REPORTING))
-        )
+    def test_show_closing_banner(self):
+        self.assert_true_only_for(show_closing_banner, [CLOSING, COMPLETE])
 
 
 class TestDisplayProjectStatus(TestCase):
@@ -187,31 +107,16 @@ class TestDisplayProjectStatus(TestCase):
         self.assertNotEqual(result, project.status_display)
 
 
-class TestShowStartDate(TestCase):
+class TestShowStartDate(StatusFilterTestCase):
     @override_settings(PROJECTS_START_AFTER_CONTRACTING=False)
     def test_always_true_when_setting_disabled(self):
-        for status in ALL_STATUSES:
-            self.assertTrue(show_start_date(ProjectFactory(status=status)))
+        self.assert_true_only_for(show_start_date, ALL_STATUSES)
 
     @override_settings(PROJECTS_START_AFTER_CONTRACTING=True)
-    def test_true_for_invoicing_and_reporting_when_setting_enabled(self):
-        self.assertTrue(show_start_date(ProjectFactory(status=INVOICING_AND_REPORTING)))
-
-    @override_settings(PROJECTS_START_AFTER_CONTRACTING=True)
-    def test_true_for_closing_when_setting_enabled(self):
-        self.assertTrue(show_start_date(ProjectFactory(status=CLOSING)))
-
-    @override_settings(PROJECTS_START_AFTER_CONTRACTING=True)
-    def test_true_for_complete_when_setting_enabled(self):
-        self.assertTrue(show_start_date(ProjectFactory(status=COMPLETE)))
-
-    @override_settings(PROJECTS_START_AFTER_CONTRACTING=True)
-    def test_false_for_draft_when_setting_enabled(self):
-        self.assertFalse(show_start_date(ProjectFactory(status=DRAFT)))
-
-    @override_settings(PROJECTS_START_AFTER_CONTRACTING=True)
-    def test_false_for_contracting_when_setting_enabled(self):
-        self.assertFalse(show_start_date(ProjectFactory(status=CONTRACTING)))
+    def test_only_after_contracting_when_setting_enabled(self):
+        self.assert_true_only_for(
+            show_start_date, [INVOICING_AND_REPORTING, CLOSING, COMPLETE]
+        )
 
 
 class TestAllowCollapsibleHeader(TestCase):

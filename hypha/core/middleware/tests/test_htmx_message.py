@@ -53,13 +53,6 @@ class TestHtmxMessageMiddleware(SimpleTestCase):
         self.assertIn("messages", trigger)
         self.assertEqual(trigger["messages"][0]["message"], "Test msg")
 
-    def test_message_tags_included(self):
-        request = _make_request(htmx=True, messages=[("err", constants.ERROR)])
-        response = HttpResponse()
-        result = self._process(request, response)
-        trigger = json.loads(result["HX-Trigger"])
-        self.assertIn("tags", trigger["messages"][0])
-
     def test_multiple_messages_all_included(self):
         request = _make_request(
             htmx=True,

@@ -23,14 +23,6 @@ class TestFlatten(TestCase):
         with self.assertRaises(TypeError):
             list(flatten(1))
 
-    def test_one_level_of_items(self):
-        output = list(flatten([1, 2, 3]))
-        self.assertEqual(output, [1, 2, 3])
-
-    def test_two_levels_of_items(self):
-        output = list(flatten([1, [2, 3]]))
-        self.assertEqual(output, [1, 2, 3])
-
     def test_three_levels_of_items(self):
         output = list(flatten([1, [2, [3]]]))
         self.assertEqual(output, [1, 2, 3])

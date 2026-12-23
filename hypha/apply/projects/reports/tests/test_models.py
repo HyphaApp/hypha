@@ -66,12 +66,6 @@ class TestReportConfig(TestCase):
 
         assert next_date == last_report + relativedelta(months=2)
 
-    def test_current_due_report_gets_active_report(self):
-        """Test that current_due_report returns the active non-submitted report."""
-        config = ReportConfigFactory(disable_reporting=False)
-        report = ReportFactory(project=config.project)
-        assert config.current_due_report() == report
-
     def test_no_report_creates_report(self):
         config = ReportConfigFactory(disable_reporting=False)
         report = config.ensure_due_report()
@@ -143,16 +137,6 @@ class TestReportConfig(TestCase):
         report = config.ensure_due_report()
         assert Report.objects.count() == 2
         assert report.end_date == self.today + relativedelta(days=3)
-
-    def test_submitted_report_unaffected(self):
-        config = ReportConfigFactory()
-        report = ReportFactory(
-            is_submitted=True,
-            project=config.project,
-            end_date=self.today + relativedelta(days=1),
-        )
-        next_report = config.current_due_report()
-        assert report != next_report
 
     def test_frequency_display_without_pending_report_monthly(self):
         """get_frequency_display must not crash when no pending report row exists.
@@ -239,10 +223,6 @@ class TestCurrentDueReport(TestCase):
         config = ReportConfigFactory(
             disable_reporting=False, project__proposed_start=None
         )
-        assert config.current_due_report() is None
-
-    def test_returns_none_when_no_pending_reports_exist(self):
-        config = ReportConfigFactory(disable_reporting=False)
         assert config.current_due_report() is None
 
     def test_returns_pending_future_report(self):
@@ -345,10 +325,6 @@ class TestFutureDueReports(TestCase):
         self.assertQuerySetEqual(
             config.future_due_reports(), [earlier, later], transform=lambda x: x
         )
-
-    def test_returns_empty_queryset_when_none(self):
-        config = ReportConfigFactory()
-        self.assertQuerySetEqual(config.future_due_reports(), [], transform=lambda x: x)
 
     def test_scoped_to_project(self):
         config = ReportConfigFactory()

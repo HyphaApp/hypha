@@ -81,50 +81,19 @@ class TestInvoiceModel(TestCase):
         staff = StaffFactory()
         self.assertTrue(invoice.can_user_delete(staff))
 
-    def test_staff_cant_delete_from_resubmitted(self):
-        invoice = InvoiceFactory(status=RESUBMITTED)
-        staff = StaffFactory()
-        self.assertFalse(invoice.can_user_delete(staff))
-
-    def test_staff_cant_delete_from_changes_requested(self):
-        invoice = InvoiceFactory(status=CHANGES_REQUESTED_BY_STAFF)
-        staff = StaffFactory()
-        self.assertFalse(invoice.can_user_delete(staff))
-
-    def test_staff_cant_delete_from_paid(self):
-        invoice = InvoiceFactory(status=PAID)
-        staff = StaffFactory()
-        self.assertFalse(invoice.can_user_delete(staff))
-
-    def test_staff_cant_delete_from_declined(self):
-        invoice = InvoiceFactory(status=DECLINED)
-        staff = StaffFactory()
-        self.assertFalse(invoice.can_user_delete(staff))
-
     def test_can_user_delete_from_submitted(self):
         user = ApplicantFactory()
         invoice = InvoiceFactory(status=SUBMITTED, project__user=user)
         self.assertTrue(invoice.can_user_delete(user))
 
-    def test_user_cant_delete_from_resubmitted(self):
-        invoice = InvoiceFactory(status=RESUBMITTED)
-        user = ApplicantFactory()
-        self.assertFalse(invoice.can_user_delete(user))
-
-    def test_user_cant_delete_from_changes_requested(self):
-        invoice = InvoiceFactory(status=CHANGES_REQUESTED_BY_STAFF)
-        user = ApplicantFactory()
-        self.assertFalse(invoice.can_user_delete(user))
-
-    def test_user_cant_delete_from_paid(self):
-        invoice = InvoiceFactory(status=PAID)
-        user = ApplicantFactory()
-        self.assertFalse(invoice.can_user_delete(user))
-
-    def test_user_cant_delete_from_declined(self):
-        invoice = InvoiceFactory(status=DECLINED)
-        user = ApplicantFactory()
-        self.assertFalse(invoice.can_user_delete(user))
+    def test_cant_delete_once_processing_started(self):
+        applicant = ApplicantFactory()
+        staff = StaffFactory()
+        for status in [RESUBMITTED, CHANGES_REQUESTED_BY_STAFF, PAID, DECLINED]:
+            invoice = InvoiceFactory(status=status, project__user=applicant)
+            with self.subTest(status=status):
+                self.assertFalse(invoice.can_user_delete(staff))
+                self.assertFalse(invoice.can_user_delete(applicant))
 
     def test_paid_value_overrides_paid_value(self):
         invoice = InvoiceFactory(paid_value=Decimal("2"))
@@ -152,6 +121,12 @@ class TestInvoiceModel(TestCase):
         user = StaffFactory()
         for status in statuses:
             invoice = InvoiceFactory(status=status)
+            self.assertFalse(invoice.can_user_change_status(user))
+
+    def test_applicant_cant_change_status(self):
+        user = ApplicantFactory()
+        for status in [SUBMITTED, RESUBMITTED, CHANGES_REQUESTED_BY_STAFF, PAID]:
+            invoice = InvoiceFactory(status=status, project__user=user)
             self.assertFalse(invoice.can_user_change_status(user))
 
     def test_applicant_can_edit_invoice(self):

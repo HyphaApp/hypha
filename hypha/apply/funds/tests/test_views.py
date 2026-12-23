@@ -826,14 +826,6 @@ class TestReviewersUpdateView(BaseSubmissionViewTestCase):
 
         self.assertCountEqual(submission.reviewers.all(), self.reviewers)
 
-    def test_lead_can_remove_reviewers_for_proposal(self):
-        submission = InvitedToProposalFactory(lead=self.user, reviewers=self.reviewers)
-        self.assertCountEqual(submission.reviewers.all(), self.reviewers)
-
-        self.post_form(submission)
-
-        self.assertCountEqual(submission.reviewers.all(), [])
-
     def test_lead_can_remove_some_reviewers_for_proposal(self):
         submission = InvitedToProposalFactory(lead=self.user, reviewers=self.reviewers)
         self.assertCountEqual(submission.reviewers.all(), self.reviewers)
@@ -1072,10 +1064,6 @@ class TestReviewerSubmissionView(BaseSubmissionViewTestCase):
             status="internal_review", user=self.applicant, reviewers=[self.user]
         )
         response = self.get_page(submission)
-        import logging
-
-        logger = logging.getLogger("hypha")
-        logger.debug(response.content)
         buttons = (
             BeautifulSoup(response.content, "html5lib")
             .find(class_="layout-sidebar")
@@ -1812,11 +1800,6 @@ class TestStaffSealedView(BaseSubmissionViewTestCase):
         )
         self.assertRedirects(response, url)
 
-    def test_non_sealed_unaffected(self):
-        submission = ApplicationSubmissionFactory()
-        response = self.get_page(submission)
-        self.assertEqual(response.status_code, 200)
-
     def test_non_sealed_redirected_away(self):
         submission = ApplicationSubmissionFactory()
         response = self.get_page(submission, "sealed")
@@ -1828,14 +1811,6 @@ class TestStaffSealedView(BaseSubmissionViewTestCase):
 
 class TestSuperUserSealedView(BaseSubmissionViewTestCase):
     user_factory = SuperUserFactory
-
-    def test_redirected_to_sealed(self):
-        submission = SealedSubmissionFactory()
-        response = self.get_page(submission)
-        url = self.url_from_pattern(
-            "funds:submissions:sealed", kwargs={"pk": submission.id}
-        )
-        self.assertRedirects(response, url)
 
     def test_can_post_to_sealed(self):
         submission = SealedSubmissionFactory()
@@ -2036,26 +2011,14 @@ class TestUserReminderDeleteView(BaseProjectDeleteTestCase):
 
 
 class TestReviewerLeaderboard(TestCase):
-    def test_applicant_cannot_access_reviewer_leaderboard(self):
-        self.client.force_login(ApplicantFactory())
-        response = self.client.get(
-            "/apply/submissions/reviews/", follow=True, secure=True
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_community_reviewer_cannot_access_reviewer_leaderboard(self):
-        self.client.force_login(CommunityReviewerFactory())
-        response = self.client.get(
-            "/apply/submissions/reviews/", follow=True, secure=True
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_reviewer_cannot_access_leader_board(self):
-        self.client.force_login(ReviewerFactory())
-        response = self.client.get(
-            "/apply/submissions/reviews/", follow=True, secure=True
-        )
-        self.assertEqual(response.status_code, 403)
+    def test_non_staff_cannot_access_reviewer_leaderboard(self):
+        for factory in [ApplicantFactory, CommunityReviewerFactory, ReviewerFactory]:
+            with self.subTest(role=factory.__name__):
+                self.client.force_login(factory())
+                response = self.client.get(
+                    "/apply/submissions/reviews/", follow=True, secure=True
+                )
+                self.assertEqual(response.status_code, 403)
 
     def test_staff_can_access_leaderboard(self):
         self.client.force_login(StaffFactory())

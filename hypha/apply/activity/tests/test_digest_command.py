@@ -17,9 +17,6 @@ class TestSlackMessageToMarkdown(SimpleTestCase):
         msg = "Just a plain message"
         self.assertEqual(slack_message_to_markdown(msg), msg)
 
-    def test_empty_string_returns_empty(self):
-        self.assertEqual(slack_message_to_markdown(""), "")
-
     def test_preserves_surrounding_text(self):
         result = slack_message_to_markdown("Go to <https://x.com|here> now")
         self.assertEqual(result, "Go to [here](https://x.com) now")
@@ -49,8 +46,4 @@ class TestGroupbyFundLabId(TestCase):
     def test_message_without_fund_id_excluded(self):
         msg = self._make_message(None)
         items = dict(groupby_fund_lab_id([msg]))
-        self.assertEqual(items, {})
-
-    def test_empty_list_returns_empty(self):
-        items = dict(groupby_fund_lab_id([]))
         self.assertEqual(items, {})

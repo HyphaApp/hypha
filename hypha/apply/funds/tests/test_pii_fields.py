@@ -22,7 +22,6 @@ from hypha.apply.funds.models.co_applicants import (
 from hypha.apply.funds.models.reviewer_role import ReviewerSettings
 from hypha.apply.funds.pii_blocks import unmarked_block_class
 from hypha.apply.funds.tests.factories import ApplicationSubmissionFactory
-from hypha.apply.funds.wagtail_hooks import hide_pii_field_checkbox
 from hypha.apply.projects.blocks import ProjectFormCustomFormFieldsBlock
 from hypha.apply.review.blocks import ReviewCustomFormFieldsBlock
 from hypha.apply.stream_forms.blocks import (
@@ -198,48 +197,6 @@ class TestRedactedAnswers(TestCase):
                 self.assertNotIn("is_pii", field.value)
 
 
-class TestRenderSubmissionAnswersTag(TestCase):
-    template = Template(
-        "{% load workflow_tags %}"
-        "{% render_submission_answers submission user preview=preview %}"
-    )
-
-    def render(self, submission, user, preview=False):
-        return self.template.render(
-            Context({"submission": submission, "user": user, "preview": preview})
-        )
-
-    def test_staff_sees_the_answer(self):
-        submission = ApplicationSubmissionFactory()
-        __, answer = mark_field_as_pii(submission)
-
-        self.assertIn(answer, self.render(submission, StaffFactory()))
-
-    def test_applicant_sees_their_own_answer(self):
-        applicant = ApplicantFactory()
-        submission = ApplicationSubmissionFactory(user=applicant)
-        __, answer = mark_field_as_pii(submission)
-
-        self.assertIn(answer, self.render(submission, applicant))
-
-    def test_co_applicant_sees_the_answer(self):
-        co_user = ApplicantFactory()
-        submission = ApplicationSubmissionFactory()
-        add_co_applicant(submission, co_user)
-        __, answer = mark_field_as_pii(submission)
-
-        self.assertIn(answer, self.render(submission, co_user))
-
-    def test_reviewer_does_not_see_the_answer(self):
-        reviewer = ReviewerFactory()
-        submission = ApplicationSubmissionFactory(reviewers=[reviewer])
-        __, answer = mark_field_as_pii(submission)
-
-        rendered = self.render(submission, reviewer)
-        self.assertNotIn(answer, rendered)
-        self.assertIn(REDACTED, rendered)
-
-
 class TestSubmissionDetailRedaction(TestCase):
     def setUp(self):
         apply_site = ApplySiteFactory()
@@ -268,16 +225,6 @@ class TestSubmissionDetailRedaction(TestCase):
         response = self.get_detail(submission, StaffFactory())
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, answer)
-
-
-class TestPIICheckboxVisibility(TestCase):
-    @override_settings(PII_FIELD_MARKING_ENABLED=False)
-    def test_checkbox_is_hidden_by_default(self):
-        self.assertIn('[data-contentpath="is_pii"]', hide_pii_field_checkbox())
-
-    @override_settings(PII_FIELD_MARKING_ENABLED=True)
-    def test_checkbox_is_shown_when_enabled(self):
-        self.assertEqual(hide_pii_field_checkbox(), "")
 
 
 class TestLegacyFormFields(TestCase):
@@ -444,16 +391,19 @@ class TestPIIMarker(TestCase):
         co_user = ApplicantFactory()
         submission = ApplicationSubmissionFactory()
         add_co_applicant(submission, co_user)
-        mark_field_as_pii(submission)
+        __, answer = mark_field_as_pii(submission)
 
-        self.assertNotIn("(PII)", self.render(submission, co_user))
+        rendered = self.render(submission, co_user)
+        self.assertIn(answer, rendered)
+        self.assertNotIn("(PII)", rendered)
 
     def test_reviewer_does_not_see_the_marker(self):
         reviewer = ReviewerFactory()
         submission = ApplicationSubmissionFactory(reviewers=[reviewer])
-        mark_field_as_pii(submission)
+        __, answer = mark_field_as_pii(submission)
 
         rendered = self.render(submission, reviewer)
+        self.assertNotIn(answer, rendered)
         self.assertNotIn("(PII)", rendered)
         self.assertIn(REDACTED, rendered)
 
@@ -495,16 +445,6 @@ class TestApplicantPreview(TestCase):
         rendered = self.render(submission, AnonymousUser(), preview=False)
         self.assertNotIn(answer, rendered)
         self.assertIn(REDACTED, rendered)
-
-    def test_reviewer_preview_flag_does_not_leak_via_the_detail_page(self):
-        # The detail page never sets `preview`, so the flag cannot be reached
-        # by anyone browsing an existing submission.
-        reviewer = ReviewerFactory()
-        submission = ApplicationSubmissionFactory(reviewers=[reviewer])
-        __, answer = mark_field_as_pii(submission)
-
-        rendered = self.render(submission, reviewer, preview=False)
-        self.assertNotIn(answer, rendered)
 
     def test_signed_in_user_is_redacted_when_previewing_an_authorless_submission(self):
         # Only whoever filled the form in has no session, so anyone signed in

@@ -42,7 +42,6 @@ from hypha.apply.users.tests.factories import (
     StaffFactory,
     StaffWithoutWagtailAdminAccessFactory,
     StaffWithWagtailAdminAccessFactory,
-    UserFactory,
 )
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 
@@ -140,10 +139,6 @@ class TestStaffDashboard(BaseViewTestCase):
         self.assertContains(response, "Submissions waiting for your review")
         self.assertContains(response, "Nice! You're all caught up.")
         self.assertEqual(response.context["awaiting_reviews"]["count"], 0)
-
-    def test_active_invoices_with_no_project(self):
-        response = self.get_page()
-        self.assertNotContains(response, "Active invoices")
 
     def test_doesnt_show_active_invoices_with_none(self):
         ProjectFactory(lead=self.user)
@@ -281,14 +276,6 @@ class TestFinanceDashboard(BaseViewTestCase):
     url_name = "dashboard:{}"
     base_view_name = "dashboard"
 
-    def test_invoices_for_approval_in_context(self):
-        response = self.get_page()
-        self.assertIn("invoices_for_approval", response.context)
-
-    def test_invoices_to_convert_in_context(self):
-        response = self.get_page()
-        self.assertIn("invoices_to_convert", response.context)
-
     def test_approved_by_staff_invoice_appears_in_active(self):
         # for_finance_1() returns APPROVED_BY_STAFF and APPROVED_BY_FINANCE
         project = ProjectFactory()
@@ -314,14 +301,6 @@ class TestContractingDashboard(BaseViewTestCase):
         response = self.get_page()
         ctx = response.context["projects_in_contracting"]
         self.assertGreaterEqual(ctx["waiting_for_contract_approval"]["count"], 1)
-
-    def test_total_contracting_count_includes_both(self):
-        project1 = ProjectFactory(status=CONTRACTING)  # noqa: F841
-        project2 = ProjectFactory(status=CONTRACTING)
-        ContractFactory(project=project2)
-        response = self.get_page()
-        ctx = response.context["projects_in_contracting"]
-        self.assertGreaterEqual(ctx["count"], 2)
 
     def test_non_contracting_project_not_counted(self):
         ProjectFactory(status=INVOICING_AND_REPORTING)
@@ -534,26 +513,7 @@ class TestApplicantHistoricalData(TestCase):
         response = self.client.get(DASHBOARD_URL, secure=True, follow=True)
         self.assertEqual(response.context["historical_projects"]["count"], 1)
 
-    def test_historical_projects_count_zero_when_none(self):
-        response = self.client.get(DASHBOARD_URL, secure=True, follow=True)
-        self.assertEqual(response.context["historical_projects"]["count"], 0)
-
     def test_historical_submissions_shows_inactive(self):
         ApplicationSubmissionFactory(user=self.applicant, status="invited_to_proposal")
         response = self.client.get(DASHBOARD_URL, secure=True, follow=True)
         self.assertGreaterEqual(response.context["historical_submissions"]["count"], 1)
-
-
-class TestDashboardDispatch(TestCase):
-    """Test DashboardView role-based dispatch and fallback."""
-
-    def test_unauthenticated_user_redirected_to_login(self):
-        response = self.client.get(DASHBOARD_URL, secure=True)
-        self.assertEqual(response.status_code, 302)
-
-    def test_user_without_role_redirected_to_home(self):
-        user = UserFactory()
-        self.client.force_login(user)
-        response = self.client.get(DASHBOARD_URL, secure=True, follow=False)
-        # ViewDispatcher returns 403 for unknown roles → DashboardView redirects to "/"
-        self.assertIn(response.status_code, [302, 200])

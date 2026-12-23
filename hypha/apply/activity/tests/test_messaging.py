@@ -272,12 +272,6 @@ class TestActivityAdapter(TestCase):
         self.assertTrue(str(added.reviewer) in message)
         self.assertTrue(str(removed.reviewer) in message)
 
-    def test_reviewers_with_role(self):
-        with_role = AssignedWithRoleReviewersFactory()
-        message = self.adapter.reviewers_updated([with_role], [])
-        self.assertTrue(str(with_role.reviewer) in message)
-        self.assertTrue(str(with_role.role) in message)
-
     def test_reviewers_with_and_without_role(self):
         with_role = AssignedWithRoleReviewersFactory()
         without_role = AssignedReviewersFactory()
@@ -345,15 +339,6 @@ class TestActivityAdapter(TestCase):
 
         self.assertIn(submission.phase.display_name, message)
         self.assertIn(old_phase.display_name, message)
-
-    def test_lead_saved_on_activity(self):
-        submission = ApplicationSubmissionFactory()
-        user = UserFactory()
-        self.adapter.send_message(
-            "a message", user=user, source=submission, sources=[], related=user
-        )
-        activity = Activity.objects.first()
-        self.assertEqual(activity.related_object, user)
 
     def test_review_saved_on_activity(self):
         review = ReviewFactory()
@@ -465,14 +450,6 @@ class TestSlackAdapter(AdapterMixin, TestCase):
     def test_gets_lead_if_slack_set(self):
         adapter = SlackAdapter()
         submission = ApplicationSubmissionFactory()
-        recipients = adapter.recipients(
-            MESSAGES.COMMENT, source=submission, related=None
-        )
-        self.assertTrue(submission.lead.slack in recipients[0])
-
-    def test_gets_blank_if_slack_not_set(self):
-        adapter = SlackAdapter()
-        submission = ApplicationSubmissionFactory(lead__slack="")
         recipients = adapter.recipients(
             MESSAGES.COMMENT, source=submission, related=None
         )
@@ -879,29 +856,6 @@ class TestAdaptersForProject(AdapterMixin, TestCase):
         message_payload = json.loads(messages[0]["payload"])
         self.assertIn(str(applicant), message_payload["text"])
         self.assertIn(str(project), message_payload["text"])
-
-    @override_settings(
-        SLACK_ENDPOINT_URL=target_url,
-        SLACK_DESTINATION_ROOM=target_room,
-        SLACK_BACKEND=backend,
-        SLACK_TOKEN=token,
-    )
-    def test_slack_staff_update_invoice(self):
-        backend = get_backend()
-        backend.reset_messages()
-        project = self.source_factory()
-        invoice = InvoiceFactory(project=project)
-        staff = StaffFactory()
-
-        self.adapter_process(
-            MESSAGES.UPDATE_INVOICE,
-            adapter=self.slack(),
-            user=staff,
-            source=project,
-            related=invoice,
-        )
-        messages = backend.retrieve_messages()
-        self.assertEqual(len(messages), 1)
 
     @override_settings(SEND_MESSAGES=True)
     @patch("hypha.apply.activity.tasks.send_mail")

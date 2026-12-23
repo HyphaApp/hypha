@@ -35,12 +35,6 @@ class TestPasswordlessAuthServiceUrlParams(TestCase):
         assert params is not None
         assert "remember-me" in params
 
-    def test_with_both_includes_both(self):
-        service = self._make_service(next_url="/dashboard/", extended_session=True)
-        params = service._get_url_params()
-        assert "next=/dashboard/" in params
-        assert "remember-me" in params
-
 
 class TestPasswordlessAuthServiceInitiateLoginSignup(TestCase):
     def setUp(self):
@@ -58,6 +52,7 @@ class TestPasswordlessAuthServiceInitiateLoginSignup(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn(user.email, mail.outbox[0].to)
         self.assertIn("Log in to", mail.outbox[0].subject)
+        self.assertIn("/account/auth/", mail.outbox[0].body)
 
     @override_settings(ENABLE_PUBLIC_SIGNUP=False)
     def test_nonexistent_user_signup_disabled_receives_no_email(self):
@@ -67,15 +62,6 @@ class TestPasswordlessAuthServiceInitiateLoginSignup(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     @override_settings(ENABLE_PUBLIC_SIGNUP=True)
-    def test_nonexistent_user_signup_enabled_creates_pending_signup(self):
-        service = self._make_service()
-        service.initiate_login_signup(email="newuser@example.com")
-
-        self.assertTrue(
-            PendingSignup.objects.filter(email="newuser@example.com").exists()
-        )
-
-    @override_settings(ENABLE_PUBLIC_SIGNUP=True)
     def test_nonexistent_user_signup_enabled_sends_new_account_email(self):
         service = self._make_service()
         service.initiate_login_signup(email="newuser@example.com")
@@ -83,13 +69,9 @@ class TestPasswordlessAuthServiceInitiateLoginSignup(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("newuser@example.com", mail.outbox[0].to)
         self.assertIn("Welcome", mail.outbox[0].subject)
-
-    def test_login_email_contains_magic_link_path(self):
-        user = UserFactory(email="magic@example.com")
-        service = self._make_service()
-        service.initiate_login_signup(email=user.email)
-
-        self.assertIn("/account/auth/", mail.outbox[0].body)
+        self.assertTrue(
+            PendingSignup.objects.filter(email="newuser@example.com").exists()
+        )
 
 
 @override_settings(SEND_MESSAGES=True)
