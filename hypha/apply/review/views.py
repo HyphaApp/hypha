@@ -81,9 +81,10 @@ class ReviewEditView(UserPassesTestMixin, BaseStreamForm, UpdateView):
         if (
             review.is_draft
             and not user.is_apply_staff
-            and review.submission.reviewed_by(user)
+            and not can_review_submission(user, review.submission)
         ):
-            # Agreeing with another review replaced the drafted one.
+            # Same rules as for the review form. The submission can have left the
+            # review phase, or agreeing with another review replaced the draft.
             return False
         return user.has_perm("review.change_review") or user == review.author.reviewer
 

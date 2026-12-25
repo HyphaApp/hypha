@@ -12182,7 +12182,7 @@ msgstr "密码重置链接无效，可能因为已经被使用。  请重新请�
 #| "Try again to change email from accounts page. If that fails please "
 #| "contact %(ORG_SHORT_NAME)s at"
 msgid ""
-"<a href=\"%(password_change_url)s\">Try again to reset your password</a>. If "
+"<a href=\"%(password_reset_url)s\">Try again to reset your password</a>. If "
 "that fails please contact %(ORG_SHORT_NAME)s at <a href=\"mailto:"
 "%(ORG_EMAIL)s\">%(ORG_EMAIL)s</a>."
 msgstr ""
