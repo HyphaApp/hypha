@@ -56,9 +56,8 @@
                     <div class="prose">
                         <p>{% trans "The provided password reset link was invalid, possibly because it has already been used or is expired." %}</p>
                         <p>
-                            {% url 'users:password_change' as password_change_url %}
                             {% blocktrans trimmed %}
-                                <a href="{{ password_change_url }}">Try again to reset your password</a>.
+                                <a href="{{ password_reset_url }}">Try again to reset your password</a>.
                                 If that fails please contact {{ ORG_SHORT_NAME }} at
                                 <a href="mailto:{{ ORG_EMAIL }}">{{ ORG_EMAIL }}</a>.
                             {% endblocktrans %}

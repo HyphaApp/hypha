@@ -675,9 +675,14 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
 
     def get_context_data(self, **kwargs: Any) -> Any:
         context = super().get_context_data(**kwargs)
-        context["redirect_url"] = get_redirect_url(
-            self.request, self.redirect_field_name
-        )
+        redirect_url = get_redirect_url(self.request, self.redirect_field_name)
+        context["redirect_url"] = redirect_url
+        # Used on the invalid link page, to request a new link.
+        password_reset_url = reverse("users:password_reset")
+        if redirect_url:
+            query = urlencode({self.redirect_field_name: redirect_url})
+            password_reset_url = f"{password_reset_url}?{query}"
+        context["password_reset_url"] = password_reset_url
         return context
 
     @method_decorator(sensitive_post_parameters())

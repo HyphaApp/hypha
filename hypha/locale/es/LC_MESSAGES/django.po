@@ -10778,7 +10778,7 @@ msgstr ""
 #: hypha/apply/users/templates/users/password_reset/confirm.html:61
 #, python-format
 msgid ""
-"<a href=\"%(password_change_url)s\">Try again to reset your password</a>. If "
+"<a href=\"%(password_reset_url)s\">Try again to reset your password</a>. If "
 "that fails please contact %(ORG_SHORT_NAME)s at <a href=\"mailto:"
 "%(ORG_EMAIL)s\">%(ORG_EMAIL)s</a>."
 msgstr ""

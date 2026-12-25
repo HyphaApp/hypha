@@ -79,4 +79,8 @@ def delete_attachments(sender, instance=None, origin=None, **kwargs):
         # A storage error must not fail the request, the delete is committed.
         transaction.on_commit(partial(delete_revision_files, instance), robust=True)
     elif issubclass(sender, ApplicationSubmission):
-        delete_directory(f"submission/{instance.id}")
+        # Files can't be restored if the delete is rolled back, so wait for commit.
+        # Build the path now, the id is cleared once the submission is deleted.
+        transaction.on_commit(
+            partial(delete_directory, f"submission/{instance.id}"), robust=True
+        )
