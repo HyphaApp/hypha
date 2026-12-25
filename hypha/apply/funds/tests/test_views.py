@@ -5,6 +5,7 @@ from unittest.mock import patch
 import wagtail.blocks
 from bs4 import BeautifulSoup
 from django.conf import settings
+from django.contrib.auth import SESSION_KEY
 from django.contrib.auth.models import AnonymousUser
 from django.http import Http404
 from django.test import RequestFactory, TestCase, override_settings
@@ -39,7 +40,8 @@ from hypha.apply.projects.tests.factories import ProjectFactory
 from hypha.apply.review.options import YES
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
 from hypha.apply.stream_forms.files import StreamFieldFile
-from hypha.apply.users.roles import REVIEWER_GROUP_NAME
+from hypha.apply.users.models import User
+from hypha.apply.users.roles import APPLICANT_GROUP_NAME, REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
     ApplicantFactory,
     CommunityReviewerFactory,
@@ -49,6 +51,7 @@ from hypha.apply.users.tests.factories import (
     StaffFactory,
     SuperUserFactory,
 )
+from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
 from hypha.apply.utils.testing import make_request
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 from hypha.core.templatehook import hook
@@ -60,7 +63,9 @@ from ..models import (
     ReviewerSettings,
     ScreeningStatus,
 )
+from ..models.co_applicants import CoApplicantInviteStatus
 from .factories import CustomFormFieldsFactory
+from .factories.models import CoApplicantInviteFactory
 
 
 def prepare_form_data(submission, **kwargs):
@@ -2457,3 +2462,44 @@ class TestReviewsCardOthersNeverVisible(TestCase):
         self.client.force_login(StaffFactory())
         response = self.client.get(self.card_url, secure=True)
         self.assertContains(response, "Other Shared-Reviewer")
+
+
+class TestCoApplicantInviteAccept(TestCase):
+    def setUp(self):
+        GroupFactory(name=APPLICANT_GROUP_NAME)
+
+    def make_invite(self, email):
+        invite = CoApplicantInviteFactory(
+            invited_user_email=email, status=CoApplicantInviteStatus.PENDING
+        )
+        url = reverse(
+            "apply:submissions:accept_coapplicant_invite",
+            kwargs=CoApplicantInviteTokenGenerator().make_url_kwargs(invite),
+        )
+        return invite, url
+
+    def accept(self, url):
+        return self.client.post(url, {"action": "accept"}, secure=True)
+
+    def test_attaches_existing_account_in_other_case(self):
+        user = ApplicantFactory(email="bob@example.com")
+        invite, url = self.make_invite("Bob@Example.com")
+        self.accept(url)
+        invite.refresh_from_db()
+        self.assertEqual(invite.status, CoApplicantInviteStatus.ACCEPTED)
+        self.assertEqual(invite.co_applicant.user, user)
+
+    def test_refused_when_several_accounts_match(self):
+        ApplicantFactory(email="Bob@example.com")
+        ApplicantFactory(email="bob@example.com")
+        invite, url = self.make_invite("BOB@example.com")
+        user_count = User.objects.count()
+
+        self.assertContains(
+            self.client.get(url, secure=True), "Multiple accounts found"
+        )
+        self.assertContains(self.accept(url), "Multiple accounts found")
+        invite.refresh_from_db()
+        self.assertEqual(invite.status, CoApplicantInviteStatus.PENDING)
+        self.assertEqual(User.objects.count(), user_count)
+        self.assertNotIn(SESSION_KEY, self.client.session)

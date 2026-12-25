@@ -1,4 +1,6 @@
+import html
 import string
+import unicodedata
 import zoneinfo
 from datetime import timedelta
 
@@ -29,13 +31,37 @@ def humanize_timeout(seconds):
     return timesince(now - timedelta(seconds=seconds), now).replace("\xa0", " ")
 
 
+def emails_match(email_a, email_b) -> bool:
+    """Return True if two email addresses are the same address.
+
+    Case and surrounding whitespace are ignored. Use this for every comparison
+    of two addresses, and get_users_by_email() to look up accounts.
+    """
+    # Lowercase as bytes, that only changes ASCII letters. str.lower() also turns
+    # the look-alike Kelvin sign, "\u212a", into "k", but it is another address.
+    a, b = ((email or "").strip().encode().lower() for email in (email_a, email_b))
+    return a == b
+
+
+def get_users_by_email(email):
+    """Return all accounts with this address, ignoring case and whitespace around it.
+
+    There is more than one only for legacy accounts.
+
+    The database compares the case. Depending on its collation that may also match
+    non-ASCII letters, such as "ü" and "Ü", which emails_match() never does.
+    """
+    users = get_user_model().objects.all()
+    email = (email or "").strip()
+    return users.filter(email__iexact=email) if email else users.none()
+
+
 def get_user_by_email(email):
-    UserModel = get_user_model()
-    qs = UserModel.objects.filter(email__iexact=email)  # case insensitive matching
+    qs = get_users_by_email(email)  # case insensitive matching
 
     # if multiple accounts then check with case sensitive search
     if len(qs) > 1:
-        qs = qs.filter(email=email)  # case sensitive matching
+        qs = qs.filter(email=email.strip())  # case sensitive matching
 
     if len(qs) == 0:
         return
@@ -50,9 +76,7 @@ def is_user_already_registered(email: str) -> tuple[bool, str]:
     Returns a tuple containing a boolean value that indicates if the user exists
     and in case he does whats the duplicated attribute
     """
-
-    user_model = get_user_model()
-    if user_model.objects.filter(email__iexact=email):
+    if get_users_by_email(email).exists():
         return (True, _("Email is already in use."))
 
     return (False, "")
@@ -222,6 +246,28 @@ def generate_numeric_token(length=6):
     return get_random_string(length, allowed_chars=string.digits)
 
 
+def _account_ratelimit_key(request, field):
+    """Return the address posted in `field`, or the client IP if there is none.
+
+    The address is normalised, so another spelling of it does not get a bucket of
+    its own. NFKC, since the login form does the same before it looks up the
+    account: the Kelvin sign, "\\u212a", becomes "K". Uppercase, since that is how
+    Postgres compares in an `iexact` lookup: the look-alike "ı" becomes "I" just
+    like "i" does.
+
+    Never return a constant for the missing-field case: django-ratelimit hashes
+    whatever it is given, so every such request would land in a single bucket
+    and any one client could exhaust login for everybody.
+    """
+    email = unicodedata.normalize("NFKC", request.POST.get(field, "")).strip().upper()
+    return email or f"ip:{_get_ip(request)}"
+
+
+def email_ratelimit_key(group, request):
+    """Per-account rate-limit key for views that post a plain `email` field."""
+    return _account_ratelimit_key(request, "email")
+
+
 def login_ratelimit_key(group, request):
     """Per-account rate-limit key for the two-factor login wizard.
 
@@ -229,13 +275,8 @@ def login_ratelimit_key(group, request):
     `auth-username`, not `email`. The later steps (OTP, backup token) post no
     username at all, and neither do the passwordless views that share this
     decorated `dispatch` — those fall back to the client IP.
-
-    Never return a constant for the missing-field case: django-ratelimit hashes
-    whatever it is given, so every such request would land in a single bucket
-    and any one client could exhaust login for everybody.
     """
-    username = request.POST.get("auth-username", "").strip().lower()
-    return username or f"ip:{_get_ip(request)}"
+    return _account_ratelimit_key(request, "auth-username")
 
 
 def update_is_staff(request, user):
@@ -292,10 +333,20 @@ def passkeys_enabled() -> bool:
     return bool(getattr(settings, "WEBAUTHN_RP_ID", None)) or settings.DEBUG
 
 
-def strip_html_and_nerf_urls(value: str):
-    # Remove all HTML tags. This prohibits HTML without creating hurdles.
-    cleaned_value = nh3.clean(value, tags=set())
-    # Remove all colons and slashes to nerf URLs regardless of HTML tags.
-    cleaned_value = cleaned_value.replace(":", "")
-    cleaned_value = cleaned_value.replace("/", "")
-    return cleaned_value
+def strip_html_and_nerf_urls(value: str) -> str:
+    """Return the value as plain text, without HTML tags, colons and slashes.
+
+    The result reads the same if it ends up in HTML unescaped: it has no tags, and
+    no entities that would turn into something else, e.g. "&#58;" into a colon.
+    """
+    while True:
+        # Remove all HTML tags. This prohibits HTML without creating hurdles. nh3
+        # returns HTML, unescape it so e.g. "&" does not come back as "&amp;".
+        cleaned_value = html.unescape(nh3.clean(value, tags=set()))
+        # Remove all colons and slashes to nerf URLs regardless of HTML tags.
+        cleaned_value = cleaned_value.replace(":", "").replace("/", "")
+        # Both steps can form new tags or entities, e.g. from "&lt;b&gt;" or
+        # "&:#58;", so go on until there is nothing left to remove.
+        if cleaned_value == value:
+            return cleaned_value
+        value = cleaned_value

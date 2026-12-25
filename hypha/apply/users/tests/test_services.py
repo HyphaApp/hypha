@@ -54,6 +54,20 @@ class TestPasswordlessAuthServiceInitiateLoginSignup(TestCase):
         self.assertIn("Log in to", mail.outbox[0].subject)
         self.assertIn("/account/auth/", mail.outbox[0].body)
 
+    @override_settings(ENABLE_PUBLIC_SIGNUP=True)
+    def test_several_matching_accounts_each_receive_login_email(self):
+        emails = ["Bob@example.com", "bob@example.com"]
+        for email in emails:
+            UserFactory(email=email)
+        self._make_service().initiate_login_signup(email="BOB@example.com")
+
+        self.assertCountEqual(
+            [message.to for message in mail.outbox], [[e] for e in emails]
+        )
+        for message in mail.outbox:
+            self.assertIn(f"Log in to {message.to[0]}", message.subject)
+        self.assertFalse(PendingSignup.objects.exists())
+
     @override_settings(ENABLE_PUBLIC_SIGNUP=False)
     def test_nonexistent_user_signup_disabled_receives_no_email(self):
         service = self._make_service()

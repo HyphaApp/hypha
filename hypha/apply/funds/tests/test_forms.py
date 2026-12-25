@@ -1,10 +1,12 @@
 from django.test import TestCase
 
-from hypha.apply.funds.forms import UpdateReviewersForm
+from hypha.apply.funds.forms import InviteCoApplicantForm, UpdateReviewersForm
+from hypha.apply.funds.models import CoApplicantInvite
 from hypha.apply.funds.tests.factories import (
     ApplicationSubmissionFactory,
     AssignedReviewersFactory,
     AssignedWithRoleReviewersFactory,
+    CoApplicantFactory,
     InvitedToProposalFactory,
     ReviewerRoleFactory,
 )
@@ -124,3 +126,44 @@ class TestReviewerFormQueries(TestCase):
         # 1 - Add new
         with self.assertNumQueries(5):
             form.save()
+
+
+class TestInviteCoApplicantForm(TestCase):
+    def setUp(self):
+        self.submission = ApplicationSubmissionFactory(user__email="owner@example.com")
+
+    def make_form(self, email):
+        return InviteCoApplicantForm(
+            data={"invited_user_email": email, "submission": self.submission.id},
+            submission=self.submission,
+        )
+
+    def test_owner_in_other_case_is_rejected(self):
+        form = self.make_form("Owner@Example.com")
+        self.assertFalse(form.is_valid())
+        self.assertIn("invited_user_email", form.errors)
+
+    def test_already_invited_in_other_case_is_rejected(self):
+        CoApplicantInvite.objects.create(
+            submission=self.submission, invited_user_email="co@example.com"
+        )
+        form = self.make_form("Co@Example.com")
+        self.assertFalse(form.is_valid())
+        self.assertIn("invited_user_email", form.errors)
+
+    def test_co_applicant_with_changed_address_is_rejected(self):
+        co_applicant = CoApplicantFactory(submission=self.submission)
+        co_applicant.user.email = "changed@example.com"
+        co_applicant.user.save()
+        form = self.make_form("Changed@example.com")
+        self.assertFalse(form.is_valid())
+        self.assertIn("already been invited", str(form.errors["invited_user_email"]))
+
+    def test_new_address_is_accepted(self):
+        CoApplicantFactory(submission=self.submission)
+        # A co-applicant of another submission can still be invited to this one.
+        other = CoApplicantFactory()
+        for email in ("new@example.com", other.user.email):
+            with self.subTest(email=email):
+                form = self.make_form(email)
+                self.assertTrue(form.is_valid(), form.errors)

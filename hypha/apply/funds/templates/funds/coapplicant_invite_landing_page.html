@@ -45,6 +45,11 @@
                 <p>
                     {% trans "You can't accept this invitation because your account is deactivated. Please contact site administrators." %}
                 </p>
+            {% elif multiple_accounts %}
+                <h2 class="card-title">{% trans "Multiple accounts found" %}</h2>
+                <p>
+                    {% trans "You can't accept this invitation because there are multiple accounts with your email address. Please contact site administrators." %}
+                </p>
             {% else %}
                 <h2 class="card-title">{% trans "Invalid Invitation" %}</h2>
                 <p>
