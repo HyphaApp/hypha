@@ -226,6 +226,10 @@ class TestUserManagerCreateUser(TestCase):
         with self.assertRaises(ValueError):
             User.objects.create_user(email="dup@example.com", password="pass")
 
+    def test_create_user_non_ascii_local_part_raises(self):
+        with self.assertRaises(ValueError):
+            User.objects.create_user(email="b\u0131ll@example.com")
+
     def test_create_superuser_requires_is_staff_true(self):
         with self.assertRaises(ValueError):
             User.objects.create_superuser(

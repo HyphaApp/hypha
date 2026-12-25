@@ -2,13 +2,18 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import PasswordResetForm as DjPasswordResetForm
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from rolepermissions import roles
 from wagtail.users.forms import UserCreationForm, UserEditForm
 
 from .models import AuthSettings
-from .utils import strip_html_and_nerf_urls
+from .utils import (
+    clean_ascii_email,
+    emails_match,
+    strip_html_and_nerf_urls,
+)
 
 User = get_user_model()
 
@@ -72,6 +77,9 @@ class PasswordlessAuthForm(forms.Form):
             widget=forms.CheckboxInput(),
         )
 
+    def clean_email(self):
+        return clean_ascii_email(self.cleaned_data["email"])
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.request = kwargs.pop("request", None)
@@ -83,6 +91,13 @@ class PasswordlessAuthForm(forms.Form):
                 help_text=mark_safe(self.user_settings.consent_help),
                 required=True,
             )
+
+
+class PasswordResetForm(DjPasswordResetForm):
+    """Look up the account by the ASCII form of the address, like login does."""
+
+    def clean_email(self):
+        return clean_ascii_email(self.cleaned_data["email"])
 
 
 class CustomUserAdminFormBase:
@@ -109,6 +124,26 @@ class CustomUserAdminFormBase:
         for field_name in ("password1", "password2"):
             if field_name in self.fields:
                 self.fields[field_name].widget.attrs["data_plain"] = True
+
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        # An unchanged address is kept as is, so an account with a legacy
+        # address (non-ASCII or a case duplicate) can still be edited, e.g.
+        # deactivated.
+        if self.instance.pk and email == self.instance.email:
+            return email
+        email = clean_ascii_email(email)
+        # Wagtail's own check only refuses an exact match, this one any case.
+        if (
+            User.objects.filter(email__iexact=email)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise forms.ValidationError(
+                self.error_messages["duplicate_username"],
+                code="duplicate_username",
+            )
+        return email
 
 
 class GroupsModelMultipleChoiceField(forms.ModelMultipleChoiceField):
@@ -224,12 +259,25 @@ class ProfileForm(forms.ModelForm):
         return strip_html_and_nerf_urls(self.cleaned_data["full_name"])
 
     def clean_email(self):
-        email = User.objects.normalize_email(self.cleaned_data["email"])
-        # Keep the stored address when only the domain case differs, so neither
-        # that edit nor an older un-normalized address starts the change flow.
+        email = self.cleaned_data["email"]
         current_email = self.initial.get("email")
-        if email == User.objects.normalize_email(current_email):
+        # Unchanged: keep it as stored, so a legacy non-ASCII address
+        # doesn't block saving the profile.
+        if email == current_email:
             return current_email
+        email = clean_ascii_email(User.objects.normalize_email(email))
+        # A case-only change, or to the punycode form of a legacy non-ASCII
+        # domain, is the same address. AccountView saves it directly
+        # (emails_match), without the change flow, unless another account holds
+        # it. A case-only change is only stopped by exactly this address, so
+        # legacy case duplicates can be corrected. Any other change must not
+        # create a new case duplicate.
+        if emails_match(email, current_email):
+            is_case_change = email.lower() == current_email.lower()
+            lookup = "email" if is_case_change else "email__iexact"
+            others = User.objects.exclude(pk=self.instance.pk)
+            if others.filter(**{lookup: email}).exists():
+                return current_email
         return email
 
     def validate_unique(self):

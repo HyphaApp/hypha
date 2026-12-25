@@ -62,6 +62,7 @@ from .forms import (
     CustomAuthenticationForm,
     Disable2FAConfirmationForm,
     PasswordlessAuthForm,
+    PasswordResetForm,
     ProfileForm,
 )
 from .models import ConfirmAccessToken
@@ -74,6 +75,7 @@ from .tokens import (
     PasswordResetLinkTokenGenerator,
 )
 from .utils import (
+    emails_match,
     generate_numeric_token,
     get_email_context,
     get_other_sessions,
@@ -171,7 +173,7 @@ class AccountView(SuccessMessageMixin, UpdateView):
         # form.initial is populated from the instance before validation copies
         # the submitted values onto it, so it still holds the stored email.
         current_email = form.initial["email"]
-        if current_email != updated_email:
+        if not emails_match(current_email, updated_email):
             # Check if other profile fields are changed and if so save them.
             if set(form.changed_data) - {"email"}:
                 # Keep the stored email, the new one only takes effect after confirmation.
@@ -258,7 +260,7 @@ def account_email_change(request):
 
     current_email = request.user.email
     updated_email = value["updated_email"]
-    if updated_email == current_email:
+    if emails_match(updated_email, current_email):
         return redirect("users:account")
 
     # Reloading, or going back through the elevate page, must not send the same
@@ -530,6 +532,7 @@ def create_password(request):
     name="dispatch",
 )
 class PasswordResetView(DjPasswordResetView):
+    form_class = PasswordResetForm
     redirect_field_name = "next"
     email_template_name = "users/password_reset/email.txt"
     token_generator = PasswordResetLinkTokenGenerator()

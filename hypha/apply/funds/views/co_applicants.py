@@ -23,7 +23,11 @@ from hypha.apply.users.models import User
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
 from hypha.apply.users.services import PasswordlessAuthService
 from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
-from hypha.apply.users.utils import get_user_by_email, humanize_timeout
+from hypha.apply.users.utils import (
+    get_user_by_email,
+    humanize_timeout,
+    legacy_ascii_email,
+)
 
 from ..forms import EditCoApplicantForm, InviteCoApplicantForm
 from ..models import ApplicationSubmission, CoApplicant, CoApplicantInvite
@@ -113,7 +117,15 @@ class CoApplicantInviteAcceptView(View):
         if self.invite.status != CoApplicantInviteStatus.PENDING:
             return self.render_invalid()
 
-        self.invited_user = get_user_by_email(self.invite.invited_user_email)
+        # A legacy invite may have a non-ASCII address, which the account
+        # lookups would never find again. It is invalid if it may have been
+        # mailed to another domain than the ASCII form, since accepting it logs
+        # in the account with that address. See legacy_ascii_email().
+        self.invited_email = legacy_ascii_email(self.invite.invited_user_email)
+        if not self.invited_email:
+            return self.render_invalid()
+
+        self.invited_user = get_user_by_email(self.invited_email)
         if self.invited_user and not self.invited_user.is_active:
             return self.render_invalid(account_inactive=True)
 
@@ -150,7 +162,7 @@ class CoApplicantInviteAcceptView(View):
             # handle auto login/signup
             user = self.invited_user
             if user is None:
-                user = User.objects.create(email=self.invite.invited_user_email)
+                user = User.objects.create(email=self.invited_email)
                 applicant_group = Group.objects.get(name=APPLICANT_GROUP_NAME)
                 user.groups.add(applicant_group)
                 user.set_unusable_password()

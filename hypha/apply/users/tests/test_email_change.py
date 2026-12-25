@@ -445,3 +445,52 @@ class EmailChangeConfirmation(TestCase):
             response = self.client.post(confirm_url(bad_token))
             self.assertTemplateUsed(response, "users/email_change/invalid_link.html")
         self.assertEmailUnchanged()
+
+
+class TestLegacyNonAsciiEmail(TestCase):
+    """An account whose address was stored before addresses had to be ASCII."""
+
+    def login(self, email):
+        user = UserFactory(email=email, password="correct-password")
+        self.client.force_login(user, backend=settings.CUSTOM_AUTH_BACKEND)
+        return user
+
+    def test_punycode_form_is_saved_without_confirmation(self):
+        """Chromium submits the unchanged address in punycode."""
+        user = self.login("kalle@sj\u00f6boda.se")
+        response = self.client.post(
+            ACCOUNT_URL,
+            {"full_name": user.full_name, "email": "kalle@xn--sjboda-xxa.se"},
+        )
+        self.assertRedirects(response, ACCOUNT_URL)
+        user.refresh_from_db()
+        self.assertEqual(user.email, "kalle@xn--sjboda-xxa.se")
+
+    def test_punycode_of_another_domain_needs_confirmation(self):
+        """Mail to the stored address went to "strasse.de"."""
+        from django.core import mail
+
+        user = self.login("kalle@stra\u00dfe.de")
+        elevate_session(self)
+        response = self.client.post(
+            ACCOUNT_URL,
+            {"full_name": user.full_name, "email": "kalle@xn--strae-oqa.de"},
+        )
+        self.assertIn(EMAIL_CHANGE_URL, response["Location"])
+        response = self.client.get(response["Location"])
+        self.assertRedirects(response, CONFIRM_LINK_SENT_URL)
+        self.assertEqual(mail.outbox[-1].to, ["kalle@xn--strae-oqa.de"])
+        user.refresh_from_db()
+        self.assertEqual(user.email, "kalle@stra\u00dfe.de")
+
+    def test_punycode_form_held_by_a_case_variant_is_not_saved(self):
+        UserFactory(email="Kalle@xn--sjboda-xxa.se")
+        user = self.login("kalle@sj\u00f6boda.se")
+        response = self.client.post(
+            ACCOUNT_URL,
+            {"full_name": "New Name", "email": "kalle@xn--sjboda-xxa.se"},
+        )
+        self.assertRedirects(response, ACCOUNT_URL)
+        user.refresh_from_db()
+        self.assertEqual(user.full_name, "New Name")
+        self.assertEqual(user.email, "kalle@sj\u00f6boda.se")

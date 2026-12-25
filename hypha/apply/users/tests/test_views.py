@@ -72,6 +72,20 @@ class TestProfileView(BaseTestProfielView):
         response = self.client.get(self.url, follow=True)
         self.assertNotContains(response, reverse("users:password_change"))
 
+    def test_case_only_email_change_saves_without_confirmation(self):
+        self.user.email = "Bob@example.com"
+        self.user.save()
+        # Not the default first backend, OAuth, which disables the email field.
+        self.client.force_login(self.user, backend=settings.CUSTOM_AUTH_BACKEND)
+        response = self.client.post(
+            self.url,
+            data={"full_name": self.user.full_name, "email": "bob@example.com"},
+        )
+        self.assertRedirects(response, self.url)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "bob@example.com")
+        self.assertEqual(len(mail.outbox), 0)
+
 
 class TestStaffProfileView(BaseTestProfielView):
     def setUp(self):
@@ -95,6 +109,12 @@ class TestPasswordReset(BaseViewTestCase):
         self.assertIn(
             "https://testserver/account/password/reset/confirm", mail.outbox[0].body
         )
+
+    def test_non_ascii_domain_finds_punycode_account(self):
+        """Firefox submits the address as typed, not in punycode."""
+        user = UserFactory(email="kalle@xn--sjboda-xxa.se")
+        self.post_page(None, data={"email": "kalle@sj\u00f6boda.se"})
+        self.assertEqual([m.to for m in mail.outbox], [[user.email]])
 
     def test_email_is_not_html_escaped(self):
         self.user.full_name = "Anna O'Brien"
