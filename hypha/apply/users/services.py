@@ -15,6 +15,7 @@ from .tokens import PasswordlessLoginTokenGenerator, PasswordlessSignupTokenGene
 from .utils import (
     get_redirect_url,
     get_user_by_email,
+    get_users_by_email,
     humanize_timeout,
     local_event_time,
 )
@@ -193,6 +194,9 @@ class PasswordlessAuthService:
         If the user exists, send a login email. If the user does not exist, send a
         signup invite email.
 
+        If several legacy accounts match, but none of them exactly, each one gets
+        its own login email. A signup would only add yet another account.
+
         Args:
             email: Email address to send the email to.
 
@@ -201,6 +205,11 @@ class PasswordlessAuthService:
         """
         if user := get_user_by_email(email):
             self.send_login_email(user)
+            return
+
+        if users := get_users_by_email(email):
+            for user in users:
+                self.send_login_email(user)
             return
 
         # No account found and no public signup, do nothing.

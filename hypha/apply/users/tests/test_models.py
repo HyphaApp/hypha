@@ -1,6 +1,7 @@
 """Additional tests for User model, UserQuerySet, and related models."""
 
 from django.contrib.auth.models import Group
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils import translation
 
@@ -214,6 +215,14 @@ class TestGetOrCreateAndNotify(TestCase):
         self.assertTrue(created)
         user.refresh_from_db()
         self.assertTrue(user.check_password("a-supplied-password"))
+
+    def test_name_in_defaults_is_cleaned(self):
+        user, _ = User.objects.get_or_create_and_notify(
+            email="new@example.com",
+            defaults={"full_name": "Bob https://evil.example"},
+        )
+        self.assertEqual(user.full_name, "Bob httpsevil.example")
+        self.assertIn("Dear Bob httpsevil.example,", mail.outbox[0].body)
 
 
 class TestUserManagerCreateUser(TestCase):

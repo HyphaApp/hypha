@@ -74,10 +74,12 @@ from .tokens import (
     PasswordResetLinkTokenGenerator,
 )
 from .utils import (
+    emails_match,
     generate_numeric_token,
     get_email_context,
     get_other_sessions,
     get_redirect_url,
+    get_users_by_email,
     get_zoneinfo,
     humanize_timeout,
     login_ratelimit_key,
@@ -171,7 +173,7 @@ class AccountView(SuccessMessageMixin, UpdateView):
         # form.initial is populated from the instance before validation copies
         # the submitted values onto it, so it still holds the stored email.
         current_email = form.initial["email"]
-        if current_email != updated_email:
+        if not emails_match(current_email, updated_email):
             # Check if other profile fields are changed and if so save them.
             if set(form.changed_data) - {"email"}:
                 # Keep the stored email, the new one only takes effect after confirmation.
@@ -258,7 +260,7 @@ def account_email_change(request):
 
     current_email = request.user.email
     updated_email = value["updated_email"]
-    if updated_email == current_email:
+    if emails_match(updated_email, current_email):
         return redirect("users:account")
 
     # Reloading, or going back through the elevate page, must not send the same
@@ -299,22 +301,15 @@ def _send_email_change_mails(request, updated_email):
         from_email=settings.DEFAULT_FROM_EMAIL,
     )
 
-    if (
-        User.objects.filter(email__iexact=updated_email)
-        .exclude(pk=request.user.pk)
-        .exists()
-    ):
+    site = Site.find_for_request(request)
+    if accounts := get_users_by_email(updated_email).exclude(pk=request.user.pk):
         # Tell the owner of the address rather than the requesting user, so the
-        # response looks the same whether or not the address is registered.
-        send_email_in_use_email(
-            updated_email=updated_email, site=Site.find_for_request(request)
-        )
+        # response looks the same whether or not the address is registered. It
+        # goes to the stored address, the requested one may only look like it.
+        for account in accounts:
+            send_email_in_use_email(updated_email=account.email, site=site)
     else:
-        send_confirmation_email(
-            request.user,
-            updated_email=updated_email,
-            site=Site.find_for_request(request),
-        )
+        send_confirmation_email(request.user, updated_email=updated_email, site=site)
 
 
 @method_decorator(login_required, name="dispatch")
@@ -413,11 +408,7 @@ class EmailChangeConfirmationView(TemplateView):
         # Another account may have claimed the address since the link was
         # sent. Treat that like any other invalid link, so the response does
         # not reveal that the address is registered.
-        if (
-            User.objects.filter(email__iexact=updated_email)
-            .exclude(pk=request.user.pk)
-            .exists()
-        ):
+        if get_users_by_email(updated_email).exclude(pk=request.user.pk).exists():
             return None
 
         return updated_email

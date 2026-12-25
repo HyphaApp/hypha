@@ -2,6 +2,7 @@ from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
 
 from ..utils import (
+    emails_match,
     get_redirect_url,
     get_user_by_email,
     humanize_timeout,
@@ -64,6 +65,15 @@ class TestActivationEmail(TestCase):
         assert "?next=/apply/?a=1&b=2" in email_body
 
 
+class TestEmailsMatch(TestCase):
+    def test_ignores_case_and_surrounding_whitespace(self):
+        assert emails_match(" Bob@Example.com\n", "bob@EXAMPLE.com")
+
+    def test_look_alike_character_is_another_address(self):
+        # The Kelvin sign, "\u212a".lower() is an ordinary "k".
+        assert not emails_match("mi\u212ae@example.com", "mike@example.com")
+
+
 class TestGetUserByEmail(TestCase):
     def test_no_account(self):
         assert get_user_by_email(email="abc@gmail.com") is None
@@ -74,6 +84,7 @@ class TestGetUserByEmail(TestCase):
         assert get_user_by_email(email="abc@gmail.com").id == user1.id
         assert get_user_by_email(email="ABC@gmail.com").id == user1.id
         assert get_user_by_email(email="ABC@GMAIL.COM").id == user1.id
+        assert get_user_by_email(email=" abc@gmail.com ").id == user1.id
 
     def test_multiple_accounts_same_email(self):
         user1 = UserFactory(email="abc@gmail.com")
@@ -193,3 +204,22 @@ class TestStripHtmlAndNerfUrls(TestCase):
     def test_plain_text_unchanged(self):
         result = strip_html_and_nerf_urls("Just a plain name")
         self.assertEqual(result, "Just a plain name")
+
+    def test_ampersand_unchanged(self):
+        for name in ["Smith & Co", "AT&T"]:
+            self.assertEqual(strip_html_and_nerf_urls(name), name)
+
+    def test_escaped_html_stays_escaped(self):
+        for value in ["&lt;b&gt;", "https&amp;#58;evil.com", "&amp;lt;b&amp;gt;"]:
+            self.assertEqual(strip_html_and_nerf_urls(value), value)
+
+    def test_removed_characters_do_not_form_entities(self):
+        for value, expected in [
+            (
+                "https&:#58;&/#47;&/#47;evil.com",
+                "https&amp;#58;&amp;#47;&amp;#47;evil.com",
+            ),
+            ("&l/t;script&g/t;", "&amp;lt;script&amp;gt;"),
+        ]:
+            with self.subTest(value=value):
+                self.assertEqual(strip_html_and_nerf_urls(value), expected)

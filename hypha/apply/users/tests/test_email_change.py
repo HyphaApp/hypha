@@ -223,7 +223,8 @@ class TestEmailChangeSuccess(TestCase):
         )
         self.assertEqual(len(mail.outbox), 2)
         notice = mail.outbox[1]
-        self.assertEqual(notice.to, [other_user.email.upper()])
+        # Sent to the owner's stored address, not the one typed in.
+        self.assertEqual(notice.to, [other_user.email])
         self.assertIn("already an account", notice.body)
         confirm_path_prefix = confirm_url("x").removesuffix("x/")
         self.assertNotIn(confirm_path_prefix, notice.body)
@@ -273,6 +274,16 @@ class TestProfileFormEmailChange(TestCase):
         response = self.post_profile("unused@example.com")
         self.assertEqual(response.status_code, 302)
         self.assertIn(EMAIL_CHANGE_URL, response["Location"])
+
+    def test_look_alike_email_goes_to_change_flow(self):
+        self.user.email = "mike@example.com"
+        self.user.save()
+        # The Kelvin sign, "\u212a".lower() is an ordinary "k".
+        response = self.post_profile("mi\u212ae@example.com")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(EMAIL_CHANGE_URL, response["Location"])
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "mike@example.com")
 
     def test_other_edits_saved_before_email_confirmed(self):
         old_email = self.user.email
