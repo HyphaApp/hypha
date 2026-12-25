@@ -141,20 +141,27 @@ class TestOAuthLoginButtons(TestCase):
         )
 
 
-def fake_google_auth_complete(self, *args, **kwargs):
+def make_fake_google_auth_complete(email):
     """Skip the token exchange with Google and run the pipeline directly."""
-    kwargs.update(
-        {
-            "backend": self,
-            "response": {
-                "sub": "1234",
-                "email": "staff@email.com",
-                "email_verified": True,
-                "name": "Staff Member",
-            },
-        }
-    )
-    return self.strategy.authenticate(*args, **kwargs)
+
+    def auth_complete(self, *args, **kwargs):
+        kwargs.update(
+            {
+                "backend": self,
+                "response": {
+                    "sub": "1234",
+                    "email": email,
+                    "email_verified": True,
+                    "name": "Staff Member",
+                },
+            }
+        )
+        return self.strategy.authenticate(*args, **kwargs)
+
+    return auth_complete
+
+
+fake_google_auth_complete = make_fake_google_auth_complete("staff@email.com")
 
 
 def fake_google_auth_canceled(self, *args, **kwargs):
@@ -194,3 +201,41 @@ class TestOAuthComplete(TestCase):
         self.assertEqual(
             self.client.session.get_expiry_age(), settings.SESSION_COOKIE_AGE
         )
+
+
+@override_settings(
+    SOCIAL_AUTH_GOOGLE_OAUTH2_KEY="google-key",
+    SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET="google-secret",
+    SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS=["sj\u00f6boda.se", "email.com"],
+)
+class TestOAuthNonAsciiEmail(TestCase):
+    """The provider may return an address that is not in ASCII, see ascii_email()."""
+
+    def complete(self, email):
+        with mock.patch.object(
+            GoogleOAuth2, "auth_complete", make_fake_google_auth_complete(email)
+        ):
+            return self.client.get(reverse("social:complete", args=["google-oauth2"]))
+
+    def test_finds_punycode_account(self):
+        user = UserFactory(email="kalle@xn--sjboda-xxa.se")
+        self.complete("kalle@sj\u00f6boda.se")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+
+    # With a whitelist `auth_allowed` already refuses a non-ASCII local part.
+    @override_settings(SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS=[])
+    def test_non_ascii_local_part_is_rejected(self):
+        # "\u0131" is "I" in upper case, so `iexact` may match the wrong account.
+        UserFactory(email="bill@email.com")
+        response = self.complete("b\u0131ll@email.com")
+        self.assertRedirects(
+            response, reverse("users:login"), fetch_redirect_response=False
+        )
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    @override_settings(SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS=[])
+    def test_already_associated_user_can_still_log_in(self):
+        user = UserFactory(email="bill@email.com")
+        user.social_auth.create(provider="google-oauth2", uid="1234", id_key="sub")
+        self.complete("b\u0131ll@email.com")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)

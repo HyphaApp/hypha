@@ -15,7 +15,7 @@ from django.contrib.postgres.search import (
     SearchVectorField,
 )
 from django.core.exceptions import PermissionDenied
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import (
     Avg,
     Count,
@@ -56,6 +56,7 @@ from hypha.apply.stream_forms.models import BaseStreamForm
 from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
+from hypha.apply.users.utils import ascii_email, get_user_by_email
 
 from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
 from ..workflows import (
@@ -664,9 +665,17 @@ class ApplicationSubmission(
             User = get_user_model()
             if "skip_account_creation_notification" in self.form_data:
                 self.form_data.pop("skip_account_creation_notification", None)
-                self.user, _ = User.objects.get_or_create(
-                    email=email, defaults={"full_name": full_name}
-                )
+                # Stripped and in ASCII like the lookups expect, else the next
+                # lookup would miss it. The form already rejects the rest.
+                email = ascii_email((email or "").strip())
+                if not email:
+                    raise ValueError("The given email has no ASCII form")
+                # Case-insensitive, like in get_or_create_and_notify().
+                self.user = get_user_by_email(email)
+                if self.user is None:
+                    self.user = User.objects.create(email=email, full_name=full_name)
+                elif not self.user.is_active:
+                    raise IntegrityError("Found an inactive account")
             else:
                 self.user, _ = User.objects.get_or_create_and_notify(
                     email=email,

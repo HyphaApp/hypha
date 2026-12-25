@@ -2,10 +2,14 @@ from django.core import mail
 from django.test import RequestFactory, TestCase, override_settings
 
 from ..utils import (
+    EMAIL_MAX_LENGTH,
+    ascii_email,
+    emails_match,
     get_redirect_url,
     get_user_by_email,
     humanize_timeout,
     is_user_already_registered,
+    legacy_ascii_email,
     send_activation_email,
     send_confirmation_email,
     strip_html_and_nerf_urls,
@@ -64,6 +68,73 @@ class TestActivationEmail(TestCase):
         assert "?next=/apply/?a=1&b=2" in email_body
 
 
+class TestEmailsMatch(TestCase):
+    def test_ignores_case_and_surrounding_whitespace(self):
+        assert emails_match(" Bob@Example.com\n", "bob@EXAMPLE.com")
+
+    def test_different_addresses(self):
+        assert not emails_match("bob@example.com", "bill@example.com")
+        assert not emails_match("bob@example.com", None)
+
+    def test_lookalike_does_not_match(self):
+        # lower() turns the Kelvin sign into a plain "k".
+        assert not emails_match("\u212aate@example.com", "kate@example.com")
+
+    def test_unchanged_non_ascii_address(self):
+        # Else saving a profile with a legacy address starts an email change.
+        assert emails_match("b\u0131ll@example.com", "b\u0131ll@example.com")
+
+
+class TestAsciiEmail(TestCase):
+    def test_ascii_unchanged(self):
+        assert ascii_email("Bob@Gmail.com") == "Bob@Gmail.com"
+        assert ascii_email("bob@xn--gmal-nza.com") == "bob@xn--gmal-nza.com"
+
+    def test_non_ascii_domain_to_punycode(self):
+        assert ascii_email("kalle@sj\u00f6boda.se") == "kalle@xn--sjboda-xxa.se"
+        assert (
+            ascii_email("kalle@mail.SJ\u00d6BODA.se") == "kalle@mail.xn--sjboda-xxa.se"
+        )
+        # A lookalike domain gets its own punycode, not the one it imitates.
+        assert ascii_email("bob@gma\u0131l.com") == "bob@xn--gmal-nza.com"
+
+    def test_idna_2008(self):
+        # Like browsers, not "strasse.de" as IDNA 2003 would make it.
+        assert ascii_email("kalle@stra\u00dfe.de") == "kalle@xn--strae-oqa.de"
+
+    def test_non_ascii_local_part(self):
+        assert ascii_email("b\u0131ll@gmail.com") is None
+
+    def test_domain_that_folds_to_ascii(self):
+        # Fullwidth "gmail" and the Kelvin sign become plain ASCII in IDNA.
+        assert ascii_email("bob@\uff47\uff4d\uff41\uff49\uff4c.com") is None
+        assert ascii_email("kate@\u212aample.com") is None
+        # A fullwidth full stop would hide a second label inside this one.
+        assert ascii_email("kalle@sj\u00f6boda\uff0ese") is None
+
+    def test_too_long_in_punycode(self):
+        domain = ".".join(["\u00e5\u00e4\u00f6\u00fc\u00e9" * 4] * 11) + ".se"
+        assert len(f"a@{domain}") < EMAIL_MAX_LENGTH
+        assert ascii_email(f"a@{domain}") is None
+
+
+class TestLegacyAsciiEmail(TestCase):
+    def test_same_domain_in_both_idna_versions(self):
+        for email in ("kalle@sj\u00f6boda.se", "kalle@SJ\u00d6BODA.se"):
+            with self.subTest(email=ascii(email)):
+                assert legacy_ascii_email(email) == "kalle@xn--sjboda-xxa.se"
+
+    def test_mail_went_to_another_domain(self):
+        # Sharp s and final sigma differ between IDNA 2003 and 2008.
+        for domain in ("stra\u00dfe.de", "\u03b2\u03cc\u03bb\u03bf\u03c2.gr"):
+            with self.subTest(domain=ascii(domain)):
+                assert ascii_email(f"kalle@{domain}")
+                assert legacy_ascii_email(f"kalle@{domain}") is None
+
+    def test_no_ascii_form(self):
+        assert legacy_ascii_email("b\u0131ll@example.com") is None
+
+
 class TestGetUserByEmail(TestCase):
     def test_no_account(self):
         assert get_user_by_email(email="abc@gmail.com") is None
@@ -74,6 +145,24 @@ class TestGetUserByEmail(TestCase):
         assert get_user_by_email(email="abc@gmail.com").id == user1.id
         assert get_user_by_email(email="ABC@gmail.com").id == user1.id
         assert get_user_by_email(email="ABC@GMAIL.COM").id == user1.id
+
+    def test_surrounding_whitespace(self):
+        user1 = UserFactory(email="bill@gmail.com")
+
+        assert get_user_by_email(email=" bill@gmail.com").id == user1.id
+
+    def test_non_ascii_matches_nothing(self):
+        # Even where `iexact` treats "\u0131" as "i", see ascii_email().
+        UserFactory(email="bob@gmail.com")
+
+        assert get_user_by_email(email="bob@gma\u0131l.com") is None
+        assert get_user_by_email(email="b\u0131b@gmail.com") is None
+
+    def test_non_ascii_domain_finds_punycode_account(self):
+        user = UserFactory(email="kalle@xn--sjboda-xxa.se")
+
+        assert get_user_by_email(email="Kalle@Sj\u00f6boda.se").id == user.id
+        assert is_user_already_registered(email="kalle@sj\u00f6boda.se")[0]
 
     def test_multiple_accounts_same_email(self):
         user1 = UserFactory(email="abc@gmail.com")

@@ -39,7 +39,7 @@ from hypha.apply.projects.tests.factories import ProjectFactory
 from hypha.apply.review.options import YES
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
 from hypha.apply.stream_forms.files import StreamFieldFile
-from hypha.apply.users.roles import REVIEWER_GROUP_NAME
+from hypha.apply.users.roles import APPLICANT_GROUP_NAME, REVIEWER_GROUP_NAME
 from hypha.apply.users.tests.factories import (
     ApplicantFactory,
     CommunityReviewerFactory,
@@ -49,6 +49,7 @@ from hypha.apply.users.tests.factories import (
     StaffFactory,
     SuperUserFactory,
 )
+from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
 from hypha.apply.utils.testing import make_request
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 from hypha.core.templatehook import hook
@@ -60,7 +61,9 @@ from ..models import (
     ReviewerSettings,
     ScreeningStatus,
 )
+from ..models.co_applicants import CoApplicantInviteStatus
 from .factories import CustomFormFieldsFactory
+from .factories.models import CoApplicantInviteFactory
 
 
 def prepare_form_data(submission, **kwargs):
@@ -2457,3 +2460,38 @@ class TestReviewsCardOthersNeverVisible(TestCase):
         self.client.force_login(StaffFactory())
         response = self.client.get(self.card_url, secure=True)
         self.assertContains(response, "Other Shared-Reviewer")
+
+
+class TestCoApplicantInviteAccept(TestCase):
+    def setUp(self):
+        GroupFactory(name=APPLICANT_GROUP_NAME)
+
+    def make_invite(self, email):
+        invite = CoApplicantInviteFactory(
+            invited_user_email=email, status=CoApplicantInviteStatus.PENDING
+        )
+        url = reverse(
+            "apply:submissions:accept_coapplicant_invite",
+            kwargs=CoApplicantInviteTokenGenerator().make_url_kwargs(invite),
+        )
+        return invite, url
+
+    def accept(self, url):
+        return self.client.post(url, {"action": "accept"}, secure=True)
+
+    def test_legacy_non_ascii_domain_is_stored_in_punycode(self):
+        invite, url = self.make_invite("kalle@sj\u00f6boda.se")
+        self.accept(url)
+        invite.refresh_from_db()
+        self.assertEqual(invite.status, CoApplicantInviteStatus.ACCEPTED)
+        self.assertEqual(invite.co_applicant.user.email, "kalle@xn--sjboda-xxa.se")
+
+    def test_legacy_invite_mailed_to_another_domain_is_invalid(self):
+        # The link went to "strasse.de", whose owner must not be logged in here.
+        ApplicantFactory(email="kalle@xn--strae-oqa.de")
+        invite, url = self.make_invite("kalle@stra\u00dfe.de")
+        for response in (self.client.get(url, secure=True), self.accept(url)):
+            self.assertFalse(response.context["is_valid"])
+            self.assertFalse(response.wsgi_request.user.is_authenticated)
+        invite.refresh_from_db()
+        self.assertEqual(invite.status, CoApplicantInviteStatus.PENDING)

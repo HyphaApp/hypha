@@ -2,15 +2,19 @@ import string
 import zoneinfo
 from datetime import timedelta
 
+import idna
 import nh3
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.contrib.sessions.models import Session
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.core.validators import EmailValidator
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.crypto import get_random_string
+from django.utils.encoding import punycode
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.timesince import timesince
 from django.utils.translation import gettext as _
@@ -29,13 +33,128 @@ def humanize_timeout(seconds):
     return timesince(now - timedelta(seconds=seconds), now).replace("\xa0", " ")
 
 
+# RFC 5321 path limit, and the max_length of User.email.
+EMAIL_MAX_LENGTH = 254
+
+
+def ascii_email(email):
+    """Return `email` with a non-ASCII domain in punycode, or None if it has no ASCII form.
+
+    Addresses are stored and looked up in ASCII. A non-ASCII one could be a
+    lookalike that `iexact` treats as another address: PostgreSQL compares with
+    UPPER(), and with a UTF-8 locale UPPER('ı') is 'I', so "bob@gmaıl.com"
+    matches "bob@gmail.com" (CVE-2019-19844). Keeping every address ASCII is
+    what makes the plain `iexact` lookups safe.
+
+    A non-ASCII domain has an ASCII form, its punycode ("kalle@sjöboda.se" is
+    "kalle@xn--sjboda-xxa.se"). Chromium-based browsers submit that for
+    `<input type="email">`, other browsers may submit the address as typed. A
+    non-ASCII local part has no ASCII form.
+
+    The conversion is UTS #46 non-transitional (IDNA 2008), like browsers do,
+    so "straße.de" is "xn--strae-oqa.de" and not "strasse.de" as Python's
+    built-in IDNA 2003 codec would make it.
+    """
+    # No valid address is longer, and punycode only makes a domain longer. The
+    # cap also keeps the IDNA work small for unvalidated input.
+    if len(email) > EMAIL_MAX_LENGTH:
+        return None
+    if email.isascii():
+        return email
+    local_part, at, domain = email.rpartition("@")
+    if not at or not local_part.isascii():
+        return None
+    labels = []
+    for label in domain.split("."):
+        if not label.isascii():
+            try:
+                label = idna.encode(label, uts46=True, transitional=False).decode(
+                    "ascii"
+                )
+            except UnicodeError:
+                return None
+            # UTS #46 maps some characters to plain ASCII, e.g. fullwidth
+            # "ｇｍａｉｌ" to "gmail" and "．" to ".", which could turn a lookalike
+            # into the address it imitates.
+            if not label.startswith("xn--") or "." in label:
+                return None
+        labels.append(label)
+    email = f"{local_part}@{'.'.join(labels)}"
+    # Punycode is longer than what was typed, so check the result too.
+    return email if len(email) <= EMAIL_MAX_LENGTH else None
+
+
+def legacy_ascii_email(email):
+    """Return the ASCII form of the stored address `email`, or None if it may be another address.
+
+    For addresses stored before they had to be ASCII, use ascii_email() for what
+    a user types. Mail to "straße.de" may have gone to "strasse.de" (IDNA 2003),
+    and whoever got it has not shown that they own "xn--strae-oqa.de" (IDNA 2008),
+    the domain ascii_email() returns. Only convert when both versions give the
+    same domain, like for most.
+
+    Which one was used can't be told from the address. Django's mail backends use
+    IDNA 2003, Anymail (Mailgun) did so before 14.0 and then changed to IDNA 2008.
+    So don't go by what the current mail backend uses.
+    """
+    email = email.strip()
+    converted = ascii_email(email)
+    if converted is None or email.isascii():
+        return converted
+    try:
+        mail_domain = punycode(email.rpartition("@")[2])
+    except UnicodeError:
+        return None
+    if mail_domain.lower() != converted.rpartition("@")[2].lower():
+        return None
+    return converted
+
+
+def clean_ascii_email(value):
+    """Return the form value `value` in ASCII, see ascii_email(), or raise ValidationError."""
+    if not value:
+        return value
+    email = ascii_email(value)
+    if email is None:
+        raise ValidationError(EmailValidator.message, code="invalid")
+    return email
+
+
+def emails_match(email_a, email_b) -> bool:
+    """Return True if two email addresses are the same address.
+
+    Case and surrounding whitespace are ignored, and a legacy address with a
+    non-ASCII domain matches its punycode form, if mail to it must have gone
+    there. The ASCII forms are compared, see legacy_ascii_email(), since `lower()` turns some
+    non-ASCII characters into ASCII ones, e.g. the Kelvin sign into "k". An
+    address without an ASCII form only matches itself.
+    """
+    email_a = (email_a or "").strip()
+    email_b = (email_b or "").strip()
+    if email_a == email_b:
+        return True
+    ascii_a, ascii_b = legacy_ascii_email(email_a), legacy_ascii_email(email_b)
+    if ascii_a is None or ascii_b is None:
+        return False
+    return ascii_a.lower() == ascii_b.lower()
+
+
+def get_users_by_email(email):
+    """Return all accounts with this address, in any case.
+
+    There is more than one only for legacy accounts.
+    """
+    users = get_user_model().objects.all()
+    email = ascii_email(email.strip()) if email else None
+    return users.filter(email__iexact=email) if email else users.none()
+
+
 def get_user_by_email(email):
-    UserModel = get_user_model()
-    qs = UserModel.objects.filter(email__iexact=email)  # case insensitive matching
+    qs = get_users_by_email(email)  # case insensitive matching
 
     # if multiple accounts then check with case sensitive search
     if len(qs) > 1:
-        qs = qs.filter(email=email)  # case sensitive matching
+        qs = qs.filter(email=ascii_email(email.strip()))  # case sensitive matching
 
     if len(qs) == 0:
         return
@@ -50,9 +169,7 @@ def is_user_already_registered(email: str) -> tuple[bool, str]:
     Returns a tuple containing a boolean value that indicates if the user exists
     and in case he does whats the duplicated attribute
     """
-
-    user_model = get_user_model()
-    if user_model.objects.filter(email__iexact=email):
+    if get_users_by_email(email).exists():
         return (True, _("Email is already in use."))
 
     return (False, "")
