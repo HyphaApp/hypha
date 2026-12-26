@@ -40,7 +40,7 @@ from hypha.elevate.views import redirect_to_elevate
 
 from .models import Passkey
 from .services import send_passkey_notification
-from .utils import passkeys_enabled
+from .utils import oauth_required, oauth_required_message, passkeys_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +83,23 @@ def passkey_elevate_required(view_func):
                 response["HX-Redirect"] = elevate_url
                 return response
             return JsonResponse({"elevate_url": elevate_url}, status=403)
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
+def _oauth_required_response(user):
+    return JsonResponse({"error": oauth_required_message(user.email)}, status=403)
+
+
+def passkey_login_allowed(view_func):
+    """Stop users that must log in with OAuth from adding passkeys, they can
+    not log in with them."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if oauth_required(request.user.email):
+            return _oauth_required_response(request.user)
         return view_func(request, *args, **kwargs)
 
     return _wrapped
@@ -149,6 +166,7 @@ MAX_PASSKEYS_PER_USER = 10
 @passkeys_required
 @login_required
 @require_POST
+@passkey_login_allowed
 @passkey_elevate_required
 @ratelimit(key="user", rate=settings.DEFAULT_RATE_LIMIT, method="POST")
 def passkey_register_begin(request):
@@ -188,6 +206,7 @@ def passkey_register_begin(request):
 @passkeys_required
 @login_required
 @require_POST
+@passkey_login_allowed
 @passkey_elevate_required
 @ratelimit(key="user", rate=settings.DEFAULT_RATE_LIMIT, method="POST")
 def passkey_register_complete(request):
@@ -356,6 +375,10 @@ def passkey_auth_complete(request):
             exc_info=True,
         )
         return JsonResponse({"error": _("Verification failed")}, status=400)
+
+    if oauth_required(user.email):
+        return _oauth_required_response(user)
+
     user.backend = settings.CUSTOM_AUTH_BACKEND
     login(request, user)
     request.session["passkey_authenticated"] = True
@@ -378,12 +401,19 @@ def passkey_auth_complete(request):
 # ---------------------------------------------------------------------------
 
 
+def _render_passkey_list(request):
+    user = request.user
+    context = {"passkeys": user.passkeys.all()}
+    if oauth_required(user.email):
+        context["oauth_required_message"] = oauth_required_message(user.email)
+    return render(request, "users/partials/passkey-list.html", context)
+
+
 @passkeys_required
 @login_required
 @require_GET
 def passkey_list(request):
-    passkeys = request.user.passkeys.all()
-    return render(request, "users/partials/passkey-list.html", {"passkeys": passkeys})
+    return _render_passkey_list(request)
 
 
 @passkeys_required
@@ -401,8 +431,7 @@ def passkey_delete(request, pk):
     passkey_name = passkey.name
     passkey.delete()
     send_passkey_notification(request, request.user, passkey_name, added=False)
-    passkeys = request.user.passkeys.all()
-    return render(request, "users/partials/passkey-list.html", {"passkeys": passkeys})
+    return _render_passkey_list(request)
 
 
 @passkeys_required
@@ -414,5 +443,4 @@ def passkey_rename(request, pk):
     if name:
         passkey.name = name
         passkey.save(update_fields=["name"])
-    passkeys = request.user.passkeys.all()
-    return render(request, "users/partials/passkey-list.html", {"passkeys": passkeys})
+    return _render_passkey_list(request)

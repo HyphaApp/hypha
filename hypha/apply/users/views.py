@@ -62,13 +62,15 @@ from .forms import (
     CustomAuthenticationForm,
     Disable2FAConfirmationForm,
     PasswordlessAuthForm,
+    PasswordResetForm,
     ProfileForm,
 )
 from .models import ConfirmAccessToken
-from .services import PasswordlessAuthService
+from .services import PasswordlessAuthService, redirect_to_oauth_login
 from .tokens import (
     ActivationTokenGenerator,
     EmailChangeTokenGenerator,
+    LinkTokenGenerator,
     PasswordlessLoginTokenGenerator,
     PasswordlessSignupTokenGenerator,
     PasswordResetLinkTokenGenerator,
@@ -76,6 +78,7 @@ from .tokens import (
 from .utils import (
     email_ratelimit_key,
     emails_match,
+    force_oauth_enabled,
     generate_numeric_token,
     get_email_context,
     get_other_sessions,
@@ -84,6 +87,8 @@ from .utils import (
     get_zoneinfo,
     humanize_timeout,
     login_ratelimit_key,
+    oauth_required,
+    oauth_required_message,
     send_activation_email,
     send_confirmation_email,
     send_email_in_use_email,
@@ -152,7 +157,11 @@ def can_set_password(user) -> bool:
     OAuth users authenticate via their provider, so they are not offered a
     password.
     """
-    return not user.has_usable_password() and not user.social_auth.exists()
+    return (
+        not user.has_usable_password()
+        and not user.social_auth.exists()
+        and not oauth_required(user.email)
+    )
 
 
 @method_decorator(login_required, name="dispatch")
@@ -349,6 +358,16 @@ def oauth(request):
 class EmailChangeConfirmationView(TemplateView):
     template_name = "users/email_change/confirm.html"
 
+    def dispatch(self, request, *args, **kwargs):
+        # The profile form refuses these addresses, but the link may be older
+        # than the requirement. The session would end once the email is changed.
+        if force_oauth_enabled():
+            updated_email = self.get_updated_email(request, kwargs.get("token"))
+            if updated_email and oauth_required(updated_email):
+                messages.error(request, oauth_required_message(updated_email))
+                return redirect("users:account")
+        return super().dispatch(request, *args, **kwargs)
+
     def get(self, request, *args, **kwargs):
         """Show a confirmation page — the change is only applied on POST.
 
@@ -414,7 +433,34 @@ class EmailChangeConfirmationView(TemplateView):
         return updated_email
 
 
-class ActivationView(TemplateView):
+class OAuthRequiredLinkMixin:
+    """Send users that must log in with OAuth to the login page.
+
+    For views that log in the user of an emailed link. Checked before the view
+    does anything, so no account is created and no login notification is sent.
+    """
+
+    link_token_generator_class: type[LinkTokenGenerator]
+
+    def dispatch(self, request, *args, **kwargs):
+        if not force_oauth_enabled():
+            return super().dispatch(request, *args, **kwargs)
+
+        # Either a user or a pending signup, both have an email address.
+        link_object = self.link_token_generator_class().resolve(
+            kwargs.get("uidb64"), kwargs.get("token")
+        )
+        if link_object and oauth_required(link_object.email):
+            return redirect_to_oauth_login(
+                request,
+                link_object.email,
+                get_redirect_url(request, self.redirect_field_name),
+            )
+        return super().dispatch(request, *args, **kwargs)
+
+
+class ActivationView(OAuthRequiredLinkMixin, TemplateView):
+    link_token_generator_class = ActivationTokenGenerator
     redirect_field_name = "next"
 
     def get(self, request, *args, **kwargs):
@@ -478,7 +524,7 @@ def create_password(request):
     # one may use it. Everyone else changes theirs via the password change form.
     if request.user.has_usable_password():
         return redirect("users:password_change")
-    if request.user.social_auth.exists():
+    if not can_set_password(request.user):
         return redirect("users:account")
 
     # An open session is not enough to set a password. Logging in elevates the
@@ -521,6 +567,7 @@ def create_password(request):
     name="dispatch",
 )
 class PasswordResetView(DjPasswordResetView):
+    form_class = PasswordResetForm
     redirect_field_name = "next"
     email_template_name = "users/password_reset/email.txt"
     token_generator = PasswordResetLinkTokenGenerator()
@@ -687,11 +734,15 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
             if token == self.reset_url_token:
                 session_token = self.request.session.get(INTERNAL_RESET_SESSION_TOKEN)
                 if self.token_generator.check_token(self.user, session_token):
+                    if oauth_required(self.user.email):
+                        return self.redirect_to_oauth_login()
                     # If the token is valid, display the password reset form.
                     self.validlink = True
                     return super().dispatch(*args, **kwargs)
             else:
                 if self.token_generator.check_token(self.user, token):
+                    if oauth_required(self.user.email):
+                        return self.redirect_to_oauth_login()
                     # Store the token in the session and redirect to the
                     # password reset form at a URL without the token. That
                     # avoids the possibility of leaking the token in the
@@ -711,6 +762,13 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
 
         # Display the "Password reset unsuccessful" page.
         return self.render_to_response(self.get_context_data())
+
+    def redirect_to_oauth_login(self):
+        return redirect_to_oauth_login(
+            self.request,
+            self.user.email,
+            get_redirect_url(self.request, self.redirect_field_name),
+        )
 
 
 @method_decorator(
@@ -771,7 +829,7 @@ class PasswordLessLoginSignupView(FormView):
             return self.render_to_response(self.get_context_data(form=form))
 
 
-class PasswordlessLoginView(LoginView):
+class PasswordlessLoginView(OAuthRequiredLinkMixin, LoginView):
     """This view is used to capture the passwordless login token and log the user in.
 
     If the token is valid, the user is shown a confirmation page requiring a click
@@ -781,6 +839,8 @@ class PasswordlessLoginView(LoginView):
     This view inherits from LoginView to reuse the 2FA views, if a mfa device is added
     to the user.
     """
+
+    link_token_generator_class = PasswordlessLoginTokenGenerator
 
     def get(self, request, uidb64, token, *args, **kwargs):
         if PasswordlessLoginTokenGenerator().resolve(uidb64, token):
@@ -835,7 +895,7 @@ class PasswordlessLoginView(LoginView):
         return render(request, "users/activation/invalid.html")
 
 
-class PasswordlessSignupView(TemplateView):
+class PasswordlessSignupView(OAuthRequiredLinkMixin, TemplateView):
     """This view is used to capture the passwordless signup token and create the account.
 
     On GET the token is validated but the account is NOT created yet. A confirmation
@@ -846,6 +906,7 @@ class PasswordlessSignupView(TemplateView):
     If the token is invalid, the user is shown the invalid token page.
     """
 
+    link_token_generator_class = PasswordlessSignupTokenGenerator
     redirect_field_name = "next"
 
     def get(self, request, *args, **kwargs):

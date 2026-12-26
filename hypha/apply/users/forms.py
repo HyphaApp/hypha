@@ -2,15 +2,30 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import PasswordResetForm as DjPasswordResetForm
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from rolepermissions import roles
 from wagtail.users.forms import UserCreationForm, UserEditForm
 
 from .models import AuthSettings
-from .utils import emails_match, get_users_by_email, strip_html_and_nerf_urls
+from .utils import (
+    emails_match,
+    get_users_by_email,
+    oauth_required,
+    oauth_required_message,
+    strip_html_and_nerf_urls,
+)
 
 User = get_user_model()
+
+
+def validate_oauth_not_required(email):
+    """Raise a validation error if the owner of `email` must log in with OAuth."""
+    if oauth_required(email):
+        raise forms.ValidationError(
+            oauth_required_message(email), code="oauth_required"
+        )
 
 
 class CustomAuthenticationForm(AuthenticationForm):
@@ -44,6 +59,11 @@ class CustomAuthenticationForm(AuthenticationForm):
                 help_text=mark_safe(self.user_settings.consent_help),
                 required=True,
             )
+
+    def clean_username(self):
+        username = self.cleaned_data["username"]
+        validate_oauth_not_required(username)
+        return username
 
 
 class PasswordlessAuthForm(forms.Form):
@@ -83,6 +103,18 @@ class PasswordlessAuthForm(forms.Form):
                 help_text=mark_safe(self.user_settings.consent_help),
                 required=True,
             )
+
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        validate_oauth_not_required(email)
+        return email
+
+
+class PasswordResetForm(DjPasswordResetForm):
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        validate_oauth_not_required(email)
+        return email
 
 
 class CustomUserAdminFormBase:
@@ -251,6 +283,8 @@ class ProfileForm(forms.ModelForm):
             and User.objects.filter(email=email).exclude(pk=self.instance.pk).exists()
         ):
             return current_email
+        # The current session would stop working once the email is changed.
+        validate_oauth_not_required(email)
         return email
 
     def validate_unique(self):

@@ -1,8 +1,11 @@
 from typing import Optional
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.views import redirect_to_login
 from django.http import HttpRequest
+from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.crypto import get_random_string
 from django.utils.translation import gettext as _
@@ -13,11 +16,13 @@ from hypha.core.mail import MarkdownMail
 from .models import PendingSignup
 from .tokens import PasswordlessLoginTokenGenerator, PasswordlessSignupTokenGenerator
 from .utils import (
+    emails_match,
     get_redirect_url,
     get_user_by_email,
     get_users_by_email,
     humanize_timeout,
     local_event_time,
+    oauth_required_message,
 )
 
 User = get_user_model()
@@ -63,6 +68,30 @@ def send_passkey_notification(request, user, passkey_name, *, added):
             "ORG_EMAIL": settings.ORG_EMAIL,
         },
     )
+
+
+def redirect_to_oauth_login(request, email, next_url=""):
+    """
+    Redirect someone that followed a link meant for `email`, an address that
+    requires OAuth, to the login page and tell them why.
+    """
+    if request.user.is_authenticated:
+        if emails_match(request.user.email, email):
+            # Already logged in, with OAuth since nothing else is accepted.
+            return redirect(next_url or settings.LOGIN_REDIRECT_URL)
+
+        messages.warning(
+            request,
+            _(
+                "The link is for {email}, but you are logged in as {current_email}. Log out and open the link again."
+            ).format(email=email, current_email=request.user.email),
+        )
+        return redirect(settings.LOGIN_REDIRECT_URL)
+
+    messages.warning(request, oauth_required_message(email))
+    if next_url:
+        return redirect_to_login(next_url)
+    return redirect(settings.LOGIN_URL)
 
 
 class PasswordlessAuthService:

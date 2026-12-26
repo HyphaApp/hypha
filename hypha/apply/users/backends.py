@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 
-from hypha.apply.users.utils import get_user_by_email
+from hypha.apply.users.utils import get_user_by_email, oauth_required
 
 UserModel = get_user_model()
 
@@ -21,3 +21,12 @@ class CustomModelBackend(ModelBackend):
         else:
             if user.check_password(password) and self.user_can_authenticate(user):
                 return user
+
+    def user_can_authenticate(self, user):
+        """Refuse users that must log in with OAuth.
+
+        Every login except OAuth uses this backend, and Django also calls this
+        on each request, via `get_user()`. So whichever way a session was
+        started, it does not work for a user that must log in with OAuth.
+        """
+        return super().user_can_authenticate(user) and not oauth_required(user.email)

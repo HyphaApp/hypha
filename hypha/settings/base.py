@@ -161,7 +161,7 @@ ACTIVITY_DIGEST_RECIPIENT_EMAILS = env.list(
 )
 
 # Staff e-mail domains. Used as the default value for the OAuth2 whitelists.
-STAFF_EMAIL_DOMAINS = env.list("STAFF_EMAIL_DOMAINS", [])
+STAFF_EMAIL_DOMAINS = env.list("STAFF_EMAIL_DOMAINS", [], subcast=str.strip)
 
 # Should staff identities be obscured from Applicants (ie. comments will be ORG_LONG_NAME rather than John Doe).
 HIDE_STAFF_IDENTITY = env.bool("HIDE_STAFF_IDENTITY", False)
@@ -463,11 +463,20 @@ SOCIAL_AUTH_MAX_SESSION_LENGTH = env.int(
     "SOCIAL_AUTH_MAX_SESSION_LENGTH", 60 * 60 * 24 * 7 * 2
 )  # 2 weeks
 
+# Users with an email address in these domains must log in with OAuth, all other
+# login methods are refused. Only applies to domains that a fully configured
+# provider below accepts. Set to an empty list to let everyone choose how to log in.
+SOCIAL_AUTH_FORCE_OAUTH_DOMAINS = env.list(
+    "SOCIAL_AUTH_FORCE_OAUTH_DOMAINS", STAFF_EMAIL_DOMAINS, subcast=str.strip
+)
+
 # Set the Google OAuth2 credentials in ENV variables or local.py
 # To create a new set of credentials, go to https://console.developers.google.com/apis/credentials
 # Make sure the Google+ API is enabled for your API project
 SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS = env.list(
-    "SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS", STAFF_EMAIL_DOMAINS
+    "SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS",
+    STAFF_EMAIL_DOMAINS,
+    subcast=str.strip,
 )
 
 SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = env.str("SOCIAL_AUTH_GOOGLE_OAUTH2_KEY", "")
@@ -479,7 +488,9 @@ SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = env.str("SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET", "
 # SOCIAL_AUTH_OKTA_OAUTH2_API_URL should point at the Okta authorization
 # server, e.g. https://your-org.okta.com/oauth2/default
 SOCIAL_AUTH_OKTA_OAUTH2_WHITELISTED_DOMAINS = env.list(
-    "SOCIAL_AUTH_OKTA_OAUTH2_WHITELISTED_DOMAINS", STAFF_EMAIL_DOMAINS
+    "SOCIAL_AUTH_OKTA_OAUTH2_WHITELISTED_DOMAINS",
+    STAFF_EMAIL_DOMAINS,
+    subcast=str.strip,
 )
 
 SOCIAL_AUTH_OKTA_OAUTH2_KEY = env.str("SOCIAL_AUTH_OKTA_OAUTH2_KEY", "")

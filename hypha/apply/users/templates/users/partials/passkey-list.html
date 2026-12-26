@@ -52,28 +52,35 @@
         <p class="text-sm text-fg-muted">{% trans "No passkeys registered." %}</p>
     {% endif %}
 
-    <form
-        class="flex gap-2 mt-3"
-        data-begin-url="{% url 'users:passkey_register_begin' %}"
-        data-complete-url="{% url 'users:passkey_register_complete' %}"
-        data-error-server="{% trans "Server error" %}"
-        data-error-register="{% trans "Registration failed" %}"
-        data-error-duplicate="{% trans "This authenticator already has a passkey registered. Try a different authenticator or device." %}"
-        onsubmit="hypha.passkeys.register(this); return false;"
-    >
-        <input
-            type="text"
-            name="name"
-            maxlength="128"
-            class="flex-1 input input-sm"
-            placeholder="{% trans "e.g. MacBook Touch ID" %}"
-            aria-label="{% trans "Passkey name" %}"
-            required
-        />
-        <button type="submit" class="btn btn-sm btn-secondary btn-outline">
-            {% heroicon_micro "plus" class="size-3" aria_hidden=true %}
-            {% trans "Add passkey" %}
-        </button>
-    </form>
-    <p id="passkey-error" class="mt-2 text-sm text-error" hidden></p>
+    {% if oauth_required_message %}
+        <p class="mt-3 text-sm text-fg-muted">
+            {{ oauth_required_message }}
+            {% trans "Passkeys can not be used to log in." %}
+        </p>
+    {% else %}
+        <form
+            class="flex gap-2 mt-3"
+            data-begin-url="{% url 'users:passkey_register_begin' %}"
+            data-complete-url="{% url 'users:passkey_register_complete' %}"
+            data-error-server="{% trans "Server error" %}"
+            data-error-register="{% trans "Registration failed" %}"
+            data-error-duplicate="{% trans "This authenticator already has a passkey registered. Try a different authenticator or device." %}"
+            onsubmit="hypha.passkeys.register(this); return false;"
+        >
+            <input
+                type="text"
+                name="name"
+                maxlength="128"
+                class="flex-1 input input-sm"
+                placeholder="{% trans "e.g. MacBook Touch ID" %}"
+                aria-label="{% trans "Passkey name" %}"
+                required
+            />
+            <button type="submit" class="btn btn-sm btn-secondary btn-outline">
+                {% heroicon_micro "plus" class="size-3" aria_hidden=true %}
+                {% trans "Add passkey" %}
+            </button>
+        </form>
+        <p id="passkey-error" class="mt-2 text-sm text-error" hidden></p>
+    {% endif %}
 </div>
