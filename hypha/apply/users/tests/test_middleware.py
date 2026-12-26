@@ -33,6 +33,23 @@ class TestTwoFactorAuthenticationMiddleware(TestCase):
         response = self.client.get(reverse("funds:submissions:list"), follow=True)
         self.assertEqual(response.status_code, 200)
 
+    def test_unverified_session_of_user_with_device_is_sent_to_login(self):
+        """The set up button must not lead back to the page that shows it."""
+        user = UserFactory()
+        self.client.force_login(user)
+        self.enable_otp(user=user)
+
+        path = reverse("funds:submissions:list")
+        setup_url = f"{reverse('two_factor:setup')}?next={path}"
+        response = self.client.get(path)
+        self.assertContains(response, "Permission Denied")
+        self.assertContains(response, setup_url)
+
+        response = self.client.get(setup_url, follow=True)
+        self.assertRedirects(response, f"{reverse(settings.LOGIN_URL)}?next={path}")
+        self.assertContains(response, "Two-factor authentication is already enabled")
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
     def test_unverified_user_can_access_allowed_urls(self):
         user = UserFactory()
         self.client.force_login(user)

@@ -14,7 +14,7 @@
                             <form id="{{ association.provider|backend_name }}-disconnect" class="disconnect-form col-md-2" action="{% url 'social:disconnect_individual' backend=association.provider association_id=association.id %}?next={% url "users:account" %}"
                                   method="post">
                                 <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
-                                <button class="btn btn-danger" name="{{ association.provider|backend_class }}">
+                                <button class="btn btn-warning" name="{{ association.provider|backend_class }}">
                                     {% trans "Disconnect" %} {{ association.provider|backend_name }}
                                 </button>
                             </form>

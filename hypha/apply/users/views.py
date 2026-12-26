@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import (
     get_user_model,
     login,
+    logout,
     update_session_auth_hash,
 )
 from django.contrib.auth.decorators import login_required, permission_required
@@ -79,6 +80,7 @@ from .utils import (
     get_other_sessions,
     get_redirect_url,
     get_zoneinfo,
+    has_passed_two_factor,
     humanize_timeout,
     login_ratelimit_key,
     send_activation_email,
@@ -456,6 +458,16 @@ class ActivationView(TemplateView):
         )
 
         if user:
+            if request.user != user and default_device(user):
+                # The emailed link does not replace the 2FA code, the
+                # passwordless login view asks for it. That view redirects
+                # users that are already logged in, so log out any other user.
+                logout(request)
+                service = PasswordlessAuthService(
+                    request, redirect_field_name=self.redirect_field_name
+                )
+                return redirect(service._get_login_path(user))
+
             user.backend = settings.CUSTOM_AUTH_BACKEND
             login(request, user)
 
@@ -569,6 +581,38 @@ class PasswordResetView(DjPasswordResetView):
 @method_decorator(never_cache, name="dispatch")
 @method_decorator(login_required, name="dispatch")
 class TWOFASetupView(TwoFactorSetupView):
+    def dispatch(self, request, *args, **kwargs):
+        # The parent view only checks this on GET. Finishing the setup verifies
+        # the session, so a second device would bypass the existing one.
+        if default_device(request.user):
+            return self.redirect_user_with_device()
+
+        # An open session is not enough to add a device, it would lock out the
+        # owner of the account. Logging in elevates the session.
+        if not request.is_elevated():
+            return redirect_to_elevate(request.get_full_path())
+
+        return super().dispatch(request, *args, **kwargs)
+
+    def redirect_user_with_device(self):
+        if self.request.user.is_verified():
+            return redirect(self.get_success_url())
+
+        # The default success page is only for verified sessions.
+        if has_passed_two_factor(self.request):
+            return redirect(self.get_redirect_url() or "users:account")
+
+        # The session predates the device, only logging in again verifies it.
+        # Any other page may send the user back here if 2FA is enforced.
+        logout(self.request)
+        messages.info(
+            self.request,
+            _(
+                "Two-factor authentication is already enabled for your account. Log in again with your verification code."
+            ),
+        )
+        return login_redirect_view(self.request)
+
     def get_issuer(self):
         return get_current_site(self.request).name
 
@@ -657,7 +701,7 @@ def mfa_failure_view(
 
 
 class BackupTokensView(ElevateMixin, TwoFactorBackupTokensView):
-    pass
+    success_url = "users:backup_tokens"
 
 
 class PasswordResetConfirmView(DjPasswordResetConfirmView):
@@ -672,6 +716,26 @@ class PasswordResetConfirmView(DjPasswordResetConfirmView):
         if next_path := get_redirect_url(self.request, self.redirect_field_name):
             return next_path
         return super().get_success_url()
+
+    def form_valid(self, form):
+        if not default_device(self.user):
+            return super().form_valid(form)
+
+        # The emailed link does not replace the 2FA code. Save the password but
+        # have the user log in with it, the login view asks for the code.
+        self.post_reset_login = False
+        super().form_valid(form)
+
+        # The login view redirects users that are already logged in, possibly
+        # to another account.
+        logout(self.request)
+        messages.success(
+            self.request,
+            _("Your password has been changed. Log in with your new password."),
+        )
+        if next_path := get_redirect_url(self.request, self.redirect_field_name):
+            return redirect_to_login(next_path, login_url="users:login")
+        return redirect("users:login")
 
     def get_context_data(self, **kwargs: Any) -> Any:
         context = super().get_context_data(**kwargs)

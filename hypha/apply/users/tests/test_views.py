@@ -1,4 +1,6 @@
 import re
+from base64 import b32decode
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.views import INTERNAL_RESET_SESSION_TOKEN
@@ -8,6 +10,7 @@ from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from django_otp.oath import totp
 
 from hypha.apply.utils.testing.tests import BaseViewTestCase
 
@@ -26,6 +29,7 @@ from .factories import (
     SuperUserFactory,
     UserFactory,
 )
+from .test_email_change import elevate_session
 
 
 def make_uid(obj):
@@ -38,6 +42,31 @@ def get_emailed_path(email, prefix):
 
 
 NEW_PASSWORD = "correct-horse-battery-staple"
+
+
+def enable_2fa(user):
+    return user.totpdevice_set.create(name="default")
+
+
+def login_with_2fa(client, user, device, password="defaultpassword", url=None):
+    """Log in with password and 2FA code, return the response of both steps."""
+    url = url or reverse("users:login")
+    password_response = client.post(
+        url,
+        {
+            "login_view-current_step": "auth",
+            "auth-username": user.email,
+            "auth-password": password,
+        },
+    )
+    code_response = client.post(
+        url,
+        {
+            "login_view-current_step": "token",
+            "token-otp_token": f"{totp(device.bin_key):06d}",
+        },
+    )
+    return password_response, code_response
 
 
 class BaseTestProfielView(TestCase):
@@ -131,6 +160,204 @@ class TestPasswordResetWithoutPassword(TestCase):
         self.assert_no_reset_email(OAuthUserFactory())
 
 
+class TestPasswordResetConfirmLogin(TestCase):
+    """The emailed link does not replace the code of users with 2FA."""
+
+    login_url = reverse("users:login")
+
+    def setUp(self):
+        self.user = UserFactory()
+
+    def reset_password(self, **query):
+        url = reverse(
+            "users:password_reset_confirm",
+            kwargs=PasswordResetLinkTokenGenerator().make_url_kwargs(self.user),
+        )
+        if query:
+            url = f"{url}?{urlencode(query)}"
+        form_url = self.client.get(url)["Location"]
+        response = self.client.post(
+            form_url, {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD}
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(NEW_PASSWORD))
+        return response
+
+    def test_with_2fa_needs_code_to_log_in(self):
+        device = enable_2fa(self.user)
+        next_url = reverse("users:account")
+        response = self.reset_password(next=next_url)
+        self.assertRedirects(response, f"{self.login_url}?next={next_url}")
+
+        password_response, code_response = login_with_2fa(
+            self.client,
+            self.user,
+            device,
+            password=NEW_PASSWORD,
+            url=response["Location"],
+        )
+        self.assertContains(password_response, "Two factor verification")
+        self.assertFalse(password_response.wsgi_request.user.is_authenticated)
+        self.assertRedirects(code_response, next_url)
+        self.assertEqual(self.client.session["otp_device_id"], device.persistent_id)
+
+    def test_with_2fa_logs_out_other_user(self):
+        enable_2fa(self.user)
+        self.client.force_login(UserFactory())
+        response = self.reset_password()
+        self.assertNotIn("_auth_user_id", self.client.session)
+        # The login view redirects logged in users, so a 200 is the login form.
+        self.assertRedirects(response, self.login_url)
+
+
+class TestTwoFactorSetup(TestCase):
+    url = reverse("two_factor:setup")
+
+    def setUp(self):
+        self.user = UserFactory()
+        # Logging in for real, unlike force_login(), elevates the session.
+        self.client.post(
+            reverse("users:login"),
+            {
+                "login_view-current_step": "auth",
+                "auth-username": self.user.email,
+                "auth-password": "defaultpassword",
+            },
+        )
+        self.assert_logged_in()
+
+    def assert_logged_in(self):
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.user.pk))
+
+    def post_welcome_step(self):
+        return self.client.post(self.url, {"twofa_setup_view-current_step": "welcome"})
+
+    def post_code_step(self, key):
+        return self.client.post(
+            self.url,
+            {
+                "twofa_setup_view-current_step": "generator",
+                "generator-token": totp(key),
+            },
+        )
+
+    def test_setup_adds_device_and_verifies_session(self):
+        response = self.post_welcome_step()
+        response = self.post_code_step(b32decode(response.context["secret_key"]))
+        self.assertRedirects(response, reverse("two_factor:setup_complete"))
+        device = self.user.totpdevice_set.get()
+        self.assertEqual(self.client.session["otp_device_id"], device.persistent_id)
+
+    def test_requires_elevated_session(self):
+        response = self.post_welcome_step()
+        key = b32decode(response.context["secret_key"])
+        # Logging in elevates the session, without the cookie it no longer is.
+        del self.client.cookies["elevate"]
+        for request in (
+            lambda: self.client.get(self.url),
+            self.post_welcome_step,
+            lambda: self.post_code_step(key),
+        ):
+            response = request()
+            self.assertEqual(response.status_code, 302)
+            self.assertIn(reverse("users:elevate"), response["Location"])
+        self.assertFalse(self.user.totpdevice_set.exists())
+
+    def test_cannot_finish_setup_with_existing_device(self):
+        # Such as when the setup was finished in another browser meanwhile.
+        response = self.post_welcome_step()
+        key = b32decode(response.context["secret_key"])
+        device = enable_2fa(self.user)
+        self.assertRedirects(self.post_code_step(key), reverse(settings.LOGIN_URL))
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual(self.user.totpdevice_set.get(), device)
+
+    def test_verified_session_stays_logged_in(self):
+        device = enable_2fa(self.user)
+        self.client.logout()
+        login_with_2fa(self.client, self.user, device)
+        for response in (self.client.get(self.url), self.post_welcome_step()):
+            self.assertRedirects(response, reverse("two_factor:setup_complete"))
+        self.assert_logged_in()
+
+    def test_passkey_session_stays_logged_in(self):
+        enable_2fa(self.user)
+        session = self.client.session
+        session["passkey_authenticated"] = True
+        session.save()
+        for response in (self.client.get(self.url), self.post_welcome_step()):
+            self.assertRedirects(response, reverse("users:account"))
+        next_url = reverse("users:password_change")
+        response = self.client.get(f"{self.url}?next={next_url}")
+        self.assertRedirects(response, next_url)
+        self.assert_logged_in()
+
+    def test_oauth_user_stays_logged_in(self):
+        enable_2fa(self.user)
+        self.user.social_auth.create(provider="google-oauth2", uid=self.user.email)
+        self.assertRedirects(self.client.get(self.url), reverse("users:account"))
+        self.assert_logged_in()
+
+
+class TestBackupTokens(TestCase):
+    # The last one is the path of the view in the two factor library.
+    urls = (reverse("users:backup_tokens"), reverse("two_factor:backup_tokens"))
+
+    def setUp(self):
+        self.user = UserFactory()
+        login_with_2fa(self.client, self.user, enable_2fa(self.user))
+
+    def test_requires_elevated_session(self):
+        # Logging in elevates the session, without the cookie it no longer is.
+        del self.client.cookies["elevate"]
+        for url in self.urls:
+            for method in (self.client.get, self.client.post):
+                with self.subTest(url=url, method=method.__name__):
+                    response = method(url)
+                    self.assertEqual(response.status_code, 302)
+                    self.assertIn(reverse("users:elevate"), response["Location"])
+
+
+class TestTwoFactorDisable(TestCase):
+    url = reverse("two_factor:disable")
+    account_url = reverse("users:account")
+
+    def setUp(self):
+        self.user = UserFactory()
+        self.device = enable_2fa(self.user)
+
+    def has_device(self):
+        return self.user.totpdevice_set.exists()
+
+    def test_requires_elevated_session(self):
+        login_with_2fa(self.client, self.user, self.device)
+        # Logging in elevates the session, without the cookie it no longer is.
+        del self.client.cookies["elevate"]
+        for method in (self.client.get, self.client.post):
+            with self.subTest(method=method.__name__):
+                response = method(self.url, {"confirmation_text": "disable"})
+                self.assertEqual(response.status_code, 302)
+                self.assertIn(reverse("users:elevate"), response["Location"])
+        self.assertTrue(self.has_device())
+
+    def test_requires_verified_session(self):
+        self.client.force_login(self.user)
+        elevate_session(self)
+        response = self.client.post(self.url, {"confirmation_text": "disable"})
+        self.assertRedirects(response, self.account_url)
+        self.assertTrue(self.has_device())
+
+    def test_disables_2fa_after_confirmation(self):
+        login_with_2fa(self.client, self.user, self.device)
+        response = self.client.post(self.url, {"confirmation_text": "yes"})
+        self.assertContains(response, "Incorrect input.")
+        self.assertTrue(self.has_device())
+
+        response = self.client.post(self.url, {"confirmation_text": "disable"})
+        self.assertRedirects(response, self.account_url)
+        self.assertFalse(self.has_device())
+
+
 class TestSetPassword(TestCase):
     """Users without a password set one through a link sent by email."""
 
@@ -167,6 +394,53 @@ class TestSetPassword(TestCase):
         self.assertRedirects(response, reverse("users:account"))
         user.refresh_from_db()
         self.assertTrue(user.check_password(NEW_PASSWORD))
+
+    def get_link_for_user_with_2fa(self):
+        user = self.login(OAuthUserFactory())
+        device = enable_2fa(user)
+        self.assertEqual(self.client.post(self.send_url).status_code, 200)
+        link = get_emailed_path(mail.outbox[0], "/account/activate/")
+        return user, device, link
+
+    def test_emailed_link_does_not_replace_2fa_code(self):
+        user, device, link = self.get_link_for_user_with_2fa()
+        self.client.logout()
+
+        response = self.client.post(link)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        login_link = response["Location"]
+        self.assertIn(f"next={self.form_url}", login_link)
+
+        response = self.client.post(login_link)
+        self.assertContains(response, "Two factor verification")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        # Logging in with the code leads to the form, in an elevated session.
+        response = self.client.post(
+            login_link,
+            {
+                "passwordless_login_view-current_step": "token",
+                "token-otp_token": f"{totp(device.bin_key):06d}",
+            },
+        )
+        self.assertRedirects(response, self.form_url)
+        self.assertEqual(self.client.session["otp_device_id"], device.persistent_id)
+        response = self.client.post(self.form_url, self.form_data)
+        self.assertRedirects(response, reverse("users:account"))
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(NEW_PASSWORD))
+
+    def test_emailed_link_with_2fa_logs_out_other_user(self):
+        _, _, link = self.get_link_for_user_with_2fa()
+        self.login(UserFactory())
+        response = self.client.post(link)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(self.client.get(response["Location"]), "Log in")
+
+    def test_emailed_link_with_2fa_elevates_own_session(self):
+        user, _, link = self.get_link_for_user_with_2fa()
+        self.assertRedirects(self.client.post(link), self.form_url)
+        self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
 
     def test_change_form_is_not_about_setting_a_password(self):
         self.login(UserFactory())

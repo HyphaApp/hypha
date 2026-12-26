@@ -27,7 +27,7 @@
     <div class="mt-4 sm:flex-row-reverse card-actions">
         {% trans "Delete" as delete %}
         <button
-            class="btn {% if invert %}btn-secondary{% elif value == delete %}btn-danger{% else %}btn-primary{% endif %} w-full sm:w-auto"
+            class="btn {% if invert %}btn-secondary{% elif value == delete %}btn-error{% else %}btn-primary{% endif %} w-full sm:w-auto"
             type="submit">
             {{ value }}
         </button>

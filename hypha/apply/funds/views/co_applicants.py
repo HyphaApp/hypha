@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group
 from django.db.models import Case, IntegerField, Value, When
@@ -137,7 +137,8 @@ class CoApplicantInviteAcceptView(View):
             context={
                 "invite": self.invite,
                 "is_valid": True,
-                "two_factor_required": settings.ENFORCE_TWO_FACTOR,
+                "two_factor_required": settings.ENFORCE_TWO_FACTOR
+                or bool(default_device(user)),
             },
             status=200,
         )
@@ -166,15 +167,17 @@ class CoApplicantInviteAcceptView(View):
             )
 
             if not self.request.user.is_authenticated or self.request.user != user:
+                if default_device(user):
+                    # The invite link does not replace the 2FA code, the
+                    # passwordless login view asks for it. That view redirects
+                    # users that are already logged in, so log out any other user.
+                    logout(self.request)
+                    service = PasswordlessAuthService(self.request)
+                    service.next_url = self.get_success_url()
+                    return HttpResponseClientRedirect(service._get_login_path(user))
+
                 user.backend = settings.CUSTOM_AUTH_BACKEND
                 if settings.ENFORCE_TWO_FACTOR:
-                    if default_device(user):
-                        service = PasswordlessAuthService(
-                            self.request,
-                            redirect_field_name=self.get_success_url(),
-                        )
-                        login_path = service._get_login_path(user)
-                        return HttpResponseClientRedirect(login_path)
                     login(self.request, user)
                     return HttpResponseClientRedirect(
                         reverse_lazy("two_factor:setup")

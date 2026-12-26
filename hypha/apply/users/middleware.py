@@ -5,6 +5,7 @@ from django.core.exceptions import MiddlewareNotUsed
 from django.utils.log import log_response
 from django.utils.translation import gettext_lazy as _
 
+from hypha.apply.users.utils import has_passed_two_factor
 from hypha.apply.users.views import mfa_failure_view
 
 logger = logging.getLogger("django.security.two_factor")
@@ -91,11 +92,7 @@ class TwoFactorAuthenticationMiddleware:
         # code to execute before the view
         user = request.user
         if user.is_authenticated:
-            if (
-                user.social_auth.exists()
-                or user.is_verified()
-                or request.session.get("passkey_authenticated")
-            ):
+            if has_passed_two_factor(request):
                 return self._accept(request)
 
             # Allow rounds and lab detail pages

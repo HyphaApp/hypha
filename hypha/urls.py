@@ -11,7 +11,13 @@ from wagtail.images.views.serve import ServeView
 
 from hypha.apply.dashboard import urls as dashboard_urls
 from hypha.apply.users.urls import urlpatterns as user_urls
-from hypha.apply.users.views import become, login_redirect_view
+from hypha.apply.users.views import (
+    BackupTokensView,
+    TWOFADisableView,
+    TWOFASetupView,
+    become,
+    login_redirect_view,
+)
 from hypha.apply.utils.views import custom_wagtail_page_delete
 from hypha.home.views import home
 
@@ -41,6 +47,11 @@ urlpatterns = [
     ),
     # Replace the two factor login view, it lacks rate limiting.
     path("account/login/", login_redirect_view),
+    # Replace these two factor views with the stricter Hypha ones.
+    # These must come before the two factor include to shadow its views.
+    path("account/two_factor/setup/", TWOFASetupView.as_view()),
+    path("account/two_factor/disable/", TWOFADisableView.as_view()),
+    path("account/two_factor/backup/tokens/", BackupTokensView.as_view()),
     path("", include(tf_urls, "two_factor")),
     path("", include((user_urls, "users"))),
     path("health/", health, name="health"),
