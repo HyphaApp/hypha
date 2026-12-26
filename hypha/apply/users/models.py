@@ -104,7 +104,7 @@ class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
         """
         if not email:
             raise ValueError("The given email must be set")
-        email = self.normalize_email(email)
+        email = self.normalize_email(email.strip())
         is_registered, reason = is_user_already_registered(email)
         if is_registered:
             raise ValueError(reason)
@@ -192,8 +192,10 @@ class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
             elif not user.is_active:
                 raise IntegrityError("Found an inactive account")
         else:
-            if kwargs.get("full_name", False):
-                kwargs["full_name"] = strip_html_and_nerf_urls(kwargs["full_name"])
+            # The name is used in the activation email.
+            for values in (defaults, kwargs):
+                if values.get("full_name"):
+                    values["full_name"] = strip_html_and_nerf_urls(values["full_name"])
             # No password unless one was supplied: the user logs in with the
             # activation/passwordless link and can set one from their account
             # page. make_password(None) returns an unusable password.

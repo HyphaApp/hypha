@@ -15,7 +15,7 @@ from django.contrib.postgres.search import (
     SearchVectorField,
 )
 from django.core.exceptions import PermissionDenied
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import (
     Avg,
     Count,
@@ -56,6 +56,11 @@ from hypha.apply.stream_forms.models import BaseStreamForm
 from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
+from hypha.apply.users.utils import (
+    get_user_by_email,
+    is_user_already_registered,
+    strip_html_and_nerf_urls,
+)
 
 from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
 from ..workflows import (
@@ -654,7 +659,9 @@ class ApplicationSubmission(
                 self.form_data["full_name"] = name
             else:
                 # user doesn't have name set, so use the one from the form
-                self.user.full_name = self.form_data["full_name"]
+                self.user.full_name = strip_html_and_nerf_urls(
+                    self.form_data["full_name"]
+                )
                 self.user.save()
         else:
             # Rely on the form having the following must include fields (see blocks.py)
@@ -664,9 +671,25 @@ class ApplicationSubmission(
             User = get_user_model()
             if "skip_account_creation_notification" in self.form_data:
                 self.form_data.pop("skip_account_creation_notification", None)
-                self.user, _ = User.objects.get_or_create(
-                    email=email, defaults={"full_name": full_name}
-                )
+                if email:
+                    # Stored stripped, else the next lookup would miss it.
+                    email = email.strip()
+                if full_name:
+                    full_name = strip_html_and_nerf_urls(full_name)
+                # Same checks as in get_or_create_and_notify().
+                is_registered, _ = is_user_already_registered(email=email)
+                if is_registered:
+                    self.user = get_user_by_email(email)
+                    if self.user is None:
+                        raise IntegrityError("Found multiple account")
+                    elif not self.user.is_active:
+                        raise IntegrityError("Found an inactive account")
+                else:
+                    # Not create(), a blank email is never "registered" and
+                    # another import may add the account in the meantime.
+                    self.user, _ = User.objects.get_or_create(
+                        email=email, defaults={"full_name": full_name}
+                    )
             else:
                 self.user, _ = User.objects.get_or_create_and_notify(
                     email=email,

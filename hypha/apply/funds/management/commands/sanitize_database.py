@@ -41,6 +41,7 @@ from hypha.apply.stream_forms.blocks import (
     RadioButtonsFieldBlock,
     TextFieldBlock,
 )
+from hypha.apply.users.utils import emails_match
 from hypha.apply.utils.blocks import RichTextFieldBlock, SingleIncludeMixin
 
 
@@ -188,7 +189,7 @@ class Command(BaseCommand):
 
         User = get_user_model()
         for user in User.objects.all():
-            if options["exclude"] and user.email in options["exclude"]:
+            if any(emails_match(user.email, e) for e in options["exclude"] or []):
                 continue
             if user.full_name:
                 user.full_name = self.f.name()

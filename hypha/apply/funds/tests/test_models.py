@@ -12,6 +12,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files import File
+from django.db import IntegrityError
 from django.shortcuts import resolve_url
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -31,7 +32,12 @@ from hypha.apply.funds.workflows.registry import Request
 from hypha.apply.review.options import AGREE, MAYBE, NO
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
 from hypha.apply.stream_forms.testing.factories import UploadedFile
-from hypha.apply.users.tests.factories import ReviewerFactory, StaffFactory
+from hypha.apply.users.tests.factories import (
+    ApplicantFactory,
+    ReviewerFactory,
+    StaffFactory,
+    UserFactory,
+)
 from hypha.apply.utils.storage import PrivateStorage
 from hypha.apply.utils.testing import make_request
 
@@ -310,7 +316,7 @@ class TestFormSubmission(TestCase):
         self.assertEqual(ApplicationSubmission.objects.first().user, new_user)
 
     def test_doesnt_mess_with_name(self):
-        full_name = "I have; <a> wei'rd name"
+        full_name = "I have; a wei'rd & odd name"
         self.submit_form(name=full_name)
         submission = ApplicationSubmission.objects.first()
         self.assertEqual(submission.user.full_name, full_name)
@@ -385,6 +391,12 @@ class TestFormSubmission(TestCase):
         email = "not_a_valid_email@"
         response = self.submit_form(email=email, ignore_errors=True)
         self.assertContains(response, "Enter a valid email address")
+
+    def test_inactive_account_found_with_surrounding_whitespace(self):
+        UserFactory(email=self.email, is_active=False)
+        response = self.submit_form(email=f" {self.email.upper()} ", ignore_errors=True)
+        self.assertContains(response, "Found an inactive account")
+        self.assertEqual(ApplicationSubmission.objects.count(), 0)
 
     @override_settings(SEND_MESSAGES=True)
     @patch("hypha.apply.activity.tasks.send_mail")
@@ -1286,3 +1298,56 @@ class TestAssignedReviewersDeletion(TestCase):
         ).delete()
 
         self.assertFalse(AssignedReviewers.objects.exists())
+
+
+class TestEnsureUserHasAccountSkipNotification(TestCase):
+    def make_submission(self, email):
+        return ApplicationSubmission(
+            form_data={
+                "email": email,
+                "full_name": "Bob",
+                "skip_account_creation_notification": True,
+            }
+        )
+
+    def test_creates_account_with_stripped_email(self):
+        submission = self.make_submission(" New@example.com ")
+        submission.ensure_user_has_account()
+
+        self.assertEqual(submission.user.email, "New@example.com")
+        self.assertEqual(submission.user.full_name, "Bob")
+
+    def test_attaches_existing_active_account(self):
+        user = UserFactory(email="bob@example.com")
+        submission = self.make_submission("Bob@example.com")
+        submission.ensure_user_has_account()
+        self.assertEqual(submission.user, user)
+
+    def test_rejects_inactive_account(self):
+        UserFactory(email="bob@example.com", is_active=False)
+        submission = self.make_submission("Bob@example.com")
+        with self.assertRaisesMessage(IntegrityError, "Found an inactive account"):
+            submission.ensure_user_has_account()
+
+    def test_rejects_several_matching_accounts(self):
+        UserFactory(email="Bob@example.com")
+        UserFactory(email="bob@example.com")
+        submission = self.make_submission("BOB@example.com")
+        with self.assertRaisesMessage(IntegrityError, "Found multiple account"):
+            submission.ensure_user_has_account()
+
+    def test_blank_emails_share_an_account(self):
+        first = self.make_submission("")
+        first.ensure_user_has_account()
+        second = self.make_submission("")
+        second.ensure_user_has_account()
+        self.assertEqual(first.user, second.user)
+
+    def test_cleans_name_for_user_without_one(self):
+        user = ApplicantFactory(full_name="")
+        submission = ApplicationSubmission(
+            user=user, form_data={"full_name": "Bob https://evil.example"}
+        )
+        submission.ensure_user_has_account()
+        user.refresh_from_db()
+        self.assertEqual(user.full_name, "Bob httpsevil.example")

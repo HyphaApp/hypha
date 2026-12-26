@@ -1,3 +1,4 @@
+import re
 import string
 import zoneinfo
 from datetime import timedelta
@@ -29,13 +30,34 @@ def humanize_timeout(seconds):
     return timesince(now - timedelta(seconds=seconds), now).replace("\xa0", " ")
 
 
+def emails_match(email_a, email_b) -> bool:
+    """Return True if two email addresses are the same address.
+
+    Case and surrounding whitespace are ignored. Use this for every comparison
+    of two addresses, and get_users_by_email() to look up accounts.
+    """
+    # Lowercase as bytes, that only changes ASCII letters. str.lower() also turns
+    # the look-alike Kelvin sign, "\u212a", into "k", but it is another address.
+    a, b = ((email or "").strip().encode().lower() for email in (email_a, email_b))
+    return a == b
+
+
+def get_users_by_email(email):
+    """Return all accounts with this address, compared like in emails_match().
+
+    There is more than one only for legacy accounts.
+    """
+    users = get_user_model().objects.all()
+    email = (email or "").strip()
+    return users.filter(email__iexact=email) if email else users.none()
+
+
 def get_user_by_email(email):
-    UserModel = get_user_model()
-    qs = UserModel.objects.filter(email__iexact=email)  # case insensitive matching
+    qs = get_users_by_email(email)  # case insensitive matching
 
     # if multiple accounts then check with case sensitive search
     if len(qs) > 1:
-        qs = qs.filter(email=email)  # case sensitive matching
+        qs = qs.filter(email=email.strip())  # case sensitive matching
 
     if len(qs) == 0:
         return
@@ -50,9 +72,7 @@ def is_user_already_registered(email: str) -> tuple[bool, str]:
     Returns a tuple containing a boolean value that indicates if the user exists
     and in case he does whats the duplicated attribute
     """
-
-    user_model = get_user_model()
-    if user_model.objects.filter(email__iexact=email):
+    if get_users_by_email(email).exists():
         return (True, _("Email is already in use."))
 
     return (False, "")
@@ -295,7 +315,10 @@ def passkeys_enabled() -> bool:
 def strip_html_and_nerf_urls(value: str):
     # Remove all HTML tags. This prohibits HTML without creating hurdles.
     cleaned_value = nh3.clean(value, tags=set())
-    # Remove all colons and slashes to nerf URLs regardless of HTML tags.
+    # Remove all colons and slashes to nerf URLs regardless of HTML tags. Do it
+    # before restoring "&" below, else it could form an entity from "&:#58;".
     cleaned_value = cleaned_value.replace(":", "")
     cleaned_value = cleaned_value.replace("/", "")
-    return cleaned_value
+    # nh3 returns HTML, so a plain "&" comes back as "&amp;". Restore it, except
+    # where that would form an entity, e.g. "&#58;" for a colon.
+    return re.sub(r"&amp;(?!#|\w+;)", "&", cleaned_value)
