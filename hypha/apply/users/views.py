@@ -316,7 +316,6 @@ def _send_email_change_mails(request, updated_email):
 @method_decorator(login_required, name="dispatch")
 class EmailChangeDoneView(TemplateView):
     template_name = "users/email_change/done.html"
-    title = _("Verify Email")
 
 
 @login_required()
@@ -889,7 +888,7 @@ class PasswordlessSignupView(TemplateView):
 
             # If 2FA is enabled, redirect to setup page instead of dashboard
             if settings.ENFORCE_TWO_FACTOR:
-                redirect_url = redirect_url or reverse("dashboard:dashboard")
+                redirect_url = reverse("dashboard:dashboard")
                 return redirect(reverse("two_factor:setup") + f"?next={redirect_url}")
 
             return redirect("dashboard:dashboard")

@@ -230,8 +230,6 @@ class ActivityContextMixin:
 
 
 class AttachmentView(PrivateMediaView):
-    model = ActivityAttachment
-
     def dispatch(self, *args, **kwargs):
         file_pk = kwargs.get("file_pk")
         self.instance = get_object_or_404(ActivityAttachment, uuid=file_pk)

@@ -697,7 +697,6 @@ class DeterminationEditView(DeterminationFormViewMixin, BaseStreamForm, UpdateVi
     submission_form_class = DeterminationModelForm
     model = Determination
     template_name = "determinations/determination_form.html"
-    raise_exception = True
 
     def get_context_data(self, **kwargs):
         site = Site.find_for_request(self.request)

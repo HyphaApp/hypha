@@ -171,7 +171,7 @@ class TestStaffSubmissionView(BaseSubmissionViewTestCase):
         next_status = "internal_review"
         self.post_page(
             self.submission,
-            {"form-submitted-progress_form": "", "action": next_status},
+            {"action": next_status},
             view_name="progress",
         )
 
@@ -223,7 +223,8 @@ class TestStaffSubmissionView(BaseSubmissionViewTestCase):
         )
         self.post_page(
             submission,
-            {"form-submitted-progress_form": "", "action": "invited_to_proposal"},
+            {"action": "invited_to_proposal"},
+            view_name="progress",
         )
 
         submission = self.refresh(submission)
@@ -237,7 +238,7 @@ class TestStaffSubmissionView(BaseSubmissionViewTestCase):
 
         self.post_page(
             submission,
-            {"form-submitted-progress_form": "", "action": "rejected"},
+            {"action": "rejected"},
             view_name="progress",
         )
 
@@ -2094,7 +2095,7 @@ class TestSubmissionsAllDateSearch(TestCase):
             for value, expected in cases.items():
                 with self.subTest(query=f"{name}:{value}"):
                     context = self.search(f"{name}:{value}")
-                    found = [self.submissions[pk] for pk in context["submission_ids"]]
+                    found = [self.submissions[s.pk] for s in context["submissions"]]
                     self.assertEqual(sorted(found), expected)
                     self.assertEqual(
                         [status["count"] for status in context["status_counts"]],

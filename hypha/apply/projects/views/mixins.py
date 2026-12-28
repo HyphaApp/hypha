@@ -20,16 +20,15 @@ class ContractsMixin(ProjectByIdMixin):
 
         latest_contract = contracts.first()
         contract_to_approve = None
-        contract_to_sign = None
-        if latest_contract:
-            if not latest_contract.signed_by_applicant:
-                contract_to_sign = latest_contract
-            elif not latest_contract.approver:
-                contract_to_approve = latest_contract
+        if (
+            latest_contract
+            and latest_contract.signed_by_applicant
+            and not latest_contract.approver
+        ):
+            contract_to_approve = latest_contract
 
         context = super().get_context_data(**kwargs)
         context["contract_to_approve"] = contract_to_approve
-        context["contract_to_sign"] = contract_to_sign
         context["contracts"] = contracts.approved()
         context["contract"] = latest_contract
         return context

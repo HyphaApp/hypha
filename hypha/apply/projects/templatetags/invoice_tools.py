@@ -69,22 +69,6 @@ def project_can_have_invoices(project):
 
 
 @register.simple_tag
-def get_invoice_form(invoice, user):
-    from hypha.apply.projects.views.invoice import ChangeInvoiceStatusForm
-
-    form = ChangeInvoiceStatusForm(instance=invoice, user=user)
-    if form:
-        form.name = "change_invoice_status"
-        return form
-    return None
-
-
-@register.simple_tag
-def get_invoice_form_id(form, invoice):
-    return f"{form.name}-{invoice.id}"
-
-
-@register.simple_tag
 def extract_status(activity, user):
     if activity and user:
         invoice_activity_message = display_for(activity, user)

@@ -30,7 +30,7 @@ from hypha.apply.users.decorators import (
     staff_or_finance_or_contracting_required,
     staff_required,
 )
-from hypha.apply.utils.views import DelegateableView, ViewDispatcher
+from hypha.apply.utils.views import ViewDispatcher
 
 from ..filters import ProjectListFilter
 from ..forms import (
@@ -44,7 +44,6 @@ from ..models.project import (
     PROJECT_PUBLIC_STATUSES,
     ContractDocumentCategory,
     DocumentCategory,
-    PAFApprovals,
     Project,
     ProjectSettings,
 )
@@ -59,7 +58,6 @@ from .mixins import ContractsMixin, ProjectByIdMixin
 
 @method_decorator(staff_required, name="dispatch")
 class UpdateLeadView(ProjectByIdMixin, View):
-    model = Project
     form_class = UpdateProjectLeadForm
     template_name = "application_projects/modals/lead_update.html"
 
@@ -250,7 +248,6 @@ class ChangeProjectstatusView(View):
     """
 
     form_class = ChangeProjectStatusForm
-    model = Project
     template_name = "application_projects/modals/project_status_update.html"
 
     def dispatch(self, request, *args, **kwargs):
@@ -337,13 +334,11 @@ class BaseProjectDetailView(ReportingMixin, ProjectByIdMixin, DetailView):
 
 class AdminProjectDetailView(
     ActivityContextMixin,
-    DelegateableView,
     ContractsMixin,
     BaseProjectDetailView,
 ):
     model = Project
     template_name_suffix = "_admin_detail"
-    form_views: list = []
 
     def dispatch(self, *args, **kwargs):
         project = self.get_object()
@@ -360,19 +355,16 @@ class AdminProjectDetailView(
         ].index(self.object.status)
         project_settings = ProjectSettings.for_request(self.request)
         context["project_settings"] = project_settings
-        context["paf_approvals"] = PAFApprovals.objects.filter(project=self.object)
         return context
 
 
 class ApplicantProjectDetailView(
     ActivityContextMixin,
-    DelegateableView,
     ContractsMixin,
     BaseProjectDetailView,
 ):
     model = Project
     template_name_suffix = "_detail"
-    form_views: list = []
 
     def dispatch(self, request, *args, **kwargs):
         project = self.get_object()

@@ -26,7 +26,6 @@ User = get_user_model()
 @method_decorator(staff_required, name="dispatch")
 class ReviewerLeaderboard(SingleTableMixin, FilterView):
     filterset_class = ReviewerLeaderboardFilter
-    filter_action = ""
     table_class = ReviewerLeaderboardTable
     table_pagination = False
     template_name = "funds/reviewer_leaderboard.html"
@@ -36,7 +35,6 @@ class ReviewerLeaderboard(SingleTableMixin, FilterView):
 
         return super().get_context_data(
             search_term=search_term,
-            filter_action=self.filter_action,
             **kwargs,
         )
 

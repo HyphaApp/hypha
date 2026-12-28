@@ -17,7 +17,6 @@ from wagtail.admin.ui.tables import (
 )
 from wagtail.admin.utils import get_user_display_name, set_query_params
 from wagtail.admin.widgets.button import HeaderButton
-from wagtail.compat import AUTH_USER_APP_LABEL, AUTH_USER_MODEL_NAME
 from wagtail.users.views.groups import EditView as GroupEditView
 from wagtail.users.views.groups import GroupViewSet as WagtailGroupViewSet
 from wagtail.users.views.groups import IndexView as GroupIndexView
@@ -28,17 +27,6 @@ from wagtail.users.views.users import UserViewSet as WagtailUserViewSet
 from .forms import CustomUserCreationForm, CustomUserEditForm
 
 User = get_user_model()
-
-# Typically we would check the permission 'auth.change_user' (and 'auth.add_user' /
-# 'auth.delete_user') for user management actions, but this may vary according to
-# the AUTH_USER_MODEL setting
-add_user_perm = "{}.add_{}".format(AUTH_USER_APP_LABEL, AUTH_USER_MODEL_NAME.lower())
-change_user_perm = "{}.change_{}".format(
-    AUTH_USER_APP_LABEL, AUTH_USER_MODEL_NAME.lower()
-)
-delete_user_perm = "{}.delete_{}".format(
-    AUTH_USER_APP_LABEL, AUTH_USER_MODEL_NAME.lower()
-)
 
 
 class UserFilterSet(WagtailFilterSet):
@@ -228,14 +216,3 @@ class CustomGroupViewSet(WagtailGroupViewSet):
 
     index_view_class = CustomGroupIndexView
     edit_view_class = CustomGroupEditView
-
-    @property
-    def users_view(self):
-        return CustomUserIndexView.as_view()
-
-    @property
-    def users_results_view(self):
-        return CustomUserIndexView.as_view(results_only=True)
-
-    def __init__(self, name, **kwargs):
-        super().__init__(name, **kwargs)
