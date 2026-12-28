@@ -545,16 +545,15 @@ class ReviewOpinionDeleteView(DeleteView):
             raise PermissionDenied
         return super().dispatch(request, *args, **kwargs)
 
-    def delete(self, request, *args, **kwargs):
+    def form_valid(self, form):
         messenger(
             MESSAGES.DELETE_REVIEW_OPINION,
-            user=request.user,
-            request=request,
+            user=self.request.user,
+            request=self.request,
             source=self.review_opinion.review.submission,
             related=self.review_opinion,
         )
-        response = super().delete(request, *args, **kwargs)
-        return response
+        return super().form_valid(form)
 
     def get_success_url(self):
         review = self.review_opinion.review
