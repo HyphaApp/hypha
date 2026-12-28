@@ -532,30 +532,29 @@ class ReviewDeleteView(UserPassesTestMixin, DeleteView):
 
 
 @method_decorator(login_required, name="dispatch")
-class ReviewOpinionDeleteView(DeleteView):
+class ReviewOpinionDeleteView(UserPassesTestMixin, DeleteView):
     model = ReviewOpinion
     raise_exception = True
 
-    def dispatch(self, request, *args, **kwargs):
-        self.review_opinion = self.get_object()
-        submission = self.review_opinion.review.submission
-        if not has_access_to_reviews(self.request.user, submission):
-            raise PermissionDenied
-        if self.request.user != self.review_opinion.author.reviewer:
-            raise PermissionDenied
-        return super().dispatch(request, *args, **kwargs)
+    def test_func(self):
+        review_opinion = self.get_object()
+        if not has_access_to_reviews(
+            self.request.user, review_opinion.review.submission
+        ):
+            return False
+        return self.request.user == review_opinion.author.reviewer
 
-    def delete(self, request, *args, **kwargs):
+    def form_valid(self, form):
+        review_opinion = self.get_object()
         messenger(
             MESSAGES.DELETE_REVIEW_OPINION,
-            user=request.user,
-            request=request,
-            source=self.review_opinion.review.submission,
-            related=self.review_opinion,
+            user=self.request.user,
+            request=self.request,
+            source=review_opinion.review.submission,
+            related=review_opinion,
         )
-        response = super().delete(request, *args, **kwargs)
-        return response
+        return super().form_valid(form)
 
     def get_success_url(self):
-        review = self.review_opinion.review
+        review = self.get_object().review
         return reverse_lazy("funds:submissions:detail", args=(review.submission_id,))

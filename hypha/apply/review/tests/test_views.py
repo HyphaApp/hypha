@@ -1,7 +1,7 @@
 from django.test import override_settings
 from django.urls import reverse
 
-from hypha.apply.activity.models import Activity
+from hypha.apply.activity.models import TEAM, Activity
 from hypha.apply.funds.models import ApplicationSubmission
 from hypha.apply.funds.models.reviewer_role import ReviewerSettings
 from hypha.apply.funds.tests.factories.models import (
@@ -490,6 +490,53 @@ class NonStaffReviewOpinionCase(BaseViewTestCase):
         )
         response = self.post_page(review, {"agree": AGREE})
         self.assertEqual(response.status_code, 403)
+
+
+class ReviewOpinionDeleteTestCase(BaseViewTestCase):
+    user_factory = StaffFactory
+    url_name = "funds:submissions:reviews:{}"
+    base_view_name = "delete_opinion"
+    activity_message = "deleted the opinion for review"
+
+    def setUp(self):
+        super().setUp()
+        self.submission = ApplicationSubmissionFactory(
+            status="draft_proposal", workflow_stages=2
+        )
+        self.review = ReviewFactory(submission=self.submission, author__staff=True)
+
+    def get_kwargs(self, instance):
+        return {"pk": instance.id, "submission_pk": instance.review.submission.id}
+
+    def test_author_can_delete_opinion_and_activity_is_logged(self):
+        opinion = ReviewOpinionFactory(review=self.review, author__reviewer=self.user)
+
+        response = self.post_page(opinion)
+
+        self.assertRedirects(
+            response,
+            self.url_from_pattern(
+                "funds:submissions:detail", kwargs={"pk": self.submission.id}
+            ),
+        )
+        self.assertFalse(ReviewOpinion.objects.filter(pk=opinion.pk).exists())
+        activity = Activity.objects.get(message__contains=self.activity_message)
+        self.assertEqual(activity.source, self.submission)
+        self.assertEqual(activity.user, self.user)
+        self.assertEqual(activity.visibility, TEAM)
+
+    def test_cant_delete_opinion_of_other_user(self):
+        opinion = ReviewOpinionFactory(
+            review=self.review, author__reviewer=StaffFactory()
+        )
+
+        response = self.post_page(opinion)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(ReviewOpinion.objects.filter(pk=opinion.pk).exists())
+        self.assertFalse(
+            Activity.objects.filter(message__contains=self.activity_message).exists()
+        )
 
 
 class ReviewerOpinionOrReviewTestCase(BaseViewTestCase):
