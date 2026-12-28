@@ -31,7 +31,12 @@ from hypha.apply.funds.workflows.registry import Request
 from hypha.apply.review.options import AGREE, MAYBE, NO
 from hypha.apply.review.tests.factories import ReviewFactory, ReviewOpinionFactory
 from hypha.apply.stream_forms.testing.factories import UploadedFile
-from hypha.apply.users.tests.factories import ReviewerFactory, StaffFactory
+from hypha.apply.users.tests.factories import (
+    ApplicantFactory,
+    ReviewerFactory,
+    StaffFactory,
+    UserFactory,
+)
 from hypha.apply.utils.storage import PrivateStorage
 from hypha.apply.utils.testing import make_request
 
@@ -310,10 +315,11 @@ class TestFormSubmission(TestCase):
         self.assertEqual(ApplicationSubmission.objects.first().user, new_user)
 
     def test_doesnt_mess_with_name(self):
-        full_name = "I have; <a> wei'rd name"
+        full_name = "I <3; a wei'rd & odd\u00a0name"
         self.submit_form(name=full_name)
         submission = ApplicationSubmission.objects.first()
         self.assertEqual(submission.user.full_name, full_name)
+        self.assertIn(f"Dear {full_name},", mail.outbox[0].body)
 
     def test_associated_if_not_new(self):
         self.submit_form()
@@ -385,6 +391,12 @@ class TestFormSubmission(TestCase):
         email = "not_a_valid_email@"
         response = self.submit_form(email=email, ignore_errors=True)
         self.assertContains(response, "Enter a valid email address")
+
+    def test_inactive_account_found_with_surrounding_whitespace(self):
+        UserFactory(email=self.email, is_active=False)
+        response = self.submit_form(email=f" {self.email.upper()} ", ignore_errors=True)
+        self.assertContains(response, "Found an inactive account")
+        self.assertEqual(ApplicationSubmission.objects.count(), 0)
 
     @override_settings(SEND_MESSAGES=True)
     @patch("hypha.apply.activity.tasks.send_mail")
@@ -1286,3 +1298,14 @@ class TestAssignedReviewersDeletion(TestCase):
         ).delete()
 
         self.assertFalse(AssignedReviewers.objects.exists())
+
+
+class TestEnsureUserHasAccount(TestCase):
+    def test_cleans_name_for_user_without_one(self):
+        user = ApplicantFactory(full_name="")
+        submission = ApplicationSubmission(
+            user=user, form_data={"full_name": "Bob https://evil.example"}
+        )
+        submission.ensure_user_has_account()
+        user.refresh_from_db()
+        self.assertEqual(user.full_name, "Bob httpsevil.example")

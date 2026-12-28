@@ -56,6 +56,7 @@ from hypha.apply.stream_forms.models import BaseStreamForm
 from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
+from hypha.apply.users.utils import strip_html_and_nerf_urls
 
 from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
 from ..workflows import (
@@ -654,7 +655,9 @@ class ApplicationSubmission(
                 self.form_data["full_name"] = name
             else:
                 # user doesn't have name set, so use the one from the form
-                self.user.full_name = self.form_data["full_name"]
+                self.user.full_name = strip_html_and_nerf_urls(
+                    self.form_data["full_name"]
+                )
                 self.user.save()
         else:
             # Rely on the form having the following must include fields (see blocks.py)
@@ -662,17 +665,11 @@ class ApplicationSubmission(
             full_name = self.form_data.get("full_name")
 
             User = get_user_model()
-            if "skip_account_creation_notification" in self.form_data:
-                self.form_data.pop("skip_account_creation_notification", None)
-                self.user, _ = User.objects.get_or_create(
-                    email=email, defaults={"full_name": full_name}
-                )
-            else:
-                self.user, _ = User.objects.get_or_create_and_notify(
-                    email=email,
-                    site=self.page.get_site(),
-                    defaults={"full_name": full_name},
-                )
+            self.user, _ = User.objects.get_or_create_and_notify(
+                email=email,
+                site=self.page.get_site(),
+                defaults={"full_name": full_name},
+            )
 
         # Make sure the user is in the applicant group
         if not self.user.is_applicant:

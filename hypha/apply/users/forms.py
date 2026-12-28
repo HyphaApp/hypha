@@ -8,7 +8,7 @@ from rolepermissions import roles
 from wagtail.users.forms import UserCreationForm, UserEditForm
 
 from .models import AuthSettings
-from .utils import strip_html_and_nerf_urls
+from .utils import emails_match, get_users_by_email, strip_html_and_nerf_urls
 
 User = get_user_model()
 
@@ -109,6 +109,20 @@ class CustomUserAdminFormBase:
         for field_name in ("password1", "password2"):
             if field_name in self.fields:
                 self.fields[field_name].widget.attrs["data_plain"] = True
+
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        # An unchanged address is kept as is, so a legacy account whose address
+        # is a case duplicate can still be edited, e.g. deactivated.
+        if self.instance.pk and email == self.instance.email:
+            return email
+        # Wagtail's own check only refuses an exact match, this one any case.
+        if get_users_by_email(email).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(
+                self.error_messages["duplicate_username"],
+                code="duplicate_username",
+            )
+        return email
 
 
 class GroupsModelMultipleChoiceField(forms.ModelMultipleChoiceField):
@@ -224,11 +238,18 @@ class ProfileForm(forms.ModelForm):
         return strip_html_and_nerf_urls(self.cleaned_data["full_name"])
 
     def clean_email(self):
-        email = User.objects.normalize_email(self.cleaned_data["email"])
-        # Keep the stored address when only the domain case differs, so neither
-        # that edit nor an older un-normalized address starts the change flow.
+        email = self.cleaned_data["email"]
         current_email = self.initial.get("email")
-        if email == User.objects.normalize_email(current_email):
+        if email == current_email:
+            return current_email
+        email = User.objects.normalize_email(email)
+        # A case-only change is the same address, so AccountView saves it
+        # directly, without the change flow. Keep the stored address if another
+        # legacy account has exactly the new one, it must be unique.
+        if (
+            emails_match(email, current_email)
+            and User.objects.filter(email=email).exclude(pk=self.instance.pk).exists()
+        ):
             return current_email
         return email
 

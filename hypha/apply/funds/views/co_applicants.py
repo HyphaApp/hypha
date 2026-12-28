@@ -23,7 +23,11 @@ from hypha.apply.users.models import User
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
 from hypha.apply.users.services import PasswordlessAuthService
 from hypha.apply.users.tokens import CoApplicantInviteTokenGenerator
-from hypha.apply.users.utils import get_user_by_email, humanize_timeout
+from hypha.apply.users.utils import (
+    get_user_by_email,
+    humanize_timeout,
+    is_user_already_registered,
+)
 
 from ..forms import EditCoApplicantForm, InviteCoApplicantForm
 from ..models import ApplicationSubmission, CoApplicant, CoApplicantInvite
@@ -113,8 +117,15 @@ class CoApplicantInviteAcceptView(View):
         if self.invite.status != CoApplicantInviteStatus.PENDING:
             return self.render_invalid()
 
-        self.invited_user = get_user_by_email(self.invite.invited_user_email)
-        if self.invited_user and not self.invited_user.is_active:
+        email = self.invite.invited_user_email
+        self.invited_user = get_user_by_email(email)
+        if self.invited_user is None:
+            # Several legacy accounts match, but none of them exactly. Accepting
+            # would create yet another one.
+            is_registered, _reason = is_user_already_registered(email=email)
+            if is_registered:
+                return self.render_invalid(multiple_accounts=True)
+        elif not self.invited_user.is_active:
             return self.render_invalid(account_inactive=True)
 
         return super().dispatch(request, *args, **kwargs)

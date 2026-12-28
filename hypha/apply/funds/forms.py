@@ -11,6 +11,7 @@ from wagtail.signal_handlers import disable_reference_index_auto_update
 
 from hypha.apply.categories.models import MetaTerm
 from hypha.apply.users.models import User
+from hypha.apply.users.utils import emails_match, get_users_by_email
 
 from .models import (
     ApplicationSubmission,
@@ -471,19 +472,24 @@ class InviteCoApplicantForm(forms.ModelForm):
 
     def clean_invited_user_email(self):
         email = self.cleaned_data["invited_user_email"]
-        if (
-            self.submission
-            and self.submission.user
-            and self.submission.user.email.lower() == email.lower()
+        if not self.submission:
+            return email
+
+        # Accepting the invite looks up the account by address, so refuse the
+        # address if that finds the owner or someone who is already a co-applicant.
+        accounts = get_users_by_email(email)
+        owner = self.submission.user
+        if owner and (
+            emails_match(owner.email, email) or accounts.filter(pk=owner.pk).exists()
         ):
             raise forms.ValidationError(
                 _("The submission owner can not be invited as a co-applicant.")
             )
         if (
-            self.submission
-            and CoApplicantInvite.objects.filter(
-                submission=self.submission, invited_user_email__iexact=email
+            self.submission.co_applicant_invites.filter(
+                invited_user_email__iexact=email
             ).exists()
+            or self.submission.co_applicants.filter(user__in=accounts).exists()
         ):
             raise forms.ValidationError(_("This email has already been invited."))
         return email

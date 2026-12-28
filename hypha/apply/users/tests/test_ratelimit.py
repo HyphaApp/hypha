@@ -9,6 +9,7 @@ from .factories import OAuthUserFactory, UserFactory
 
 LOGIN_URL = reverse("users:login")
 PASSWORD_RESET_URL = reverse("users:password_reset")
+PASSWORDLESS_LOGIN_URL = reverse("users:passwordless_login_signup")
 SET_PASSWORD_URL = reverse("users:set_user_password")
 
 # Default rate limit is 5/m — one more request than the limit triggers a 403.
@@ -68,6 +69,26 @@ class TestLoginViewRateLimit(TestCase):
         response = self._post_login(email=user.email.lower(), ip="10.0.0.99")
         self.assertEqual(response.status_code, 403)
 
+    def test_look_alike_spellings_share_the_limit(self):
+        """All of these log in to the same account, so they share its bucket."""
+        user = UserFactory(email="mike@example.com")
+        spellings = (
+            "mike@example.com",
+            "MIKE@EXAMPLE.COM",
+            # Kelvin sign, the login form turns it into a plain "K".
+            "mi\u212ae@example.com",
+            # Full-width m, the login form turns it into a plain "m".
+            "\uff4dike@example.com",
+            # Dotless i, uppercase it is a plain "I".
+            "m\u0131ke@example.com",
+        )
+        self.assertEqual(len(spellings), RATE_LIMIT)
+        for i, email in enumerate(spellings):
+            response = self._post_login(email=email, ip=f"10.0.0.{i}")
+            self.assertNotEqual(response.status_code, 403)
+        response = self._post_login(email=user.email, ip="10.0.0.99")
+        self.assertEqual(response.status_code, 403)
+
 
 class TestPasswordlessLoginRateLimit(TestCase):
     """`PasswordlessLoginView` inherits `LoginView`'s decorated `dispatch`.
@@ -112,6 +133,41 @@ class TestPasswordResetRateLimit(TestCase):
             self._post_reset(email=user.email)
         response = self._post_reset(email=user.email)
         self.assertEqual(response.status_code, 403)
+
+
+class TestEmailKeyRateLimit(TestCase):
+    """Views that post a plain `email` field are also rate-limited by account."""
+
+    urls = (PASSWORD_RESET_URL, PASSWORDLESS_LOGIN_URL)
+    spellings = (
+        "victim@example.com",
+        "Victim@example.com",
+        "VICTIM@EXAMPLE.COM",
+        " victim@example.com ",
+        # Dotless i, uppercase it is a plain "I".
+        "v\u0131ctim@example.com",
+    )
+
+    def _post(self, url, email, ip):
+        return self.client.post(url, data={"email": email}, REMOTE_ADDR=ip)
+
+    def test_other_spellings_share_the_limit(self):
+        self.assertEqual(len(self.spellings), RATE_LIMIT)
+        for url in self.urls:
+            with self.subTest(url=url):
+                for i, email in enumerate(self.spellings):
+                    response = self._post(url, email, ip=f"10.0.2.{i}")
+                    self.assertNotEqual(response.status_code, 403)
+                response = self._post(url, "vIcTiM@example.com", ip="10.0.2.99")
+                self.assertEqual(response.status_code, 403)
+
+    def test_missing_address_does_not_block_other_clients(self):
+        for url in self.urls:
+            with self.subTest(url=url):
+                for _ in range(RATE_LIMIT):
+                    self.client.post(url, REMOTE_ADDR="10.0.2.1")
+                response = self.client.post(url, REMOTE_ADDR="10.0.2.99")
+                self.assertNotEqual(response.status_code, 403)
 
 
 class TestSetPasswordEmailRateLimit(TestCase):
