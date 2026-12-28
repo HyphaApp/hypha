@@ -15,7 +15,7 @@ from django.contrib.postgres.search import (
     SearchVectorField,
 )
 from django.core.exceptions import PermissionDenied
-from django.db import IntegrityError, models, transaction
+from django.db import models, transaction
 from django.db.models import (
     Avg,
     Count,
@@ -56,11 +56,7 @@ from hypha.apply.stream_forms.models import BaseStreamForm
 from hypha.apply.todo.options import SUBMISSION_DRAFT
 from hypha.apply.todo.views import remove_tasks_for_user
 from hypha.apply.users.roles import APPLICANT_GROUP_NAME
-from hypha.apply.users.utils import (
-    get_user_by_email,
-    is_user_already_registered,
-    strip_html_and_nerf_urls,
-)
+from hypha.apply.users.utils import strip_html_and_nerf_urls
 
 from ..blocks import NAMED_BLOCKS, ApplicationCustomFormFieldsBlock
 from ..workflows import (
@@ -669,33 +665,11 @@ class ApplicationSubmission(
             full_name = self.form_data.get("full_name")
 
             User = get_user_model()
-            if "skip_account_creation_notification" in self.form_data:
-                self.form_data.pop("skip_account_creation_notification", None)
-                if email:
-                    # Stored stripped, else the next lookup would miss it.
-                    email = email.strip()
-                if full_name:
-                    full_name = strip_html_and_nerf_urls(full_name)
-                # Unlike get_or_create_and_notify() this accepts an inactive
-                # account. Imported applicants are not told about theirs, so
-                # accounts_cleanup may have deactivated it since the last import.
-                is_registered, _ = is_user_already_registered(email=email)
-                if is_registered:
-                    self.user = get_user_by_email(email)
-                    if self.user is None:
-                        raise IntegrityError("Found multiple account")
-                else:
-                    # Not create(), a blank email is never "registered" and
-                    # another import may add the account in the meantime.
-                    self.user, _ = User.objects.get_or_create(
-                        email=email, defaults={"full_name": full_name}
-                    )
-            else:
-                self.user, _ = User.objects.get_or_create_and_notify(
-                    email=email,
-                    site=self.page.get_site(),
-                    defaults={"full_name": full_name},
-                )
+            self.user, _ = User.objects.get_or_create_and_notify(
+                email=email,
+                site=self.page.get_site(),
+                defaults={"full_name": full_name},
+            )
 
         # Make sure the user is in the applicant group
         if not self.user.is_applicant:
