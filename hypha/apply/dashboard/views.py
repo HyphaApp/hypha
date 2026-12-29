@@ -16,7 +16,6 @@ from hypha.apply.funds.tables import (
     ReviewerSubmissionsTable,
     SubmissionsTable,
 )
-from hypha.apply.projects.filters import ProjectListFilter
 from hypha.apply.projects.models import Invoice, Project, ProjectSettings
 from hypha.apply.projects.models.invoice import DECLINED, PAID
 from hypha.apply.projects.tables import (
@@ -146,14 +145,10 @@ class AdminDashboardView(PAFReviewMixin, MyFlaggedMixin, MyTasksMixin, TemplateV
     def projects(self):
         limit = 10
         projects = Project.objects.filter(lead=self.request.user).for_table()
-        filterset = ProjectListFilter(
-            data=self.request.GET or None, request=self.request, queryset=projects
-        )
         count = projects.count()
 
         return {
             "count": count,
-            "filterset": filterset,
             "table": ProjectsDashboardTable(data=projects[:limit], prefix="project-"),
             "display_more": count > limit,
             "url": reverse("apply:projects:all"),

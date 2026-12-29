@@ -24,7 +24,6 @@ _ANONYMIZE_ONLY_FIELDS = frozenset(
 class SubmissionResultView(FilterView):
     template_name = "funds/submissions_result.html"
     filterset_class = SubmissionFilterAndSearch
-    filter_action = ""
 
     excluded_fields = settings.SUBMISSIONS_TABLE_EXCLUDED_FIELDS
 
@@ -70,7 +69,6 @@ class SubmissionResultView(FilterView):
         average_value = round(total_value / count_values) if count_values else 0
 
         return super().get_context_data(
-            filter_action=self.filter_action,
             count_values=count_values,
             total_value=total_value,
             average_value=average_value,

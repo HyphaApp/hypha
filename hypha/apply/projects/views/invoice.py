@@ -20,7 +20,6 @@ from django.views.generic import (
     CreateView,
     DeleteView,
     DetailView,
-    FormView,
     UpdateView,
     View,
 )
@@ -53,12 +52,7 @@ from hypha.apply.todo.views import (
 from hypha.apply.users.decorators import staff_or_finance_required
 from hypha.apply.utils.pdfs import html_to_pdf, merge_pdf
 from hypha.apply.utils.storage import PrivateMediaView
-from hypha.apply.utils.views import (
-    DelegateableListView,
-    DelegateableView,
-    DelegatedViewMixin,
-    ViewDispatcher,
-)
+from hypha.apply.utils.views import ViewDispatcher
 
 from ..filters import InvoiceListFilter
 from ..forms import (
@@ -150,9 +144,6 @@ class ChangeInvoiceStatusView(InvoiceAccessMixin, View):
         return {**kwargs, **extras}
 
     def get(self, *args, **kwargs):
-        form_instance = self.form_class(instance=self.object, user=self.request.user)
-        form_instance.name = self.context_name
-
         return render(self.request, self.template, self.get_context_data())
 
     def post(self, *args, **kwargs):
@@ -256,12 +247,12 @@ class DeleteInvoiceView(InvoiceAccessMixin, DeleteView):
         return self.object.project.get_absolute_url()
 
 
-class InvoiceAdminView(InvoiceAccessMixin, DelegateableView, DetailView):
-    form_views: list = []
+class InvoiceAdminView(InvoiceAccessMixin, DetailView):
+    pass
 
 
-class InvoiceApplicantView(InvoiceAccessMixin, DelegateableView, DetailView):
-    form_views: list = []
+class InvoiceApplicantView(InvoiceAccessMixin, DetailView):
+    pass
 
 
 class InvoiceView(ViewDispatcher):
@@ -497,15 +488,14 @@ class InvoicePrivateMedia(InvoiceAccessMixin, PrivateMediaView):
 
 
 @method_decorator(staff_or_finance_required, name="dispatch")
-class BatchUpdateInvoiceStatusView(DelegatedViewMixin, FormView):
+class BatchUpdateInvoiceStatusView(View):
     form_class = BatchUpdateInvoiceStatusForm
-    context_name = "batch_invoice_status_form"
     template_name: str = "application_projects/modals/batch_invoice_status_update.html"
 
     def get(self, *args, **kwargs):
         selected_ids = self.request.GET.getlist("selected_ids", "")
         invoices = Invoice.objects.filter(id__in=selected_ids)
-        form = self.form_class(user=self.request.user)  # ty: ignore[not-callable]
+        form = self.form_class(user=self.request.user)
         return render(
             self.request,
             self.template_name,
@@ -513,7 +503,7 @@ class BatchUpdateInvoiceStatusView(DelegatedViewMixin, FormView):
         )
 
     def post(self, *args, **kwargs):
-        form = self.form_class(self.request.POST, user=self.request.user)  # ty: ignore[not-callable]
+        form = self.form_class(self.request.POST, user=self.request.user)
         if form.is_valid():
             new_status = form.cleaned_data["invoice_action"]
             invoices = form.cleaned_data["invoices"]
@@ -601,10 +591,7 @@ def invoice_export_download(request: HttpRequest) -> HttpResponse:
 
 
 @method_decorator(staff_or_finance_required, name="dispatch")
-class InvoiceListView(SingleTableMixin, FilterView, DelegateableListView):
-    form_views = [
-        BatchUpdateInvoiceStatusView,
-    ]
+class InvoiceListView(SingleTableMixin, FilterView):
     filterset_class = InvoiceListFilter
     model = Invoice
     table_class = AdminInvoiceListTable

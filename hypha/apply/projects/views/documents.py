@@ -102,8 +102,6 @@ class UploadDocumentView(ProjectByIdMixin, CreateView):
 
 @method_decorator(staff_required, name="dispatch")
 class RemoveDocumentView(ProjectByIdMixin, View):
-    model = Project
-
     def delete(self, *args, **kwargs):
         self.project = self.get_object()
         self.object = get_object_or_404(

@@ -63,7 +63,6 @@ from ..models.project import (
     INTERNAL_APPROVAL,
     REQUEST_CHANGE,
     DocumentCategory,
-    PAFApprovals,
     Project,
     ProjectSettings,
 )
@@ -77,7 +76,6 @@ from .mixins import ProjectByIdMixin
 @method_decorator(staff_required, name="dispatch")
 class SendForApprovalView(ProjectByIdMixin, View):
     form_class = SetPendingForm
-    model = Project
     template_name = "application_projects/modals/send_for_approval.html"
 
     def dispatch(self, request, *args, **kwargs):
@@ -94,7 +92,6 @@ class SendForApprovalView(ProjectByIdMixin, View):
             context={
                 "form": form,
                 "project_settings": project_settings,
-                "paf_approvals": PAFApprovals.objects.filter(project=self.object),
                 "remaining_document_categories": DocumentCategory.objects.filter(
                     ~Q(packet_files__project=self.object)
                 ),
@@ -221,7 +218,6 @@ class SendForApprovalView(ProjectByIdMixin, View):
             context={
                 "form": form,
                 "project_settings": project_settings,
-                "paf_approvals": PAFApprovals.objects.filter(project=self.object),
                 "remaining_document_categories": DocumentCategory.objects.filter(
                     ~Q(packet_files__project=self.object)
                 ),
@@ -295,7 +291,6 @@ class SkipPAFApprovalProcessView(UpdateView):
 @method_decorator(login_required, name="dispatch")
 class ChangePAFStatusView(View):
     form_class = ChangePAFStatusForm
-    model = Project
     template_name = "application_projects/modals/pafstatus_update.html"
 
     def dispatch(self, request, *args, **kwargs):
@@ -542,7 +537,6 @@ class ChangePAFStatusView(View):
 @method_decorator(login_required, name="dispatch")
 class UpdateAssignApproversView(View):
     form_class = AssignApproversForm
-    model = Project
     template_name = "application_projects/modals/assign_pafapprovers.html"
 
     def dispatch(self, request, *args, **kwargs):
@@ -650,7 +644,6 @@ class UpdateAssignApproversView(View):
 
 class UpdatePAFApproversView(View):
     form_class = ApproversForm
-    model = Project
     template_name = "application_projects/modals/update_pafapprovers.html"
 
     def dispatch(self, request, *args, **kwargs):
@@ -899,7 +892,6 @@ class ProjectDetailDownloadView(ProjectByIdMixin, SingleObjectMixin, View):
         context["project_link"] = self.request.build_absolute_uri(
             self.object.get_absolute_url()
         )
-        context["contractor_name"] = self.object.user
 
         context["approvals"] = self.object.paf_approvals.all()
         context["paf_data"] = self.get_paf_data_with_field(self.object)

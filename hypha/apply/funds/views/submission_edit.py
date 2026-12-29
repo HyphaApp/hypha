@@ -514,8 +514,6 @@ def htmx_archive_unarchive_submission(request, pk):
 
 @method_decorator(staff_required, name="dispatch")
 class UpdateLeadView(View):
-    model = ApplicationSubmission
-    form_class = UpdateSubmissionLeadForm
     template = "funds/modals/update_lead_form.html"
 
     def dispatch(self, request, *args, **kwargs):
@@ -658,7 +656,6 @@ class UpdateReviewersView(View):
 
 @method_decorator(staff_required, name="dispatch")
 class UpdateAuthorView(View):
-    model = ApplicationSubmission
     form_class = UpdateAuthorForm
     template = "funds/modals/update_author_form.html"
 

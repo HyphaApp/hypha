@@ -310,7 +310,6 @@ def submissions_all(
         "filters": filters,
         "page": page,
         "submissions": page.object_list,
-        "submission_ids": [x.id for x in page.object_list],
         "show_archived": show_archived,
         "show_drafts": show_drafts,
         "selected_funds": selected_funds,
@@ -334,7 +333,6 @@ def submissions_all(
         "can_access_drafts": can_access_drafts,
         "can_bulk_archive": permissions.can_bulk_archive_submissions(request.user),
         "can_bulk_delete": permissions.can_bulk_delete_submissions(request.user),
-        "can_bulk_anonymize": permissions.can_bulk_delete_submissions(request.user),
         "can_export_submissions": permissions.can_export_submissions(request.user),
         "enable_selection": permissions.can_bulk_update_submissions(request.user),
     } | screening_decision_context(request, selected_screening_statuses)

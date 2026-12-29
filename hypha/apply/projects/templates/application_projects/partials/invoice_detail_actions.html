@@ -14,12 +14,6 @@
             >
                 {% trans "Update Status" %}
             </button>
-            <div class="modal" id="change-status">
-                <h4 class="modal__project-header-bar">{% trans "Update Invoice status" %}</h4>
-                <p>{% trans "Current status" %}: {{ object.status_display }}</p>
-                {% trans "Update Status" as update %}
-                {% include 'funds/includes/delegated_form_base.html' with form=change_invoice_status value=update %}
-            </div>
         {% else %}
             <button class="btn btn-primary btn-block" disabled>
                 {% trans "Update Status" %}

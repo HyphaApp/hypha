@@ -48,7 +48,6 @@ from ..forms import (
 from ..models.project import (
     CONTRACTING,
     INVOICING_AND_REPORTING,
-    Contract,
     ContractDocumentCategory,
     Project,
 )
@@ -58,8 +57,6 @@ from .mixins import ProjectByIdMixin
 
 @method_decorator(login_required, name="dispatch")
 class RemoveContractDocumentView(ProjectByIdMixin, View):
-    model = Project
-
     def dispatch(self, request, *args, **kwargs):
         self.project = self.get_object()
 
@@ -95,7 +92,6 @@ class RemoveContractDocumentView(ProjectByIdMixin, View):
 @method_decorator(staff_required, name="dispatch")
 class ApproveContractView(ProjectByIdMixin, View):
     form_class = ApproveContractForm
-    model = Contract
     template_name = "application_projects/modals/approve_contract.html"
 
     def get_contract_object(self):
@@ -108,12 +104,6 @@ class ApproveContractView(ProjectByIdMixin, View):
         self.object = self.get_contract_object()
         # permission
         return super().dispatch(request, *args, **kwargs)
-
-    def get_form_kwargs(self):
-        kwargs = super().get_form_kwargs()
-        kwargs["instance"] = self.object
-        kwargs.pop("user")
-        return kwargs
 
     def get(self, *args, **kwargs):
         form = self.form_class(instance=self.object)
@@ -189,7 +179,6 @@ class ApproveContractView(ProjectByIdMixin, View):
 
 @method_decorator(login_required, name="dispatch")
 class UploadContractView(ProjectByIdMixin, View):
-    model = Project
     form_class = UploadContractForm
     template_name = "application_projects/modals/upload_contract.html"
 
@@ -212,12 +201,6 @@ class UploadContractView(ProjectByIdMixin, View):
                 "object": self.project,
             },
         )
-
-    def get_form_kwargs(self):
-        kwargs = super().get_form_kwargs()
-        kwargs.pop("instance")
-        kwargs.pop("user")
-        return kwargs
 
     def get_form(self, *args, **kwargs):
         form = self.form_class(*args, **kwargs)
@@ -339,7 +322,6 @@ class UploadContractView(ProjectByIdMixin, View):
 
 @method_decorator(login_required, name="dispatch")
 class SubmitContractDocumentsView(View):
-    model = Project
     form_class = SubmitContractDocumentsForm
     template_name = "application_projects/modals/submit_contracting_documents.html"
 
@@ -414,8 +396,6 @@ class SubmitContractDocumentsView(View):
 @method_decorator(login_required, name="dispatch")
 class UploadContractDocumentView(ProjectByIdMixin, View):
     form_class = UploadContractDocumentForm
-    model = Project
-    context_name = "contract_document_form"
     template_name = "application_projects/modals/contracting_documents_upload.html"
 
     def dispatch(self, request, *args, **kwargs):

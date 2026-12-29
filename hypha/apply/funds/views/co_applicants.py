@@ -347,7 +347,6 @@ def list_coapplicant_invites(request, pk):
         context={
             "co_applicants": co_applicant_invites,
             "object": submission,
-            "invite_max_limit": settings.SUBMISSIONS_COAPPLICANT_INVITES_LIMIT,
         },
         status=200,
     )

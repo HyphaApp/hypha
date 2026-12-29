@@ -79,7 +79,6 @@ class ReportAccessMixin(UserPassesTestMixin):
     Allows access to staff members, finance users, and the project owner.
     """
 
-    model = Report
     permission_denied_message = _("You do not have permission to access this report.")
 
     def test_func(self) -> bool:
@@ -370,7 +369,6 @@ class ReportFrequencyUpdate(View):
     """
 
     form_class = ReportFrequencyForm
-    model = ReportConfig
     template_name = "reports/modals/report_frequency_config.html"
     permission_denied_message = _(
         "You do not have permission to update reporting configurations."

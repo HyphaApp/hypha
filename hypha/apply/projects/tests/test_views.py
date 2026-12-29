@@ -4,8 +4,10 @@ from io import BytesIO
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
+from django.core.files.base import ContentFile
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
+from django_file_form.models import TemporaryUploadedFile
 
 from hypha.apply.activity.adapters.activity_feed import ActivityAdapter
 from hypha.apply.activity.options import MESSAGES
@@ -182,7 +184,7 @@ class TestChangePAFStatusView(BaseViewTestCase):
         )
 
         response = self.post_page(
-            project, {"form-submitted-change_paf_status": "", "paf_status": APPROVE}
+            project, {"paf_status": APPROVE}, view_name="update_pafstatus"
         )
         self.assertEqual(response.status_code, 403)
 
@@ -413,38 +415,34 @@ class TestReviewerUserProjectDetailView(BaseProjectDetailTestCase):
 
 
 class TestRemoveDocumentView(BaseViewTestCase):
-    base_view_name = "detail"
+    base_view_name = "remove_supporting_document"
     url_name = "funds:projects:{}"
     user_factory = StaffFactory
 
-    def get_kwargs(self, instance):
-        return {"pk": instance.id}
+    def delete_document(self, project, document_pk):
+        url = self.url(None, url_kwargs={"pk": project.pk, "document_pk": document_pk})
+        return self.client.delete(url, secure=True)
 
     def test_remove_document(self):
         project = ProjectFactory()
+        document = PacketFileFactory(project=project)
+
+        response = self.delete_document(project, document.pk)
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(project.packet_files.filter(pk=document.pk).exists())
+
+    def test_cant_remove_document_of_other_project(self):
         document = PacketFileFactory()
 
-        response = self.post_page(
-            project,
-            {
-                "form-submitted-remove_document_form": "",
-                "id": document.id,
-            },
-        )
-        project.refresh_from_db()
+        response = self.delete_document(ProjectFactory(), document.pk)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertNotIn(document.pk, project.packet_files.values_list("pk", flat=True))
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(document.project.packet_files.filter(pk=document.pk).exists())
 
     def test_remove_non_existent_document(self):
-        response = self.post_page(
-            ProjectFactory(),
-            {
-                "form-submitted-remove_document_form": "",
-                "id": 1,
-            },
-        )
-        self.assertEqual(response.status_code, 200)
+        response = self.delete_document(ProjectFactory(), 1)
+        self.assertEqual(response.status_code, 404)
 
 
 class TestApplicantUploadContractView(BaseViewTestCase):
@@ -457,25 +455,26 @@ class TestApplicantUploadContractView(BaseViewTestCase):
 
     def test_owner_upload_contract(self):
         project = ProjectFactory(status=CONTRACTING, user=self.user)
-        ContractFactory(project=project)
-
-        test_doc = BytesIO(b"somebinarydata")
-        test_doc.name = "contract.pdf"
+        contract = ContractFactory(
+            project=project, signed_by_applicant=False, approver=None
+        )
+        # The file widget uploads files up front, the form then finds them by id.
+        TemporaryUploadedFile.objects.create(
+            form_id="contract-form",
+            field_name="file",
+            file_id="contract-file",
+            original_filename="contract.pdf",
+            uploaded_file=ContentFile(b"somebinarydata", name="contract.pdf"),
+        )
 
         response = self.post_page(
-            project,
-            {
-                "form-submitted-contract_form": "",
-                "file": test_doc,
-            },
+            project, {"form_id": "contract-form"}, view_name="contract_upload"
         )
         self.assertEqual(response.status_code, 200)
 
-        project.refresh_from_db()
-
-        self.assertTrue(
-            project.contracts.order_by("-created_at").first().signed_by_applicant
-        )
+        contract.refresh_from_db()
+        self.assertTrue(contract.signed_by_applicant)
+        self.assertEqual(contract.file.read(), b"somebinarydata")
 
     def test_non_owner_upload_contract(self):
         project = ProjectFactory(status=CONTRACTING)
@@ -486,10 +485,8 @@ class TestApplicantUploadContractView(BaseViewTestCase):
 
         response = self.post_page(
             project,
-            {
-                "form-submitted-contract_form": "",
-                "file": test_doc,
-            },
+            {"file": test_doc},
+            view_name="contract_upload",
         )
         self.assertEqual(response.status_code, 403)
 
@@ -573,18 +570,14 @@ class TestContractsMixin(TestCase):
         project = ProjectFactory()
         ContractFactory(project=project, signed_by_applicant=False, approver=None)
         ContractFactory(project=project, signed_by_applicant=False, approver=None)
-        latest = ContractFactory(
-            project=project, signed_by_applicant=False, approver=None
-        )
+        ContractFactory(project=project, signed_by_applicant=False, approver=None)
 
         context = self.DummyContractsView(project).get_context_data()
 
         contracts = context["contracts"]
         to_approve = context["contract_to_approve"]
-        to_sign = context["contract_to_sign"]
 
         self.assertEqual(len(contracts), 0)
-        self.assertEqual(latest, to_sign)
         self.assertIsNone(to_approve)
 
     def test_all_signed_and_unapproved_returns_latest(self):
@@ -599,11 +592,9 @@ class TestContractsMixin(TestCase):
 
         contracts = context["contracts"]
         to_approve = context["contract_to_approve"]
-        to_sign = context["contract_to_sign"]
 
         self.assertEqual(len(contracts), 0)
         self.assertEqual(latest, to_approve)
-        self.assertIsNone(to_sign)
 
     def test_mixture_of_both_latest_unsigned_and_unapproved(self):
         project = ProjectFactory()
@@ -612,18 +603,14 @@ class TestContractsMixin(TestCase):
         ContractFactory(project=project, signed_by_applicant=True, approver=user)
         ContractFactory(project=project, signed_by_applicant=False, approver=None)
         ContractFactory(project=project, signed_by_applicant=True, approver=user)
-        latest = ContractFactory(
-            project=project, signed_by_applicant=False, approver=None
-        )
+        ContractFactory(project=project, signed_by_applicant=False, approver=None)
 
         context = self.DummyContractsView(project).get_context_data()
 
         contracts = context["contracts"]
         to_approve = context["contract_to_approve"]
-        to_sign = context["contract_to_sign"]
 
         self.assertEqual(len(contracts), 2)
-        self.assertEqual(latest, to_sign)
         self.assertIsNone(to_approve)
 
     def test_mixture_of_both_latest_signed_and_unapproved(self):
@@ -641,11 +628,9 @@ class TestContractsMixin(TestCase):
 
         contracts = context["contracts"]
         to_approve = context["contract_to_approve"]
-        to_sign = context["contract_to_sign"]
 
         self.assertEqual(len(contracts), 2)
         self.assertEqual(latest, to_approve)
-        self.assertIsNone(to_sign)
 
     def test_mixture_of_both_latest_signed_and_approved(self):
         project = ProjectFactory()
@@ -660,11 +645,9 @@ class TestContractsMixin(TestCase):
 
         contracts = context["contracts"]
         to_approve = context["contract_to_approve"]
-        to_sign = context["contract_to_sign"]
 
         self.assertEqual(len(contracts), 3)
         self.assertIsNone(to_approve)
-        self.assertIsNone(to_sign)
 
 
 class TestApproveContractView(BaseViewTestCase):
@@ -706,9 +689,9 @@ class TestApproveContractView(BaseViewTestCase):
         response = self.post_page(
             project,
             {
-                "form-submitted-approve_contract_form": "",
                 "id": contract.id,
             },
+            view_name="contract_approve",
         )
         self.assertEqual(response.status_code, 200)
 
@@ -1215,16 +1198,14 @@ class TestApplicantChangeInvoiceStatus(BaseViewTestCase):
     def get_kwargs(self, instance):
         return {"pk": instance.pk}
 
-    def test_can(self):
+    def test_owner_cant(self):
         invoice = InvoiceFactory(project__user=self.user)
         response = self.post_page(
             invoice,
-            {
-                "form-submitted-change_invoice_status": "",
-                "status": CHANGES_REQUESTED_BY_STAFF,
-            },
+            {"status": CHANGES_REQUESTED_BY_STAFF},
+            view_name="invoice-update",
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 403)
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, SUBMITTED)
 
@@ -1232,10 +1213,8 @@ class TestApplicantChangeInvoiceStatus(BaseViewTestCase):
         invoice = InvoiceFactory()
         response = self.post_page(
             invoice,
-            {
-                "form-submitted-change_invoice_status": "",
-                "status": CHANGES_REQUESTED_BY_STAFF,
-            },
+            {"status": CHANGES_REQUESTED_BY_STAFF},
+            view_name="invoice-update",
         )
         self.assertEqual(response.status_code, 403)
         invoice.refresh_from_db()

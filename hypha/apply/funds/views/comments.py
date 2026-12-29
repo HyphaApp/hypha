@@ -9,10 +9,7 @@ from rolepermissions.checkers import has_object_permission
 from hypha.apply.activity.forms import CommentForm
 from hypha.apply.activity.messaging import MESSAGES, messenger
 from hypha.apply.activity.models import COMMENT
-from hypha.apply.activity.services import (
-    get_comment_count,
-    get_related_activities_for_user,
-)
+from hypha.apply.activity.services import get_comment_count
 from hypha.apply.funds.models.submissions import ApplicationSubmission
 from hypha.apply.funds.permissions import user_can_view_post_comment_form
 
@@ -25,7 +22,6 @@ def comments_view(request, pk):
     if not has_object_permission("view_comments", request.user, submission):
         raise PermissionDenied
 
-    activities = get_related_activities_for_user(submission, request.user)
     comments_count = get_comment_count(submission, request.user)
 
     form = None
@@ -64,7 +60,6 @@ def comments_view(request, pk):
     ctx = {
         "object": submission,
         "comments_count": comments_count,
-        "activities": activities,
         "form": form,
     }
     return render(
