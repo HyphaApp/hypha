@@ -9,12 +9,10 @@ import djp
 from django.core.exceptions import ImproperlyConfigured
 from environs import EnvValidationError, env
 
-from hypha.core import hookspecs
+# Importing this adds Hypha's own plugin hooks to djp, see docs/references/plugins.md.
+from hypha.core import hookspecs  # noqa: F401
 
 from .django import *  # noqa
-
-# Hypha's own plugin hooks, see docs/references/plugins.md.
-djp.pm.add_hookspecs(hookspecs)
 
 env.read_env()
 

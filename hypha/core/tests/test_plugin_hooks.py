@@ -1,11 +1,20 @@
+import os
+import subprocess
+import sys
 from unittest.mock import patch
 
 import djp
 from django.conf import settings
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from hypha.apply.funds.blocks import EmailBlock, FullNameBlock, TitleBlock
+from hypha.apply.funds.blocks import (
+    EmailBlock,
+    FullNameBlock,
+    TitleBlock,
+    ValueBlock,
+)
+from hypha.apply.funds.models import Round
 from hypha.apply.funds.tests.factories import (
     ApplicationSubmissionFactory,
     LabFactory,
@@ -156,12 +165,56 @@ class TestPluginHooks(TestCase):
         self.assertEqual(list(review.get_form_fields()), fields)
 
 
-class HideTitlePlugin:
-    """Hides the title field, without setting it server side."""
+class TestCopyOpenCallSubmission(TestCase):
+    def setUp(self):
+        self.submission = ApplicationSubmissionFactory(
+            status="com_open_call", form_data__title="My title"
+        )
+        self.title_id = title_field_id(self.submission.form_fields)
+
+    def get_initial(self):
+        # Load the round as a request does, the factory's one has a cached parent.
+        round_page = Round.objects.get(id=self.submission.round_id)
+        return round_page.get_initial_data_open_call_submission(self.submission.id)
+
+    def test_title_copied(self):
+        self.assertEqual(self.get_initial()[self.title_id], "My title (please edit)")
+
+    def test_no_title(self):
+        self.submission.form_data.pop("title")
+        self.submission.save()
+        self.submission.refresh_from_db()
+        self.assertIsNone(self.submission.title)
+        initial = self.get_initial()
+        self.assertTrue(initial)
+        self.assertNotIn(self.title_id, initial)
+
+
+class TestSettingsError(SimpleTestCase):
+    def test_settings_error_not_masked(self):
+        """Django imports failing settings twice, hooks must only be added once."""
+        result = subprocess.run(
+            [sys.executable, "manage.py", "check"],
+            cwd=settings.BASE_DIR,
+            env={
+                **os.environ,
+                "DJANGO_SETTINGS_MODULE": "hypha.settings.test",
+                "REVIEW_OTHERS_VISIBLE": "bogus",
+            },
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("REVIEW_OTHERS_VISIBLE must be", result.stderr)
+        self.assertNotIn("already registered", result.stderr)
+
+
+class HideTitleAndValuePlugin:
+    """Hides the title and value fields, without setting them server side."""
 
     @djp.hookimpl
     def form_field_hidden(self, form, block, struct_value):
-        if isinstance(block, TitleBlock):
+        if isinstance(block, (TitleBlock, ValueBlock)):
             return True
 
 
@@ -169,7 +222,7 @@ class HideTitlePlugin:
 class TestHiddenFieldsOnEdit(TestCase):
     """Editing replaces form data with the posted fields, as documented in
     docs/references/plugins.md: a hidden field's stored value is dropped
-    unless a submission_clean plugin sets it again."""
+    unless a submission_clean plugin sets it again. Only the title is kept."""
 
     def setUp(self):
         self.user = ApplicantFactory()
@@ -179,23 +232,38 @@ class TestHiddenFieldsOnEdit(TestCase):
         )
         self.submission.refresh_from_db()
 
-    def post_edit(self):
+    def post_edit(self, action="submit"):
         data = prepare_form_data(self.submission)
         data.pop(title_field_id(self.submission.form_fields))
         response = self.client.post(
             reverse("funds:submissions:edit", args=(self.submission.id,)),
-            {"submit": True, **data},
+            {action: True, **data},
         )
         self.assertEqual(response.status_code, 302)
         self.submission.refresh_from_db()
 
-    def test_hidden_value_dropped(self, messenger):
-        self.assertEqual(self.submission.form_data["title"], "Stored title")
-        register(self, HideTitlePlugin)
+    def test_hidden_value_dropped_but_title_kept(self, messenger):
+        self.assertTrue(self.submission.form_data["value"])
+        register(self, HideTitleAndValuePlugin)
         self.post_edit()
         form_data = self.submission.live_revision.form_data
-        self.assertNotIn("title", form_data)
-        self.assertNotIn(title_field_id(self.submission.form_fields), form_data)
+        self.assertNotIn("value", form_data)
+        self.assertNotIn(field_id(self.submission.form_fields, ValueBlock), form_data)
+        self.assertEqual(form_data["title"], "Stored title")
+        self.assertEqual(self.submission.title, "Stored title")
+
+    def test_hidden_title_kept_in_draft(self, messenger):
+        register(self, HideTitleAndValuePlugin)
+        self.post_edit(action="save")
+        draft = self.submission.draft_revision
+        self.assertNotEqual(draft, self.submission.live_revision)
+        self.assertEqual(draft.form_data["title"], "Stored title")
+
+        # Submitting keeps the title of the open draft.
+        draft.form_data["title"] = "Draft title"
+        draft.save()
+        self.post_edit()
+        self.assertEqual(self.submission.title, "Draft title")
 
     def test_submission_clean_sets_hidden_value(self, messenger):
         register(self, TitlePlugin)

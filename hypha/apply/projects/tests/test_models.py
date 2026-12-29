@@ -50,6 +50,13 @@ class TestProjectModel(TestCase):
         project = Project.create_from_submission(submission, title="Hardware")
         self.assertEqual(project.title, "Hardware")
 
+    def test_create_from_submission_without_title(self):
+        submission = ApplicationSubmissionFactory()
+        submission.form_data.pop("title")
+        self.assertIsNone(submission.title)
+        project = Project.create_from_submission(submission)
+        self.assertEqual(project.title, submission.public_id)
+
     def test_submission_can_have_multiple_projects(self):
         submission = ApplicationSubmissionFactory()
         first = Project.create_from_submission(submission, title="Hardware")

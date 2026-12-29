@@ -172,7 +172,14 @@ class BaseSubmissionEditView(UpdateView):
             An `HttpResponse` depending on the actions taken in the edit view
         """
 
-        self.object.form_data = form.cleaned_data
+        form_data = form.cleaned_data
+        # Keep the stored title when a plugin hides the title field, a submission
+        # should not lose its title on edit. Plugins can still change it.
+        title_id = self.object.named_blocks.get("title")
+        if title_id and title_id not in form.fields:
+            if title := self.object.data(title_id):
+                form_data[title_id] = title
+        self.object.form_data = form_data
 
         is_draft = self.object.status == DRAFT_STATE
 

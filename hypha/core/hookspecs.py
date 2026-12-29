@@ -1,11 +1,14 @@
 """Hypha's own djp plugin hooks.
 
-Added to djp's plugin manager in settings, so plugins implement them with
-`@djp.hookimpl` like djp's own hooks. See docs/references/plugins.md.
+Added to djp's plugin manager when this module is imported, so plugins implement
+them with `@djp.hookimpl` like djp's own hooks. See docs/references/plugins.md.
 
 This module is imported from settings: do not import Django or Hypha code here.
 """
 
+import sys
+
+import djp
 from djp.hookspecs import hookspec
 
 
@@ -21,7 +24,7 @@ def form_field_hidden(form, block, struct_value):
     e.g. with the submission_clean hook. This includes edits: editing a
     submission replaces its form data with the posted fields, so a hidden
     field's stored value is dropped unless the plugin sets it again on every
-    edit.
+    edit. Only a hidden title is kept, unless the plugin changes it.
 
     Args:
         form: The object building the form: a round, lab or fund page, or an
@@ -45,3 +48,8 @@ def submission_clean(submission):
     Args:
         submission: The ApplicationSubmission.
     """
+
+
+# Done here and not in settings: Django imports the settings again if they fail to
+# load, and adding the same hooks twice raises an error that hides the real one.
+djp.pm.add_hookspecs(sys.modules[__name__])
