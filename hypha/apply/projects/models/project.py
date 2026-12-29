@@ -381,7 +381,8 @@ class Project(BaseStreamForm, AccessFormData, models.Model):
         return Project.objects.create(
             submission=submission,
             user=submission.user,
-            title=title if title else submission.title,
+            # Plugins can hide the title field, so there might be no title.
+            title=title or submission.title or str(submission.application_id_nc),
             status=status,
             lead=lead if lead else None,
             proposed_end=end_date,

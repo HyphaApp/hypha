@@ -334,7 +334,7 @@ class StreamFieldUUIDFactory(wagtail_factories.StreamFieldFactory):
             elif name == "multiple":
                 multiples[attr] = value
             else:
-                extras[name] = {attr: value}
+                extras[name][attr] = value
 
         defined_both = set(exclusions) & set(multiples)
         if defined_both:

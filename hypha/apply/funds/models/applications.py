@@ -571,9 +571,9 @@ class RoundBase(WorkflowStreamForm, SubmittableStreamForm):
                 and self.get_parent() == submission.page
             ):
                 title_block_id = submission.named_blocks.get("title")
-                if title_block_id:
-                    field_data = submission.data(title_block_id)
-                    initial_values[title_block_id] = field_data + _(" (please edit)")
+                # Plugins can hide the title field, so there might be no title.
+                if title_block_id and (title := submission.data(title_block_id)):
+                    initial_values[title_block_id] = title + _(" (please edit)")
 
                 for field_id in submission.first_group_normal_text_blocks:
                     field_data = submission.data(field_id)
