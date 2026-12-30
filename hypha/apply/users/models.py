@@ -27,6 +27,7 @@ from .roles import (
 from .utils import (
     get_user_by_email,
     is_user_already_registered,
+    oauth_required,
     send_activation_email,
     strip_html_and_nerf_urls,
 )
@@ -257,7 +258,14 @@ class User(AbstractUser):
         # False) are saved with an empty password, which Django considers
         # usable. Treat it as unusable so they are offered "Set password" rather
         # than "Change password" (which asks for an old password they never had).
-        return bool(self.password) and super().has_usable_password()
+        #
+        # Users that must log in with OAuth can not use a password either. It is
+        # kept, so it works again if they no longer have to.
+        return (
+            bool(self.password)
+            and super().has_usable_password()
+            and not oauth_required(self.email)
+        )
 
     def get_full_name(self):
         return self.full_name.strip()

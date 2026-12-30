@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.crypto import get_random_string
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import get_text_list
 from django.utils.timesince import timesince
 from django.utils.translation import gettext as _
 from django_ratelimit.core import _get_ip
@@ -99,6 +100,73 @@ def can_use_oauth_check(user):
         # Anonymous user or setting not defined
         pass
     return False
+
+
+def get_configured_oauth_providers() -> dict[str, list[str]]:
+    """Return the domain whitelist of each fully configured OAuth provider."""
+    providers = {}
+    if (
+        settings.SOCIAL_AUTH_GOOGLE_OAUTH2_KEY
+        and settings.SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET
+    ):
+        providers["Google"] = settings.SOCIAL_AUTH_GOOGLE_OAUTH2_WHITELISTED_DOMAINS
+    if (
+        settings.SOCIAL_AUTH_OKTA_OAUTH2_KEY
+        and settings.SOCIAL_AUTH_OKTA_OAUTH2_SECRET
+        and settings.SOCIAL_AUTH_OKTA_OAUTH2_API_URL
+    ):
+        providers["Okta"] = settings.SOCIAL_AUTH_OKTA_OAUTH2_WHITELISTED_DOMAINS
+    return providers
+
+
+def force_oauth_enabled() -> bool:
+    """
+    Whether there can be users that must log in with OAuth. Most sites do not use
+    OAuth, check this before doing any work just to find an email address.
+    """
+    return bool(
+        settings.SOCIAL_AUTH_FORCE_OAUTH_DOMAINS and get_configured_oauth_providers()
+    )
+
+
+def get_required_oauth_providers(email: str) -> list[str]:
+    """
+    Return the names of the OAuth providers the owner of `email` must log in
+    with, empty if they may log in any way they like.
+
+    Only looks at the domain of the address, so telling a visitor about the
+    result does not reveal whether there is an account. Providers that the user
+    could not log in with, not fully configured or not accepting the domain,
+    are skipped. That way nobody is locked out.
+    """
+    if not force_oauth_enabled():
+        return []
+
+    # Domains are case insensitive, as when social_core checks the whitelist.
+    domain = email.split("@")[-1].lower()
+    if domain not in {d.lower() for d in settings.SOCIAL_AUTH_FORCE_OAUTH_DOMAINS}:
+        return []
+
+    return [
+        name
+        for name, whitelist in get_configured_oauth_providers().items()
+        # An empty whitelist accepts all domains.
+        if not whitelist or domain in {d.lower() for d in whitelist}
+    ]
+
+
+def oauth_required(email: str) -> bool:
+    """Whether the owner of `email` must log in with OAuth."""
+    return bool(get_required_oauth_providers(email))
+
+
+def oauth_required_message(email: str) -> str:
+    return _(
+        "Users with an @{domain} email address must log in with {providers}."
+    ).format(
+        domain=email.split("@")[-1].lower(),
+        providers=get_text_list(get_required_oauth_providers(email), _("or")),
+    )
 
 
 def get_email_context(user=None, site=None, **extra):

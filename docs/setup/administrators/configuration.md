@@ -175,7 +175,25 @@ Staff can log in with Google or Okta accounts. A login button for each provider 
 
 List, default empty.
 
-E-mail domains of your staff, e.g. `example.org`. Used as the default for the OAuth whitelists below.
+E-mail domains of your staff, e.g. `example.org`. Used as the default for the OAuth whitelists and `SOCIAL_AUTH_FORCE_OAUTH_DOMAINS` below.
+
+### `SOCIAL_AUTH_FORCE_OAUTH_DOMAINS`
+
+List, default `STAFF_EMAIL_DOMAINS`.
+
+Users with an e-mail address in these domains must log in with OAuth, also if they have not done so before. Passwords, passwordless login and signup, activation links and passkeys are refused for these users. Other users are not affected.
+
+A domain is only affected if a provider below accepts it and is fully configured: key and secret, for Okta also the API URL. Set to an empty list to let all users choose how to log in.
+
+!!! warning "Check e-mail addresses first"
+    The first time a user logs in with OAuth, their account is found by e-mail address. If the provider returns another address than the one in Hypha, e.g. `jane.doe@example.org` instead of `jane@example.org`, a new account without roles is created and the user can not log in to the old one.
+
+    Before this takes effect, compare the addresses of the affected users with those at the provider and correct them in Hypha. Set `SOCIAL_AUTH_FORCE_OAUTH_DOMAINS` to an empty list until that is done.
+
+- Affected users that did not log in with OAuth are logged out when this takes effect.
+- Affected users can not log in while the provider is unavailable. Keep a superuser with an address in another domain, or set this to an empty list to make the other login methods work again. Existing passwords and passkeys are kept.
+- Users disabled at the provider can no longer log in, but stay logged in until their session ends, see `SOCIAL_AUTH_MAX_SESSION_LENGTH`. Deactivate the user in Hypha to end access at once.
+- Users can not change their e-mail address to one in an affected domain. An administrator can do it for them, after that they must log in with OAuth.
 
 ### Google
 
