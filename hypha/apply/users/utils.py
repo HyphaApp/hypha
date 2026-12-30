@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import nh3
 from django.conf import settings
-from django.contrib.auth import SESSION_KEY, get_user_model
+from django.contrib.auth import BACKEND_SESSION_KEY, SESSION_KEY, get_user_model
 from django.contrib.sessions.models import Session
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
@@ -236,6 +236,22 @@ def get_redirect_url(
         require_https=request.is_secure(),
     )
     return redirect_to if url_is_safe else ""
+
+
+def has_passed_two_factor(request) -> bool:
+    """
+    Whether the session of a logged in user satisfies ENFORCE_TWO_FACTOR.
+
+    Passkeys and OAuth providers count as a second factor of their own, so those
+    sessions pass without a verification code from a 2FA device. Only how this
+    session was logged in counts, a linked OAuth account or a registered passkey
+    must not let a login with just a password or an emailed link through.
+    """
+    return bool(
+        request.session.get(BACKEND_SESSION_KEY, "").startswith("social_core.")
+        or request.user.is_verified()
+        or request.session.get("passkey_authenticated")
+    )
 
 
 def generate_numeric_token(length=6):

@@ -129,7 +129,7 @@ The "Remember me" checkbox is hidden if `SESSION_COOKIE_AGE` is larger than `SES
 
 Boolean, default `false`.
 
-Require all users to set up two-factor authentication (2FA). Users without 2FA are sent to the 2FA setup page after login. Users that log in with a passkey are exempt since passkeys are at least as secure.
+Require all users to set up two-factor authentication (2FA). Users without 2FA are sent to the 2FA setup page after login. Users that log in with a passkey are exempt since passkeys are at least as secure. Users that log in with Google or Okta are also exempt, but having a linked Google or Okta account is not enough: the same user needs 2FA when logging in with a password or an emailed link.
 
 See [Two-factor authentication](../../references/security2fa.md).
 
@@ -147,7 +147,7 @@ Users can log in with passkeys (WebAuthn). Passkeys are only enabled in producti
 
 String, default `5/m`.
 
-Rate limit for forms and endpoints that can be abused: login, passwordless login, password reset and change, 2FA, passkeys, application submission, comments and the API. The format is `<number>/<period>` where period is `s`, `m`, `h` or `d`, e.g. `10/m` for ten requests per minute.
+Rate limit for forms and endpoints that can be abused: login, passwordless login, password reset and change, confirming access, 2FA, passkeys, application submission, comments and the API. The format is `<number>/<period>` where period is `s`, `m`, `h` or `d`, e.g. `10/m` for ten requests per minute.
 
 ### Elevated mode
 

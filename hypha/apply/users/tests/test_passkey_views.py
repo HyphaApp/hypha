@@ -719,7 +719,7 @@ class TestPasskeyElevationRequiredForOAuthUsers(TestCase):
 class TestPasskeyMiddlewareBypass(TestCase):
     def test_passkey_session_flag_bypasses_2fa_enforcement(self):
         user = UserFactory()
-        self.client.force_login(user)
+        self.client.force_login(user, backend=settings.CUSTOM_AUTH_BACKEND)
         session = self.client.session
         session["passkey_authenticated"] = True
         session.save()
@@ -730,7 +730,7 @@ class TestPasskeyMiddlewareBypass(TestCase):
 
     def test_without_passkey_flag_unverified_user_is_blocked(self):
         user = UserFactory()
-        self.client.force_login(user)
+        self.client.force_login(user, backend=settings.CUSTOM_AUTH_BACKEND)
         # No passkey_authenticated flag and no OTP device
 
         response = self.client.get(settings.LOGIN_REDIRECT_URL, follow=True)
