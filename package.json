@@ -31,7 +31,7 @@
     "daisyui": "^5.8.3",
     "htmx-ext-multi-swap": "^2.0.2",
     "htmx.org": "^2.0.11",
-    "nodemon": "^3.1.14",
+    "nodemon": "^3.1.15",
     "npm-run-all2": "^9.1.0"
   },
   "scripts": {
