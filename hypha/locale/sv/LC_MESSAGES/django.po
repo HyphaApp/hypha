@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-23 17:23+0000\n"
-"PO-Revision-Date: 2026-12-31 17:53+0000\n"
+"PO-Revision-Date: 2026-12-31 18:52+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/hypha/hypha-core/"
@@ -3050,7 +3050,7 @@ msgstr "Ansökningsomgångar och förseglade ansökningsomgångar"
 
 #: hypha/apply/funds/admin_helpers.py:86
 msgid "state"
-msgstr "tillstånd"
+msgstr "status"
 
 #: hypha/apply/funds/admin_helpers.py:91 hypha/apply/funds/tables.py:479
 #: hypha/apply/funds/templates/funds/includes/round-block-listing.html:22
