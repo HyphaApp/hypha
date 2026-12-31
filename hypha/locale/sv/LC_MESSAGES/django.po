@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-23 17:23+0000\n"
-"PO-Revision-Date: 2026-12-30 10:12+0000\n"
+"PO-Revision-Date: 2026-12-31 17:53+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/hypha/hypha-core/"
@@ -11429,18 +11429,18 @@ msgstr "Filtrera %(title)s"
 
 #: hypha/templates/cotton/modal/confirm.html:7
 msgid "delete"
-msgstr "delete"
+msgstr "radera"
 
 #: hypha/templates/cotton/modal/confirm.html:7
 msgid "anonymize"
-msgstr "anonymize"
+msgstr "anonymisera"
 
 #: hypha/templates/cotton/modal/confirm.html:24
 msgid ""
 "Type <pre class=\"badge badge-soft badge-neutral\">delete</pre> below to "
 "confirm"
 msgstr ""
-"Skriv <pre class=\"badge badge-soft badge-neutral\">delete</pre> nedan för "
+"Skriv <pre class=\"badge badge-soft badge-neutral\">radera</pre> nedan för "
 "att bekräfta"
 
 #: hypha/templates/cotton/modal/confirm.html:25
@@ -11448,7 +11448,7 @@ msgid ""
 "Type <pre class=\"badge badge-soft badge-neutral\">anonymize</pre> below to "
 "confirm"
 msgstr ""
-"Skriv <pre class=\"badge badge-soft badge-neutral\">anonymize</pre> nedan "
+"Skriv <pre class=\"badge badge-soft badge-neutral\">anonymisera</pre> nedan "
 "för att bekräfta"
 
 #: hypha/templates/cotton/modal/header.html:11
