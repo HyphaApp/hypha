@@ -21,7 +21,7 @@
   ],
   "devDependencies": {
     "@alpinejs/focus": "^3.17.5",
-    "@babel/cli": "^8.1.4",
+    "@babel/cli": "^8.1.8",
     "@babel/core": "^8.1.4",
     "@babel/preset-env": "^8.1.4",
     "@biomejs/biome": "^2.6.8",
