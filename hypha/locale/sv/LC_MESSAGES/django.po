@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-23 17:23+0000\n"
-"PO-Revision-Date: 2026-12-31 18:52+0000\n"
+"PO-Revision-Date: 2027-01-02 11:44+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/hypha/hypha-core/"
@@ -71,8 +71,8 @@ msgstr "Öppnade ansökan medan den fortfarande var förseglad"
 msgid ""
 "{opinion.opinion_display}s with {opinion.review.author}s review of {source}"
 msgstr ""
-"{opinion.opinion_display}s med {opinion.review.author}s granskning av "
-"{source}"
+"Granskningsyttrande om {opinion.review.author}s granskning av {source}: "
+"{opinion.opinion_display}"
 
 #: hypha/apply/activity/adapters/activity_feed.py:48
 #, python-brace-format
@@ -476,8 +476,8 @@ msgid ""
 "{user} {opinion.opinion_display}s with {opinion.review.author}s review of "
 "<{link}|{source.title_text_display}>"
 msgstr ""
-"{user}: {opinion.opinion_display}s yttrande om {opinion.review.author}s "
-"granskning av <{link}|{source.title_text_display}>"
+"{user} har lämnat ett yttrande om {opinion.review.author}s granskning av <"
+"{link}|{source.title_text_display}>: {opinion.opinion_display}"
 
 #: hypha/apply/activity/adapters/slack.py:71
 #, python-brace-format
@@ -909,11 +909,11 @@ msgstr "bytte fas för flera poster"
 
 #: hypha/apply/activity/options.py:16
 msgid "sent determination outcome"
-msgstr "skickade beslutsutfall"
+msgstr "skickade besked om beslut"
 
 #: hypha/apply/activity/options.py:19
 msgid "sent batch determination outcome"
-msgstr "skickade beslutsutfall för flera poster"
+msgstr "skickade besked om beslut för flera ansökningar"
 
 #: hypha/apply/activity/options.py:21
 msgid "invited to proposal"
@@ -1017,7 +1017,7 @@ msgstr "godkände projektet"
 
 #: hypha/apply/activity/options.py:52
 msgid "assign project form approver"
-msgstr "tilldela godkännare för projektformuläret"
+msgstr "tilldelade en godkännare för projektformuläret"
 
 #: hypha/apply/activity/options.py:53
 msgid "approved project form"
@@ -1057,7 +1057,7 @@ msgstr "ändrade fakturans status"
 
 #: hypha/apply/activity/options.py:65
 msgid "approve invoice"
-msgstr "godkänn fakturan"
+msgstr "godkände fakturan"
 
 #: hypha/apply/activity/options.py:66
 msgid "deleted invoice"
@@ -1125,15 +1125,15 @@ msgstr "arkiverade ansökan"
 
 #: hypha/apply/activity/options.py:92
 msgid "unarchived submission"
-msgstr "avarkiverade ansökan"
+msgstr "tog ut ansökan ur arkivet"
 
 #: hypha/apply/activity/options.py:93
 msgid "remove task"
-msgstr "ta bort uppgift"
+msgstr "tog bort uppgiften"
 
 #: hypha/apply/activity/options.py:94
 msgid "invite co-applicant"
-msgstr "bjud in medsökande"
+msgstr "bjöd in en medsökande"
 
 #: hypha/apply/activity/options.py:95
 msgid "updated author"
@@ -2720,7 +2720,7 @@ msgstr "Förslagsformulär"
 
 #: hypha/apply/determinations/options.py:11
 msgid "More information requested"
-msgstr "Mer information begärd"
+msgstr "Mer information har begärts"
 
 #: hypha/apply/determinations/templates/determinations/base_determination_form.html:3
 msgid "Edit a Determination"
@@ -2796,8 +2796,8 @@ msgstr "Lägg till beslut för flera ansökningar"
 msgid "Determining %(submission_count)s submission as \"%(action_name)s\""
 msgid_plural ""
 "Determining %(submission_count)s submissions as \"%(action_name)s\""
-msgstr[0] "Avgör %(submission_count)s ansökan som ”%(action_name)s”"
-msgstr[1] "Avgör %(submission_count)s ansökningar som ”%(action_name)s”"
+msgstr[0] "Beslut om %(submission_count)s ansökan: ”%(action_name)s”"
+msgstr[1] "Beslut om %(submission_count)s ansökningar: ”%(action_name)s”"
 
 #: hypha/apply/determinations/templates/determinations/batch_determination_form.html:46
 msgid ""
@@ -3271,8 +3271,8 @@ msgid ""
 "Enable same access level to these sections. Example: View role + Contracting "
 "= read-only contracting access."
 msgstr ""
-"Aktivera samma åtkomstnivå för dessa avsnitt. Exempel: rollen Visa + Avtal = "
-"skrivskyddad åtkomst till avtalsfasen."
+"Använd samma åtkomstnivå för dessa avsnitt. Exempel: rollen Visa + Avtal = "
+"skrivskyddad åtkomst till avtalsavsnittet."
 
 #: hypha/apply/funds/forms.py:480
 msgid "The submission owner can not be invited as a co-applicant."
@@ -4017,11 +4017,13 @@ msgstr "Användaren kan redigera i den aktuella fasen"
 
 #: hypha/apply/funds/permissions.py:166
 msgid "Staff is set to alter archive"
-msgstr "Personalen har behörighet att ändra arkivstatus"
+msgstr "Personalen har behörighet att arkivera och avarkivera ansökningar"
 
 #: hypha/apply/funds/permissions.py:168
 msgid "Staff Admin is set to alter archive"
-msgstr "Personaladministratören har behörighet att ändra arkivstatus"
+msgstr ""
+"Personaladministratören har behörighet att arkivera och avarkivera "
+"ansökningar"
 
 #: hypha/apply/funds/permissions.py:169 hypha/apply/funds/permissions.py:287
 #: hypha/apply/funds/permissions.py:295 hypha/apply/funds/permissions.py:311
@@ -5259,8 +5261,8 @@ msgid ""
 "* Total %(submission_count)s but %(count_diff)s submission(s) lack requested "
 "amount fields or data and are not included."
 msgstr ""
-"* Totalt %(submission_count)s, men %(count_diff)s ansökningar saknar begärda "
-"beloppsfält eller uppgifter och ingår därför inte."
+"* Antalet ansökningar är totalt %(submission_count)s. Av dem ingår %"
+"(count_diff)s inte eftersom de saknar begärda beloppsfält eller uppgifter."
 
 #: hypha/apply/funds/templates/funds/submissions_result.html:53
 #, python-format
@@ -5268,8 +5270,8 @@ msgid ""
 "%(count)s anonymized submission(s) are excluded because the active filter "
 "does not apply to anonymized data."
 msgstr ""
-"%(count)s anonymiserade ansökningar har uteslutits eftersom det aktiva "
-"filtret inte gäller anonymiserade uppgifter."
+"Antalet anonymiserade ansökningar som har uteslutits eftersom det aktiva "
+"filtret inte gäller anonymiserade uppgifter är %(count)s."
 
 #: hypha/apply/funds/templates/funds/tables/table.html:24
 #: hypha/apply/projects/templates/application_projects/tables/table.html:18
@@ -5468,9 +5470,10 @@ msgid ""
 "the Results view. All draft submissions will be deleted. This action cannot "
 "be undone."
 msgstr ""
-"Vill du verkligen anonymisera %(count)s ansökningar? Personuppgifterna tas "
-"bort och ansökningarna blir endast åtkomliga via statistik i resultatvyn. "
-"Alla ansökningsutkast raderas. Åtgärden kan inte ångras."
+"Vill du verkligen anonymisera det här antalet ansökningar (%(count)s)? "
+"Personuppgifterna tas bort och ansökningarna blir endast åtkomliga via "
+"statistik i resultatvyn. Alla ansökningsutkast raderas. Åtgärden kan inte "
+"ångras."
 
 #: hypha/apply/funds/templates/submissions/bulk_archive_confirm.html:11
 msgid "Archive submissions"
@@ -5483,9 +5486,9 @@ msgid ""
 "submissions will be hidden from the main list and cannot be edited. "
 "Submissions can be unarchived at any time."
 msgstr ""
-"Vill du verkligen arkivera %(count)s ansökningar? Arkiverade ansökningar "
-"döljs i huvudlistan och kan inte redigeras. Du kan avarkivera dem när som "
-"helst."
+"Vill du verkligen arkivera det här antalet ansökningar (%(count)s)? "
+"Arkiverade ansökningar döljs i huvudlistan och kan inte redigeras. Du kan "
+"avarkivera dem när som helst."
 
 #: hypha/apply/funds/templates/submissions/bulk_delete_confirm.html:4
 msgid "Delete applications"
@@ -5497,8 +5500,8 @@ msgid ""
 "Are you sure you want to permanently delete %(count)s submission(s)? All "
 "data will be permanently removed. This action cannot be undone."
 msgstr ""
-"Vill du verkligen radera %(count)s ansökningar permanent? Alla uppgifter tas "
-"bort permanent. Åtgärden kan inte ångras."
+"Vill du verkligen radera det här antalet ansökningar (%(count)s) permanent? "
+"Alla uppgifter tas bort permanent. Åtgärden kan inte ångras."
 
 #: hypha/apply/funds/templates/submissions/partials/export-submission-button.html:9
 msgid "Submissions: Export as CSV"
@@ -5545,7 +5548,9 @@ msgstr "Ansökningar: skapa nedladdningsbar CSV"
 #: hypha/apply/funds/templates/submissions/partials/export-submission-button.html:64
 #: hypha/apply/projects/templates/application_projects/partials/export-invoice-button.html:64
 msgid "Generation failed, click to retry generating downloadable CSV"
-msgstr "Det gick inte att skapa filen. Klicka för att försöka igen."
+msgstr ""
+"Det gick inte att skapa CSV-filen för nedladdning. Klicka för att försöka "
+"igen."
 
 #: hypha/apply/funds/templates/submissions/partials/export-submission-button.html:66
 #: hypha/apply/projects/templates/application_projects/partials/export-invoice-button.html:66
@@ -5904,7 +5909,7 @@ msgstr "Klar för diskussion"
 
 #: hypha/apply/funds/workflows/constants.py:77
 msgid "More Information Requested"
-msgstr "Mer information begärd"
+msgstr "Mer information har begärts"
 
 #: hypha/apply/funds/workflows/constants.py:81
 #: hypha/apply/funds/workflows/definitions/double_stage.py:165
@@ -6187,7 +6192,7 @@ msgstr "Öppen extern granskning (ångra)"
 #: hypha/apply/funds/workflows/definitions/single_stage_external.py:159
 #: hypha/apply/funds/workflows/definitions/single_stage_same.py:112
 msgid "Accept but additional info required"
-msgstr "Godkänn men begär ytterligare information"
+msgstr "Godkänn med krav på ytterligare information"
 
 #: hypha/apply/funds/workflows/definitions/double_stage.py:312
 msgid "Final Determination"
@@ -7026,8 +7031,8 @@ msgid ""
 "Project form reviewer-roles users can update next approval approvers if any "
 "approvers assigned"
 msgstr ""
-"Användare med granskarroller för projektformuläret kan uppdatera nästa "
-"godkännandes godkännare om sådana har tilldelats"
+"Användare med granskarroller för projektformuläret kan ändra vilka som ska "
+"godkänna nästa steg, om godkännare har tilldelats"
 
 #: hypha/apply/projects/permissions.py:169
 msgid "Project form reviewer-roles users can update approvers"
@@ -7128,8 +7133,8 @@ msgid ""
 "Project form approvers can access the project in Draft, Approval state and "
 "after approval state"
 msgstr ""
-"Godkännare av projektformuläret kan komma åt projektet i utkast, under "
-"godkännande och efter godkännande"
+"De som godkänner projektformuläret har åtkomst till projektet i utkastläget, "
+"i godkännandeläget och efter godkännandet"
 
 #: hypha/apply/projects/permissions.py:395
 msgid "Superuser can view all documents"
@@ -7870,8 +7875,8 @@ msgstr "Uppdatera fakturastatus"
 #, python-format
 msgid "%(counter)s invoice selected"
 msgid_plural "%(counter)s invoices selected"
-msgstr[0] "%(counter)s faktura vald"
-msgstr[1] "%(counter)s fakturor valda"
+msgstr[0] "%(counter)s vald faktura"
+msgstr[1] "%(counter)s valda fakturor"
 
 #: hypha/apply/projects/templates/application_projects/modals/contracting_documents_upload.html:2
 msgid "Upload contracting documents"
@@ -8809,7 +8814,7 @@ msgstr "Totalpoäng"
 
 #: hypha/apply/review/views.py:437
 msgid "Revision"
-msgstr "Revision"
+msgstr "Version"
 
 #: hypha/apply/review/views.py:477
 msgid "Current"
@@ -10221,7 +10226,7 @@ msgid ""
 "This link will only remain active for %(timeout)s and will lead you to "
 "profile page after verification."
 msgstr ""
-"Länken är giltig i %(timeout)s och tar dig till profilsidan efter "
+"Länken är endast giltig i %(timeout)s och tar dig till profilsidan efter "
 "verifieringen."
 
 #: hypha/apply/users/templates/users/email_change/done.html:4
@@ -10353,8 +10358,8 @@ msgid ""
 "If you did not log in, please contact us immediately and consider changing "
 "your password."
 msgstr ""
-"Om du inte loggade in bör du kontakta oss omedelbart och överväga att ändra "
-"ditt lösenord."
+"Om du inte loggade in, kontakta oss omedelbart och överväg att ändra ditt "
+"lösenord."
 
 #: hypha/apply/users/templates/users/emails/passkey_added_notification.md:4
 #, python-format
@@ -10401,8 +10406,8 @@ msgid ""
 "If you did not remove this passkey, please contact us immediately and "
 "consider changing your password if you have one."
 msgstr ""
-"Om du inte tog bort lösenordsnyckeln bör du kontakta oss omedelbart och "
-"överväga att ändra ditt lösenord om du har ett."
+"Om du inte tog bort lösenordsnyckeln, kontakta oss omedelbart och överväg "
+"att ändra ditt lösenord om du har ett."
 
 #: hypha/apply/users/templates/users/emails/passwordless_login_email.md:5
 #, python-format
